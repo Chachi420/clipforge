@@ -63,15 +63,15 @@ export default function TrustPage() {
       <main>
         {/* Hero */}
         <section className="mx-auto max-w-site px-6 py-12 text-center md:py-20">
-          <Reveal as="p" className="micro-label">
+          <Reveal immediate as="p" className="micro-label">
             Trust &amp; Safety
           </Reveal>
-          <Reveal as="h1" className="display mt-4 text-4xl md:text-6xl">
+          <Reveal immediate as="h1" className="display mt-4 text-4xl md:text-6xl">
             Honest views.
             <br />
             Honest money.
           </Reveal>
-          <Reveal as="p" className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-ink-soft md:text-lg">
+          <Reveal immediate as="p" className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-ink-soft md:text-lg">
             A pay-per-view marketplace only works if the views are real. Here&apos;s
             exactly what stands between fake engagement and your money.
           </Reveal>

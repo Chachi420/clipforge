@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces } from "next/font/google";
 import "./globals.css";
 import GlassPointer from "@/components/GlassPointer";
+import { LiquidGlassFilters, refractInit } from "@/components/glass/filters";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -56,8 +57,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <script dangerouslySetInnerHTML={{ __html: jsInit }} />
+        <script dangerouslySetInnerHTML={{ __html: refractInit }} />
       </head>
       <body>
+        <LiquidGlassFilters />
         {children}
         <GlassPointer />
       </body>

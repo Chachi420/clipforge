@@ -9,6 +9,7 @@ import {
   Clock,
   type LucideIcon,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useInView } from "@/components/motion";
 
 /* ------------------------------------------------------------------ */
@@ -141,12 +142,19 @@ const CYCLE_STAGES: (Node & { when: string })[] = [
  */
 export function CycleTimeline() {
   const { ref, inView } = useInView<HTMLDivElement>(0.3);
-  const now = new Date();
-  const day = now.getDate();
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const pct = Math.min(100, Math.max(2, (day / daysInMonth) * 100));
+  // "Today" is read in the browser after mount. Reading it during render
+  // made the server (UTC, possibly a cached build day) and the visitor's
+  // browser (their local day) disagree, which broke hydration on /clip.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
+  const day = now ? now.getDate() : null;
+  const daysInMonth = now ? new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() : null;
+  const pct = day && daysInMonth ? Math.min(100, Math.max(2, (day / daysInMonth) * 100)) : 2;
   const isCloseDay = day === 1;
   const activeIndex = isCloseDay ? 1 : 0;
+  const nextMonth = now
+    ? new Date(now.getFullYear(), now.getMonth() + 1, 1).toLocaleString("en-US", { month: "long" })
+    : "next month";
   // Keep the "Today" marker inside the bar at the month's edges.
   const markerLeft = `clamp(12px, ${pct}%, calc(100% - 12px))`;
 
@@ -156,11 +164,11 @@ export function CycleTimeline() {
       <div
         className={`reveal${inView ? " in" : ""}`}
         role="img"
-        aria-label={`Today is day ${day} of ${daysInMonth} this month.`}
+        aria-label={day ? `Today is day ${day} of ${daysInMonth} this month.` : "Progress through this month's cycle."}
       >
         <div className="flex items-baseline justify-between text-sm">
           <span className="font-semibold text-ink tnum">
-            Day {day} of {daysInMonth}
+            {day ? `Day ${day} of ${daysInMonth}` : "This month"}
           </span>
           <span className="text-xs text-ink-faint">Live — based on today&apos;s date</span>
         </div>
@@ -186,10 +194,7 @@ export function CycleTimeline() {
         <div className="mt-2 flex justify-between text-xs sm:text-[11px] text-ink-faint">
           <span>1st — cycle closes</span>
           <span>
-            Next close: 1st of{" "}
-            {new Date(now.getFullYear(), now.getMonth() + 1, 1).toLocaleString("en-US", {
-              month: "long",
-            })}
+            Next close: 1st of {nextMonth}
           </span>
         </div>
       </div>

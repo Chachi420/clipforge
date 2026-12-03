@@ -9,8 +9,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { X } from "lucide-react";
+import { Clapperboard, CreditCard, Film, Home, MoreHorizontal, X } from "lucide-react";
 import { SidebarNav, type SidebarProfile } from "./Sidebar";
+import GlassTabBar from "./glass/GlassTabBar";
 
 type MenuState = {
   open: boolean;
@@ -107,8 +108,20 @@ export function DashboardShell({
             <SidebarNav profile={profile} />
           </div>
         </aside>
-        <div className="min-w-0 flex-1">{children}</div>
+        {/* Bottom padding keeps the last content clear of the floating tab bar. */}
+        <div className="min-w-0 flex-1 pb-28 lg:pb-0">{children}</div>
       </div>
+
+      <GlassTabBar
+        label="Dashboard tabs"
+        tabs={[
+          { href: "/dashboard", label: "Home", icon: Home, exact: true },
+          { href: "/dashboard/campaigns", label: "Campaigns", icon: Clapperboard },
+          { href: "/dashboard/clips", label: "Clips", icon: Film },
+          { href: "/dashboard/payments", label: "Payments", icon: CreditCard },
+        ]}
+        orb={{ label: "More", icon: MoreHorizontal, onClick: openMenu }}
+      />
 
       {open && (
         <div

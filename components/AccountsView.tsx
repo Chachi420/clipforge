@@ -115,7 +115,7 @@ function AccountCard({ account }: { account: SocialAccount }) {
       <div className="mt-3 truncate font-mono text-sm text-ink-soft">{account.handle}</div>
       {account.verified && account.followerCount > 0 && (
         <div className="tnum mt-1 text-xs text-ink-faint">
-          {account.followerCount.toLocaleString()} followers
+          {account.followerCount.toLocaleString("en-US")} followers
         </div>
       )}
 

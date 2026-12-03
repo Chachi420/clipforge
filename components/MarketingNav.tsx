@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
+import { useLiquidLens } from "@/components/glass/LiquidLens";
 import ThemeToggle from "@/components/ThemeToggle";
 import MobileMenu from "@/components/MobileMenu";
 
@@ -14,6 +16,34 @@ const LINKS = [
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");
+}
+
+function NavLinks({ pathname }: { pathname: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const active = LINKS.findIndex((l) => isActive(pathname, l.href));
+  const { handlers, hoverIndex, lensProps } = useLiquidLens(ref, active);
+  // No active link (home, pricing…): the lens only appears on hover.
+  const showLens = active >= 0 || hoverIndex !== null;
+  return (
+    <div ref={ref} {...handlers} className="relative hidden items-center lg:flex">
+      {LINKS.map((l, i) => {
+        const on = i === active;
+        return (
+          <Link
+            key={l.href}
+            href={l.href}
+            data-lens-item
+            data-preview={hoverIndex === i ? "" : undefined}
+            aria-current={on ? "page" : undefined}
+            className="lg-item micro-label rounded-full px-5 py-3"
+          >
+            {l.label}
+          </Link>
+        );
+      })}
+      <span {...lensProps} style={{ ...lensProps.style, ...(showLens ? {} : { opacity: 0 }) }} />
+    </div>
+  );
 }
 
 /**
@@ -39,11 +69,9 @@ export default function MarketingNav({
   const effCtaLabel = ctaLabel ?? (onBrands ? "Start a campaign" : "Start clipping");
 
   return (
-    <nav
-      aria-label="Primary"
-      className="sticky top-0 z-40 border-b border-line/[0.08] bg-paper/70 backdrop-blur-md backdrop-saturate-100 sm:backdrop-blur-2xl sm:backdrop-saturate-150"
-    >
-      <div className="mx-auto flex max-w-site items-center justify-between px-5 py-3 lg:px-6">
+    // Floating Liquid Glass pill: page content scrolls underneath it.
+    <nav aria-label="Primary" className="pointer-events-none sticky top-0 z-40 px-3 pt-3 sm:px-5">
+      <div className="lg-bar pointer-events-auto mx-auto flex max-w-site items-center justify-between py-1.5 pl-5 pr-1.5 lg:pl-6">
         <Link
           href="/"
           className="font-display text-lg font-bold tracking-tight text-ink"
@@ -52,26 +80,8 @@ export default function MarketingNav({
           WONDEED
         </Link>
 
-        {/* Desktop links — fixed order per brief §9.1 */}
-        <div className="hidden items-center gap-8 lg:flex">
-          {LINKS.map((l) => {
-            const active = isActive(pathname, l.href);
-            return (
-              <Link
-                key={l.href}
-                href={l.href}
-                aria-current={active ? "page" : undefined}
-                className={`micro-label transition-colors ${
-                  active
-                    ? "text-ink underline decoration-[1.5px] underline-offset-[6px]"
-                    : "link-under hover:text-ink"
-                }`}
-              >
-                {l.label}
-              </Link>
-            );
-          })}
-        </div>
+        {/* Desktop links — fixed order per brief §9.1 — with the glass lens */}
+        <NavLinks pathname={pathname} />
 
         <div className="flex items-center gap-2 lg:gap-3">
           <ThemeToggle />

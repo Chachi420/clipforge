@@ -92,13 +92,13 @@ export default function FaqPage() {
       />
 
       <main className="mx-auto max-w-3xl px-6 py-12 md:py-20">
-        <Reveal as="p" className="micro-label">
+        <Reveal immediate as="p" className="micro-label">
           FAQ
         </Reveal>
-        <Reveal as="h1" className="display mt-4 text-4xl md:text-5xl">
+        <Reveal immediate as="h1" className="display mt-4 text-4xl md:text-5xl">
           Questions, answered straight.
         </Reveal>
-        <Reveal as="p" className="mt-4 text-sm leading-relaxed text-ink-soft md:text-base">
+        <Reveal immediate as="p" className="mt-4 text-sm leading-relaxed text-ink-soft md:text-base">
           No marketing gloss — just how the platform actually works.
         </Reveal>
 

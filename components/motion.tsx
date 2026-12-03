@@ -78,14 +78,32 @@ export function Reveal({
   className = "",
   as = "div",
   id,
+  immediate = false,
 }: {
   children: ReactNode;
   delay?: number;
   className?: string;
   as?: RevealTag;
   id?: string;
+  /**
+   * Above-the-fold content: play a CSS-only entrance (.rise) on first paint
+   * instead of waiting for hydration + IntersectionObserver, which left
+   * page heroes blank for seconds on slow phones.
+   */
+  immediate?: boolean;
 }) {
   const { ref, inView } = useInView<HTMLElement>();
+  if (immediate) {
+    return createElement(
+      as,
+      {
+        id,
+        className: `rise${className ? ` ${className}` : ""}`,
+        ...(delay > 0 ? { style: { animationDelay: `${delay}ms` } } : {}),
+      },
+      children
+    );
+  }
   return createElement(
     as,
     {

@@ -337,6 +337,143 @@ body {
     }
   }
 
+  /* ── Liquid Glass bars + lens (components/glass) ────────────────────
+     A floating pill (.lg-bar) of nav items with a glass lens (.lg-lens)
+     that springs between them. The lens sits ABOVE the items so its
+     backdrop bends their labels; html.lg-refract (Chromium) adds a real
+     SVG displacement, everyone else gets blur + a bright rim. */
+  .lg-bar {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: stretch;
+    border-radius: 9999px;
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    background: linear-gradient(
+      180deg,
+      rgb(var(--glass-bg) / calc(var(--glass-bg-a) + 0.08)),
+      rgb(var(--glass-bg) / var(--glass-bg-a))
+    );
+    border: 1px solid rgb(var(--glass-edge) / calc(var(--glass-edge-a) + 0.06));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / var(--glass-rim-a)),
+      inset 0 -1px 1px rgb(255 255 255 / 0.05),
+      inset 0 0 22px rgb(255 255 255 / var(--glass-glow-a)),
+      0 18px 40px -14px rgb(0 0 0 / var(--glass-shadow-a));
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Round companion button beside the bar (the video's "Trade"). */
+  .lg-orb {
+    @apply flex shrink-0 flex-col items-center justify-center rounded-full text-ink;
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    background: linear-gradient(
+      180deg,
+      rgb(var(--glass-bg) / calc(var(--glass-bg-a) + 0.08)),
+      rgb(var(--glass-bg) / var(--glass-bg-a))
+    );
+    border: 1px solid rgb(var(--glass-edge) / calc(var(--glass-edge-a) + 0.06));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / var(--glass-rim-a)),
+      inset 0 0 22px rgb(255 255 255 / var(--glass-glow-a)),
+      0 18px 40px -14px rgb(0 0 0 / var(--glass-shadow-a));
+    transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lg-orb:active {
+    transform: scale(0.92);
+  }
+  .lg-item {
+    position: relative;
+    z-index: 1;
+    color: rgb(var(--ink-soft));
+    transition: color 200ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lg-item[aria-current="page"],
+  .lg-item[data-preview] {
+    color: rgb(var(--ink));
+  }
+  .lg-item:focus-visible {
+    outline: 2px solid rgb(var(--ink));
+    outline-offset: -3px;
+    border-radius: 9999px;
+  }
+  .lg-lens {
+    position: absolute;
+    z-index: 2;
+    top: 3px;
+    bottom: 3px;
+    left: 0;
+    border-radius: 9999px;
+    pointer-events: none;
+    /* Light: nearly clear glass so the label under it stays crisp.
+       Dark (below): a brighter lift reads as glass on black. */
+    --lens-tint: 0.06;
+    --lens-spec: 0.18;
+    --lens-bright: 1;
+    background:
+      radial-gradient(120% 80% at 50% 0%, rgb(255 255 255 / var(--lens-spec)), transparent 60%),
+      rgb(var(--glass-bg) / var(--lens-tint));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / calc(var(--glass-rim-a) + 0.1)),
+      inset 0 -1px 0 rgb(255 255 255 / 0.12),
+      inset 0 0 0 1px rgb(var(--glass-edge) / calc(var(--glass-edge-a) + 0.1)),
+      0 6px 18px -6px rgb(0 0 0 / calc(var(--glass-shadow-a) * 0.8));
+    -webkit-backdrop-filter: blur(0.6px) saturate(170%) brightness(var(--lens-bright));
+    backdrop-filter: blur(0.6px) saturate(170%) brightness(var(--lens-bright));
+    scale: 1 1;
+  }
+  .dark .lg-lens,
+  .on-dark .lg-lens {
+    --lens-tint: 0.06;
+    --lens-spec: 0.14;
+    --lens-bright: 1.12;
+  }
+  .lg-lens[data-ready] {
+    transition:
+      transform 560ms cubic-bezier(0.3, 1.35, 0.5, 1),
+      width 560ms cubic-bezier(0.3, 1.35, 0.5, 1),
+      scale 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      opacity 200ms ease;
+  }
+  /* Travelling: swell past the bar like a droplet, then settle. */
+  .lg-lens[data-moving] {
+    scale: 1.1 1.38;
+  }
+  /* Finger-dragging: follow the finger 1:1, no lag. */
+  .lg-lens[data-dragging] {
+    transition: scale 320ms cubic-bezier(0.34, 1.56, 0.64, 1), width 200ms ease;
+  }
+  html.lg-refract .lg-lens {
+    -webkit-backdrop-filter: url(#lg-refract) saturate(170%) brightness(var(--lens-bright));
+    backdrop-filter: url(#lg-refract) saturate(170%) brightness(var(--lens-bright));
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .lg-bar,
+    .lg-orb {
+      background: rgb(var(--surface));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lg-lens[data-ready] {
+      transition: opacity 150ms ease;
+    }
+    .lg-lens[data-moving] {
+      scale: 1 1;
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .lg-bar,
+    .lg-orb {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background: rgb(var(--surface));
+    }
+  }
+
   /* ── Scrolling strips (brands marquee, clip wall) ─────────────────── */
   .marquee {
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);

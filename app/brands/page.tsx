@@ -91,16 +91,16 @@ export default function BrandsLanding() {
       <main>
         {/* Hero */}
         <section className="mx-auto max-w-site px-6 py-12 text-center md:py-24">
-          <Reveal as="p" className="micro-label">
+          <Reveal immediate as="p" className="micro-label">
             For brands
           </Reveal>
-          <Reveal as="h1" delay={80} className="display mx-auto mt-6 max-w-4xl text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.95]">
+          <Reveal immediate as="h1" delay={80} className="display mx-auto mt-6 max-w-4xl text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.95]">
             Turn your content into a wall of clips.
           </Reveal>
-          <Reveal as="p" delay={160} className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-ink-soft">
+          <Reveal immediate as="p" delay={160} className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-ink-soft">
             Tell us the goal. We run the campaign. You pay only for verified views.
           </Reveal>
-          <Reveal delay={240} className="mt-10">
+          <Reveal immediate delay={240} className="mt-10">
             <Link
               href="/brand/request"
               className="group glass-btn-primary min-h-[52px] px-9 py-4 text-base"
@@ -113,7 +113,7 @@ export default function BrandsLanding() {
               />
             </Link>
           </Reveal>
-          <Reveal delay={300} as="ul" className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+          <Reveal immediate delay={300} as="ul" className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
             {TRUST_ROW.map((t) => (
               <li key={t} className="flex items-center gap-2 text-sm text-ink-faint">
                 <Check size={16} className="text-ink" aria-hidden /> {t}

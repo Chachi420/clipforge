@@ -56,10 +56,10 @@ export default async function BrandCampaignDetailPage({
             <Badge tone={campaign.eligibilityType === "open" ? "default" : "amber"}>
               {ELIGIBILITY_LABELS[campaign.eligibilityType ?? "open"]}
               {campaign.eligibilityType === "followers" && campaign.minFollowers
-                ? ` · ${campaign.minFollowers.toLocaleString()}+`
+                ? ` · ${campaign.minFollowers.toLocaleString("en-US")}+`
                 : ""}
               {campaign.eligibilityType === "engagement" && campaign.minAvgViews
-                ? ` · ${campaign.minAvgViews.toLocaleString()}+ views`
+                ? ` · ${campaign.minAvgViews.toLocaleString("en-US")}+ views`
                 : ""}
             </Badge>
           </div>

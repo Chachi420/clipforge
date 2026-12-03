@@ -167,7 +167,7 @@ export function EarningsCalculator() {
         <div
           className="mx-auto mt-6 h-2 max-w-md overflow-hidden rounded-full bg-white/10"
           role="img"
-          aria-label={`Estimated $${Math.round(earnings).toLocaleString()} of a $${MAX_EARNINGS.toLocaleString()} slider-maximum`}
+          aria-label={`Estimated $${Math.round(earnings).toLocaleString("en-US")} of a $${MAX_EARNINGS.toLocaleString("en-US")} slider-maximum`}
         >
           <div
             className="h-full rounded-full bg-white transition-all duration-300 ease-smooth"

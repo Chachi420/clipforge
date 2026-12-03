@@ -67,8 +67,8 @@ export default function CampaignBriefDisplay({ campaign }: { campaign: Campaign 
             </span>
           </Row>
           <Row label="Min views">
-            {campaign.minViewsPerPost.toLocaleString()} per post
-            {campaign.minViewsTotal > 0 && ` · ${campaign.minViewsTotal.toLocaleString()} total`}
+            {campaign.minViewsPerPost.toLocaleString("en-US")} per post
+            {campaign.minViewsTotal > 0 && ` · ${campaign.minViewsTotal.toLocaleString("en-US")} total`}
           </Row>
           {campaign.budgetCap != null && (
             <Row label="Budget cap">{formatMoney(campaign.budgetCap)}</Row>
@@ -156,10 +156,10 @@ export default function CampaignBriefDisplay({ campaign }: { campaign: Campaign 
           <Row label="Eligibility">
             {ELIGIBILITY_LABELS[campaign.eligibilityType ?? "open"]}
             {campaign.eligibilityType === "followers" && campaign.minFollowers
-              ? ` · ${campaign.minFollowers.toLocaleString()}+ followers`
+              ? ` · ${campaign.minFollowers.toLocaleString("en-US")}+ followers`
               : ""}
             {campaign.eligibilityType === "engagement" && campaign.minAvgViews
-              ? ` · ${campaign.minAvgViews.toLocaleString()}+ avg views`
+              ? ` · ${campaign.minAvgViews.toLocaleString("en-US")}+ avg views`
               : ""}
             {campaign.eligibilityType === "invite_only" ? " · by invitation" : ""}
           </Row>

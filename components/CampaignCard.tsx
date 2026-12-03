@@ -33,14 +33,14 @@ function EligibilityBadge({ campaign }: { campaign: Campaign }) {
   }
   if (type === "followers") {
     return (
-      <span className="flex items-center gap-1 rounded-full border border-line/15 px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-ink-soft" title={`Requires ${Number(campaign.minFollowers ?? 0).toLocaleString()}+ followers on a verified account`}>
+      <span className="flex items-center gap-1 rounded-full border border-line/15 px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-ink-soft" title={`Requires ${Number(campaign.minFollowers ?? 0).toLocaleString("en-US")}+ followers on a verified account`}>
         <Users size={11} aria-hidden /> {compactTight(Number(campaign.minFollowers ?? 0))}+ followers
       </span>
     );
   }
   if (type === "engagement") {
     return (
-      <span className="flex items-center gap-1 rounded-full border border-line/15 px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-ink-soft" title={`Requires ${Number(campaign.minAvgViews ?? 0).toLocaleString()}+ average views per clip`}>
+      <span className="flex items-center gap-1 rounded-full border border-line/15 px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-ink-soft" title={`Requires ${Number(campaign.minAvgViews ?? 0).toLocaleString("en-US")}+ average views per clip`}>
         <TrendingUp size={11} aria-hidden /> {compactTight(Number(campaign.minAvgViews ?? 0))}+ avg views
       </span>
     );

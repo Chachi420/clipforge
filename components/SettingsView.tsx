@@ -169,7 +169,7 @@ export default function SettingsView({ profile, activity }: { profile: ClipperPr
           <h3 className="mb-1 font-bold text-ink">Clip activity</h3>
           <p className="mb-4 text-sm text-ink-faint">Last 12 months</p>
           <div className="mb-5 grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
-            <div><div className="tnum text-xl font-bold text-ink">{profile.clipsSubmitted.toLocaleString()}</div><div className="text-ink-faint">Clips submitted</div></div>
+            <div><div className="tnum text-xl font-bold text-ink">{profile.clipsSubmitted.toLocaleString("en-US")}</div><div className="text-ink-faint">Clips submitted</div></div>
             <div><div className="tnum text-xl font-bold text-ink">{profile.avgClipsPerDay}</div><div className="text-ink-faint">Avg clips / day</div></div>
             <div><div className="tnum text-xl font-bold text-ink">{profile.activeDays}</div><div className="text-ink-faint">Active days</div></div>
           </div>

@@ -42,13 +42,13 @@ export default function OnboardPage() {
       </nav>
 
       <main className="mx-auto flex w-full max-w-site flex-1 flex-col justify-center px-6 py-12">
-        <Reveal as="p" className="micro-label text-center">
+        <Reveal immediate as="p" className="micro-label text-center">
           Get started
         </Reveal>
-        <Reveal as="h1" className="display mt-4 text-center text-4xl md:text-5xl">
+        <Reveal immediate as="h1" className="display mt-4 text-center text-4xl md:text-5xl">
           Which one are you?
         </Reveal>
-        <Reveal as="p" className="mx-auto mt-4 max-w-md text-center text-sm leading-relaxed text-ink-soft md:text-base">
+        <Reveal immediate as="p" className="mx-auto mt-4 max-w-md text-center text-sm leading-relaxed text-ink-soft md:text-base">
           Two ways in. Pick the one that fits — you can always add the other later.
         </Reveal>
 
