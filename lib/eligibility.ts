@@ -143,9 +143,13 @@ export interface EligibilityCheck {
 
 /**
  * Check whether a clipper meets a campaign's join requirements.
- * Pure read — safe to call from server components for pre-render gating.
+ *
+ * Deliberately NOT exported: every export of a "use server" file is a
+ * public endpoint, and this takes the userId from the caller — anyone could
+ * probe any user's eligibility. Internal callers pass the session user.
+ * For server-component gating, move it to a non-"use server" module.
  */
-export async function checkEligibility(
+async function checkEligibility(
   campaignId: string,
   userId: string
 ): Promise<EligibilityCheck> {
@@ -268,8 +272,12 @@ export async function joinCampaign(campaignId: string): Promise<void> {
  * Effective rate multiplier for a clipper on a campaign, based on their
  * best verified follower count vs the brand's rate tiers.
  * Returns 1.0 when no tiers are configured.
+ *
+ * Not exported for the same reason as checkEligibility (caller-supplied
+ * userId on a public server action). Currently unused.
  */
-export async function getRateMultiplier(
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+async function getRateMultiplier(
   campaignId: string,
   userId: string
 ): Promise<number> {

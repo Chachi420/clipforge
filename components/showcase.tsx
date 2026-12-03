@@ -120,14 +120,41 @@ export function BrandMarquee({
   );
 }
 
-/** Abstract tiles used when there are no real clips yet (demo, launch). */
+/** Tile tints for the placeholder clips — built from --ink so they read on
+ *  both the white (light) and black (dark) page; fixed greys vanished on black. */
 const PLACEHOLDER_TONES = [
-  "from-zinc-700 to-zinc-900",
-  "from-neutral-600 to-neutral-900",
-  "from-stone-600 to-stone-900",
-  "from-slate-600 to-slate-900",
-  "from-gray-600 to-gray-900",
+  "from-ink/[0.16] to-ink/[0.05]",
+  "from-ink/[0.12] to-ink/[0.03]",
+  "from-ink/[0.20] to-ink/[0.06]",
+  "from-ink/[0.10] to-ink/[0.04]",
+  "from-ink/[0.14] to-ink/[0.02]",
 ];
+
+/** Abstract 9:16 "clip" used when there are no real clips yet (demo,
+ *  launch): a phone-video silhouette — side actions, avatar, caption lines,
+ *  progress bar — so the wall reads as short-form video, not empty boxes. */
+function PlaceholderClip({ tone }: { tone: string }) {
+  return (
+    <div className={`relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-gradient-to-b ring-1 ring-inset ring-ink/10 ${tone}`}>
+      <div className="absolute right-[8%] top-[46%] flex flex-col gap-[0.6rem]">
+        {[0, 1, 2].map((k) => (
+          <span key={k} className="block h-[0.9rem] w-[0.9rem] rounded-full bg-ink/20" />
+        ))}
+      </div>
+      <div className="absolute inset-x-[8%] bottom-[9%]">
+        <div className="flex items-center gap-2">
+          <span className="block h-5 w-5 rounded-full bg-ink/25" />
+          <span className="block h-1.5 w-1/3 rounded-full bg-ink/25" />
+        </div>
+        <span className="mt-2 block h-1.5 w-4/5 rounded-full bg-ink/15" />
+        <span className="mt-1.5 block h-1.5 w-1/2 rounded-full bg-ink/15" />
+      </div>
+      <div className="absolute inset-x-0 bottom-0 h-[3px] bg-ink/10">
+        <span className="block h-full w-2/5 bg-ink/30" />
+      </div>
+    </div>
+  );
+}
 
 /**
  * Decorative backdrop for the hero: columns of real clip thumbnails drifting
@@ -195,11 +222,9 @@ export function ClipWall({ clips }: { clips: ShowcaseClip[] }) {
                     className="aspect-[9/16] w-full rounded-2xl object-cover"
                   />
                 ) : (
-                  <div
+                  <PlaceholderClip
                     key={`ph-${c}-${i}`}
-                    className={`aspect-[9/16] w-full rounded-2xl bg-gradient-to-b ${
-                      PLACEHOLDER_TONES[(c + i) % PLACEHOLDER_TONES.length]
-                    } opacity-40`}
+                    tone={PLACEHOLDER_TONES[(c + i) % PLACEHOLDER_TONES.length]}
                   />
                 )
               )}

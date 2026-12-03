@@ -1,1 +1,50 @@
-[]
+[
+  {
+    "id": "gaming-solo",
+    "src": "/clips/gaming-solo.mp4",
+    "poster": "/clips/gaming-solo.jpg",
+    "label": "Mixkit stock #43532 (Mixkit Stock Video Free License)"
+  },
+  {
+    "id": "podcast-host",
+    "src": "/clips/podcast-host.mp4",
+    "poster": "/clips/podcast-host.jpg",
+    "label": "Mixkit stock #2960 (Mixkit Stock Video Free License)"
+  },
+  {
+    "id": "breakdance",
+    "src": "/clips/breakdance.mp4",
+    "poster": "/clips/breakdance.jpg",
+    "label": "Mixkit stock #452 (Mixkit Stock Video Free License)"
+  },
+  {
+    "id": "dj-stage",
+    "src": "/clips/dj-stage.mp4",
+    "poster": "/clips/dj-stage.jpg",
+    "label": "Mixkit stock #4026 (Mixkit Stock Video Free License)"
+  },
+  {
+    "id": "gaming-squad",
+    "src": "/clips/gaming-squad.mp4",
+    "poster": "/clips/gaming-squad.jpg",
+    "label": "Mixkit stock #43524 (Mixkit Stock Video Free License)"
+  },
+  {
+    "id": "basketball-dunk",
+    "src": "/clips/basketball-dunk.mp4",
+    "poster": "/clips/basketball-dunk.jpg",
+    "label": "Mixkit stock #2285 (Mixkit Stock Video Free License)"
+  },
+  {
+    "id": "skate-trick",
+    "src": "/clips/skate-trick.mp4",
+    "poster": "/clips/skate-trick.jpg",
+    "label": "Mixkit stock #34382 (Mixkit Stock Video Free License)"
+  },
+  {
+    "id": "dance-crew",
+    "src": "/clips/dance-crew.mp4",
+    "poster": "/clips/dance-crew.jpg",
+    "label": "Mixkit stock #40369 (Mixkit Stock Video Free License)"
+  }
+]

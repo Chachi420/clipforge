@@ -44,7 +44,10 @@ const jpg = join(outDir, `${name}.jpg`);
 
 // Fill a 9:16 frame (centre crop), drop audio, small and seekable.
 const vf = "scale=360:640:force_original_aspect_ratio=increase,crop=360:640,fps=24,format=yuv420p";
-const run = (a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a], { stdio: "inherit" });
+// -nostdin + ignored stdin: ffmpeg otherwise reads the terminal/pipe, which
+// swallows the next line when this script runs in a `while read` loop.
+const run = (a) =>
+  execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", ...a], { stdio: ["ignore", "inherit", "inherit"] });
 
 run(["-ss", String(start), "-t", String(len), "-i", input, "-vf", vf, "-an",
   "-c:v", "libx264", "-preset", "slow", "-crf", "30", "-profile:v", "main",
