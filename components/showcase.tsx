@@ -34,6 +34,9 @@ function Monogram({ name }: { name: string }) {
   );
 }
 
+/** At or below this many brands the strip is a still row, not a loop. */
+const STILL_MAX = 3;
+
 /**
  * Infinite, auto-scrolling strip of the brands running live campaigns.
  * Pauses on hover/focus; static and wrapped under reduced motion.
@@ -46,22 +49,25 @@ export function BrandMarquee({
   label?: string;
 }) {
   if (brands.length === 0) return null;
-  const items = loopItems(brands, 10);
+  // A handful of brands looped forever just repeats the same pill; show
+  // them once, centred and still, until there are enough to scroll.
+  const still = brands.length <= STILL_MAX;
+  const items = still ? brands : loopItems(brands, 10);
   const half = items.length / 2;
   return (
     <section aria-label={label} className="border-y border-line/10 bg-surface/60 py-8">
       <p className="micro-label mx-auto max-w-site px-6 text-center lg:px-10">{label}</p>
-      <div className="marquee mt-6 overflow-hidden">
+      <div className={still ? "mt-6" : "marquee mt-6 overflow-hidden"}>
         <ul
-          className="marquee-track gap-4"
-          style={{ "--marquee-duration": `${Math.max(25, half * 4)}s` } as CSSProperties}
+          className={still ? "mx-auto flex max-w-site flex-wrap justify-center gap-4 px-6" : "marquee-track gap-4"}
+          style={still ? undefined : ({ "--marquee-duration": `${Math.max(25, half * 4)}s` } as CSSProperties)}
         >
           {items.map((b, i) => {
             const known = knownBrandLogo(b.name);
             return (
             <li
               key={`${b.name}-${i}`}
-              aria-hidden={i >= half}
+              aria-hidden={!still && i >= half}
               className="glass flex shrink-0 items-center gap-3 rounded-full py-2 pl-2 pr-5"
             >
               {known ? (
