@@ -1,5 +1,12 @@
 import type { CSSProperties } from "react";
 import type { ShowcaseBrand, ShowcaseClip } from "@/lib/showcase";
+import { knownBrandLogo } from "@/lib/brand-logos";
+import heroClipsJson from "@/lib/hero-clips.json";
+import WallVideo from "./WallVideo";
+
+/** Sample loops bundled with the site — add with scripts/make-hero-clip.mjs. */
+type HeroClip = { id: string; src: string; poster: string; label?: string };
+const heroClips = heroClipsJson as HeroClip[];
 
 /** Repeat a short list so one copy is wider than the screen, then double
  *  it: the CSS loop slides exactly one copy (-50%) and restarts seamlessly. */
@@ -49,13 +56,31 @@ export function BrandMarquee({
           className="marquee-track gap-4"
           style={{ "--marquee-duration": `${Math.max(25, half * 4)}s` } as CSSProperties}
         >
-          {items.map((b, i) => (
+          {items.map((b, i) => {
+            const known = knownBrandLogo(b.name);
+            return (
             <li
               key={`${b.name}-${i}`}
               aria-hidden={i >= half}
               className="glass flex shrink-0 items-center gap-3 rounded-full py-2 pl-2 pr-5"
             >
-              {b.logoUrl ? (
+              {known ? (
+                // Official wordmark, as clipping.net shows it — on the brand's
+                // own tile so the colour logo keeps contrast in light theme too.
+                <span
+                  className="flex h-9 shrink-0 items-center rounded-full px-4 ring-1 ring-inset ring-white/10"
+                  style={{ background: known.tile }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={known.wordmark}
+                    alt=""
+                    width={Math.round(16 * known.wordmarkAspect)}
+                    height={16}
+                    className="h-4 w-auto"
+                  />
+                </span>
+              ) : b.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={b.logoUrl}
@@ -66,7 +91,9 @@ export function BrandMarquee({
               ) : (
                 <Monogram name={b.name} />
               )}
-              <span className="whitespace-nowrap font-semibold text-ink">{b.name}</span>
+              {/* The wordmark already names a known brand; keep the full
+                  campaign name for screen readers only. */}
+              <span className={known ? "sr-only" : "whitespace-nowrap font-semibold text-ink"}>{b.name}</span>
               {b.live ? (
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-status-success">
                   <span aria-hidden className="h-2 w-2 rounded-full bg-status-success" />
@@ -79,7 +106,8 @@ export function BrandMarquee({
                 </span>
               ) : null}
             </li>
-          ))}
+            );
+          })}
         </ul>
       </div>
     </section>
@@ -100,10 +128,21 @@ const PLACEHOLDER_TONES = [
  * upward, dimmed under a gradient so text and glass buttons stay readable.
  * Purely visual (aria-hidden); falls back to abstract 9:16 tiles.
  */
+type WallTile =
+  | { kind: "thumb"; clip: ShowcaseClip }
+  | { kind: "video"; clip: HeroClip }
+  | null;
+
 export function ClipWall({ clips }: { clips: ShowcaseClip[] }) {
   const COLS = 6;
-  const tiles: (ShowcaseClip | null)[] =
-    clips.length >= 6 ? clips : Array.from({ length: 12 }, (_, i) => clips[i] ?? null);
+  // Real campaign clips first (thumbnails), then the bundled sample loops
+  // (lib/hero-clips.json), then abstract placeholders to fill the grid.
+  const pool: WallTile[] = [
+    ...clips.map((clip) => ({ kind: "thumb" as const, clip })),
+    ...heroClips.map((clip) => ({ kind: "video" as const, clip })),
+  ];
+  const tiles: WallTile[] =
+    pool.length >= 6 ? pool : Array.from({ length: 12 }, (_, i) => pool[i] ?? null);
   const columns = Array.from({ length: COLS }, (_, c) =>
     tiles.filter((_, i) => i % COLS === c).concat(tiles.filter((_, i) => (i + 2) % COLS === c))
   );
@@ -124,12 +163,27 @@ export function ClipWall({ clips }: { clips: ShowcaseClip[] }) {
                 } as CSSProperties
               }
             >
-              {[...col, ...col].map((clip, i) =>
-                clip ? (
+              {[...col, ...col].map((tile, i) =>
+                tile?.kind === "video" ? (
+                  // Only the first copy of a column plays; its loop-seam
+                  // duplicate is the poster, so decoders stay ≤ visible clips.
+                  i < col.length ? (
+                    <WallVideo key={`${tile.clip.id}-${i}`} src={tile.clip.src} poster={tile.clip.poster} eager={i === 0} />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={`${tile.clip.id}-${i}`}
+                      src={tile.clip.poster}
+                      alt=""
+                      loading="lazy"
+                      className="aspect-[9/16] w-full rounded-2xl object-cover"
+                    />
+                  )
+                ) : tile?.kind === "thumb" ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    key={`${clip.id}-${i}`}
-                    src={clip.thumbUrl}
+                    key={`${tile.clip.id}-${i}`}
+                    src={tile.clip.thumbUrl}
                     alt=""
                     loading={i < 3 ? "eager" : "lazy"}
                     className="aspect-[9/16] w-full rounded-2xl object-cover"

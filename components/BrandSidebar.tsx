@@ -1,5 +1,5 @@
 "use client";
-import { safeHref } from "@/lib/safe-url";
+import BrandMark from "./BrandMark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Clapperboard, CreditCard, Home, LogOut, Settings } from "lucide-react";
@@ -26,14 +26,7 @@ export default function BrandSidebar({
   return (
     <aside className="flex h-screen w-60 shrink-0 flex-col border-r border-line/10 bg-paper px-3 py-6">
       <Link href="/brand" className="mb-8 flex items-center gap-2.5 px-2">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink text-base font-black text-paper">
-          {brand.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={safeHref(brand.logoUrl)} alt="" className="h-9 w-9 rounded-lg object-cover" />
-          ) : (
-            brand.name.slice(0, 1).toUpperCase()
-          )}
-        </span>
+        <BrandMark name={brand.name} src={brand.logoUrl} className="h-9 w-9 rounded-lg text-base" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-bold tracking-tight text-ink">
             {brand.name}

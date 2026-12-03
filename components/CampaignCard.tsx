@@ -5,6 +5,7 @@ import { ArrowRight, BadgeCheck, Clock, Eye, Lock, TrendingUp, Trophy, Users, Wa
 import { Badge, Button, Card, Dialog, PlatformDot, ProgressBar } from "./ui";
 import { CAMPAIGN_STATUS_LABELS, PAYOUT_METHOD_LABELS, PLATFORM_LABELS, type Campaign } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
+import BrandMark from "./BrandMark";
 
 function toneFor(status: Campaign["status"]) {
   if (status === "active") return "success";
@@ -68,9 +69,7 @@ export default function CampaignCard({ campaign, funded = false, budgetUsed }: {
         {/* Header: brand mark, name, status */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-card bg-ink text-lg font-extrabold text-paper" aria-hidden>
-              {campaign.name.slice(0, 1).toUpperCase()}
-            </span>
+            <BrandMark name={campaign.name} src={campaign.iconUrl} />
             <div className="min-w-0">
               <Link href={detailHref} className="block truncate text-base font-bold text-ink hover:underline">
                 {campaign.name}
