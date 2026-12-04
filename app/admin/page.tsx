@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Download } from "lucide-react";
 import { Card, NightCard, Stat } from "@/components/ui";
 import { getAdminOverview } from "@/lib/admin-actions";
 import { formatMoney } from "@/lib/format";
@@ -24,11 +24,21 @@ export default async function AdminHome() {
   return (
     <div className="space-y-6 px-4 py-6 sm:px-8 sm:py-8">
       <NightCard className="p-6 sm:p-8">
-        <div className="mb-6">
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white">Overview</h1>
-          <p className="mt-1 text-sm text-white/50">
-            Review queues and platform totals. Actions here affect real user data.
-          </p>
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="font-display text-3xl font-bold tracking-tight text-white">Overview</h1>
+            <p className="mt-1 text-sm text-white/50">
+              Review queues and platform totals. Actions here affect real user data.
+            </p>
+          </div>
+          {/* Plain <a> (not Link) so the browser downloads the file. */}
+          <a
+            href="/admin/export"
+            className="glass-btn-primary glass-light min-h-[44px] shrink-0 self-start px-5 py-2.5 text-sm"
+            title="Download every registered clipper and client as an Excel workbook (no payout details)"
+          >
+            <Download size={16} aria-hidden /> Export to Excel
+          </a>
         </div>
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           <Stat
