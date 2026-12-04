@@ -21,11 +21,20 @@ function isActive(pathname: string, href: string) {
 function NavLinks({ pathname }: { pathname: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const active = LINKS.findIndex((l) => isActive(pathname, l.href));
-  const { handlers, hoverIndex, lensProps } = useLiquidLens(ref, active);
+  const { handlers, hoverIndex, lensProps, activeLayerProps } = useLiquidLens(ref, active);
   // No active link (home, pricing…): the lens only appears on hover.
   const showLens = active >= 0 || hoverIndex !== null;
+  const hide = showLens ? {} : { opacity: 0 };
   return (
     <div ref={ref} {...handlers} className="relative hidden items-center lg:flex">
+      {/* Seen through the lens: the same links, lit and magnified. */}
+      <div {...activeLayerProps} className={`${activeLayerProps.className} flex items-center`} style={{ ...activeLayerProps.style, ...hide }}>
+        {LINKS.map((l) => (
+          <span key={l.href} className="lg-item micro-label rounded-full px-5 py-3">
+            {l.label}
+          </span>
+        ))}
+      </div>
       {LINKS.map((l, i) => {
         const on = i === active;
         return (
@@ -41,7 +50,7 @@ function NavLinks({ pathname }: { pathname: string }) {
           </Link>
         );
       })}
-      <span {...lensProps} style={{ ...lensProps.style, ...(showLens ? {} : { opacity: 0 }) }} />
+      <span {...lensProps} style={{ ...lensProps.style, ...hide }} />
     </div>
   );
 }

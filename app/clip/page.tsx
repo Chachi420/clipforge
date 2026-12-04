@@ -6,6 +6,7 @@ import { Faq, MarketingFooter } from "@/components/marketing";
 import { Reveal } from "@/components/motion";
 import { CycleTimeline } from "@/components/infographics";
 import { EarningsCalculator } from "./calculator";
+import { ClipWall } from "@/components/showcase";
 
 export const metadata: Metadata = {
   title: "Wondeed for Clippers — Get Paid Per View",
@@ -77,12 +78,14 @@ const TRUST_ROW = ["Free to join", "Paid per verified view", "Cancel anytime"];
 
 export default function ClipLanding() {
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
       <MarketingNav />
 
       <main>
-        {/* Hero */}
-        <section className="mx-auto max-w-site px-6 py-16 text-center md:py-24">
+        {/* Hero — real clips drifting behind the headline (same wall as home) */}
+        <section className="relative isolate overflow-hidden">
+        <ClipWall clips={[]} />
+        <div className="relative mx-auto max-w-site px-6 py-16 text-center md:py-24">
           <Reveal immediate as="p" className="micro-label">
             For clippers
           </Reveal>
@@ -113,33 +116,45 @@ export default function ClipLanding() {
               </li>
             ))}
           </Reveal>
+        </div>
         </section>
 
-        {/* How it works — editorial rows */}
-        <section aria-labelledby="clip-how" className="mx-auto max-w-site px-6 py-12 md:py-16">
-          <Reveal as="p" className="micro-label">
-            How it works
-          </Reveal>
-          <Reveal as="h2" delay={80} id="clip-how" className="display mt-4 text-[clamp(2rem,5vw,3.5rem)]">
-            Four steps to your first payout.
-          </Reveal>
-          <div className="mt-10 border-t border-line/10">
+        {/* How it works — heading pinned left, steps as glass cards right */}
+        <section aria-labelledby="clip-how" className="mx-auto grid max-w-site gap-10 px-6 py-12 md:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+          <div className="lg:sticky lg:top-28 lg:self-start">
+            <Reveal as="p" className="micro-label">
+              How it works
+            </Reveal>
+            <Reveal as="h2" delay={80} id="clip-how" className="display mt-4 text-[clamp(2rem,5vw,3.5rem)]">
+              Four steps to your first payout.
+            </Reveal>
+            <Reveal as="p" delay={140} className="mt-4 max-w-md leading-relaxed text-ink-soft">
+              From sign-up to money in your account, usually inside one monthly cycle.
+            </Reveal>
+            <Reveal delay={200} className="mt-8">
+              <Link href="/login" className="glass-btn-primary min-h-[48px] px-7 py-3 text-sm">
+                Start clipping <ArrowRight size={16} aria-hidden />
+              </Link>
+            </Reveal>
+          </div>
+          <ol className="grid gap-4">
             {STEPS.map((s, i) => (
-              <Reveal
-                key={s.n}
-                delay={i * 70}
-                className="grid gap-4 border-b border-line/10 py-7 md:grid-cols-[80px_1fr] md:gap-10 md:py-9"
-              >
-                <span className="display text-4xl text-ink-faint md:text-5xl" aria-hidden>
-                  {s.n}
-                </span>
-                <div className="max-w-2xl">
-                  <h3 className="display text-2xl">{s.title}</h3>
-                  <p className="mt-2 leading-relaxed text-ink-soft">{s.body}</p>
+              <Reveal key={s.n} as="li" delay={i * 70} className="rounded-card border border-line/10 bg-surface p-6 md:p-7">
+                <div className="flex gap-5">
+                  <span
+                    aria-hidden
+                    className="glass flex h-12 w-12 shrink-0 items-center justify-center rounded-full font-display text-lg font-semibold text-ink"
+                  >
+                    {s.n}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="display text-2xl">{s.title}</h3>
+                    <p className="mt-2 leading-relaxed text-ink-soft">{s.body}</p>
+                  </div>
                 </div>
               </Reveal>
             ))}
-          </div>
+          </ol>
         </section>
 
         {/* Payout rhythm — the monthly cycle, visualized */}
@@ -175,24 +190,28 @@ export default function ClipLanding() {
           </Reveal>
         </section>
 
-        {/* Why — editorial list, not a card grid */}
-        <section aria-labelledby="clip-why" className="mx-auto max-w-4xl px-6 py-12 md:py-16">
+        {/* Why — glass bento: two wide cards, then three */}
+        <section aria-labelledby="clip-why" className="mx-auto max-w-site px-6 py-12 md:py-16">
           <Reveal as="p" className="micro-label">
             Why Wondeed
           </Reveal>
-          <Reveal as="h2" delay={80} id="clip-why" className="display mt-4 text-[clamp(2rem,5vw,3.5rem)]">
+          <Reveal as="h2" delay={80} id="clip-why" className="display mt-4 max-w-2xl text-[clamp(2rem,5vw,3.5rem)]">
             Built for people who already clip.
           </Reveal>
-          <div className="mt-8 border-t border-line/10">
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
             {WHY.map((w, i) => (
-              <Reveal key={w.title} delay={i * 60} className="flex gap-5 border-b border-line/10 py-6">
-                <w.icon size={24} className="mt-1 shrink-0 text-ink" aria-hidden />
-                <div>
-                  <h3 className="display text-xl">{w.title}</h3>
-                  <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
-                    {w.body}
-                  </p>
-                </div>
+              <Reveal
+                key={w.title}
+                delay={i * 60}
+                className={`rounded-card border border-line/10 bg-surface p-6 md:p-7 ${
+                  i < 2 ? "lg:col-span-3" : "lg:col-span-2"
+                } ${i === WHY.length - 1 ? "sm:col-span-2 lg:col-span-2" : ""}`}
+              >
+                <span aria-hidden className="glass flex h-11 w-11 items-center justify-center rounded-full text-ink">
+                  <w.icon size={20} />
+                </span>
+                <h3 className="display mt-5 text-xl">{w.title}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{w.body}</p>
               </Reveal>
             ))}
           </div>

@@ -82,7 +82,7 @@ const BRAND_FAQ: { q: string; a: string }[] = [
 
 export default function FaqPage() {
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
       <JsonLd data={faqPageSchema([...CLIPPER_FAQ, ...BRAND_FAQ])} />
       <MarketingNav
         ctaHref="/brand/request"

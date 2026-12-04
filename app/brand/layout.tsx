@@ -22,7 +22,7 @@ export default async function BrandLayout({ children }: { children: React.ReactN
 
   if (!isLive()) {
     return (
-      <div className="flex min-h-screen bg-paper">
+      <div className="flex min-h-screen">
         <div className="hidden lg:block">
           <BrandSidebar
             brand={{ name: "Your brand", contactEmail: "brand@example.com", logoUrl: "" }}
@@ -55,7 +55,7 @@ export default async function BrandLayout({ children }: { children: React.ReactN
   }
 
   return (
-    <div className="flex min-h-screen bg-paper">
+    <div className="flex min-h-screen">
       <div className="hidden lg:block">
         <BrandSidebar brand={brand} />
       </div>

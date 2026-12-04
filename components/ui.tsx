@@ -10,6 +10,7 @@ import { X } from "lucide-react";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
+    // .rounded-card.bg-surface = Liquid Glass panel (globals.css)
     <div className={`rounded-card border border-line/10 bg-surface ${className}`}>{children}</div>
   );
 }
@@ -53,20 +54,22 @@ export function Button({
   children: ReactNode; onClick?: () => void; variant?: "primary" | "quiet" | "ghost" | "outline" | "electric" | "dark";
   className?: string; disabled?: boolean; type?: "button" | "submit";
 }) {
+  // Liquid Glass (globals.css): primary actions are ink glass, secondary
+  // ones clear glass; quiet/ghost stay text-weight so pages don't get busy.
   const variants: Record<string, string> = {
-    primary: "bg-ink text-paper hover:bg-ink-soft disabled:opacity-40",
-    quiet: "text-ink-soft hover:bg-ink/5 hover:text-ink",
-    ghost: "text-ink-soft hover:bg-ink/5 hover:text-ink",
-    outline: "border border-line/15 bg-transparent text-ink hover:bg-ink/5 disabled:opacity-40",
-    electric: "bg-ink text-paper hover:bg-ink-soft disabled:opacity-40",
-    dark: "bg-black text-white hover:bg-ink-soft disabled:opacity-40",
+    primary: "glass-btn-primary",
+    electric: "glass-btn-primary",
+    outline: "glass-btn",
+    dark: "glass-btn-primary",
+    quiet: "pill text-ink-soft transition-colors duration-micro hover:bg-ink/5 hover:text-ink",
+    ghost: "pill text-ink-soft transition-colors duration-micro hover:bg-ink/5 hover:text-ink",
   };
   return (
     <button
       type={type ?? "button"}
       disabled={disabled}
       onClick={onClick}
-      className={`pill min-h-[44px] px-5 py-2.5 text-sm font-semibold transition-colors duration-micro ${variants[variant]} ${className}`}
+      className={`min-h-[44px] px-5 py-2.5 text-sm font-semibold disabled:pointer-events-none disabled:opacity-40 ${variants[variant]} ${className}`}
     >
       {children}
     </button>

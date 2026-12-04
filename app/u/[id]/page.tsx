@@ -47,7 +47,7 @@ export default async function PublicProfilePage({ params }: { params: { id: stri
   ];
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
       <MarketingNav />
 
       <main className="mx-auto max-w-5xl px-6 pb-24">

@@ -28,9 +28,21 @@ export default function GlassTabBar({ tabs, orb, label }: { tabs: TabItem[]; orb
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
   const active = tabs.findIndex((t) => isActive(pathname, t));
-  const { handlers, hoverIndex, lensProps } = useLiquidLens(ref, active, {
+  const { handlers, hoverIndex, lensProps, activeLayerProps } = useLiquidLens(ref, active, {
     onDragSelect: (i) => router.push(tabs[i].href),
   });
+  const tabBody = (t: TabItem, on: boolean) => {
+    const Icon = t.icon;
+    return (
+      <>
+        <Icon size={21} strokeWidth={on ? 2.3 : 1.9} aria-hidden />
+        <span className={`mt-1 w-full truncate px-1 text-center text-[10px] leading-none ${on ? "font-bold" : "font-medium"}`}>
+          {t.label}
+        </span>
+      </>
+    );
+  };
+  const tabCls = "lg-item flex min-w-0 flex-1 flex-col items-center justify-center rounded-full";
 
   const OrbIcon = orb?.icon;
   const orbInner = orb && OrbIcon && (
@@ -46,25 +58,26 @@ export default function GlassTabBar({ tabs, orb, label }: { tabs: TabItem[]; orb
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-end gap-2.5 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       <div ref={ref} {...handlers} className="lg-bar pointer-events-auto h-16 min-w-0 flex-1 p-[3px]">
-        {tabs.map((t, i) => {
-          const Icon = t.icon;
-          const on = i === active;
-          return (
-            <Link
-              key={t.href}
-              href={t.href}
-              data-lens-item
-              data-preview={hoverIndex === i ? "" : undefined}
-              aria-current={on ? "page" : undefined}
-              className="lg-item flex min-w-0 flex-1 flex-col items-center justify-center rounded-full"
-            >
-              <Icon size={21} strokeWidth={on ? 2.3 : 1.9} aria-hidden />
-              <span className={`mt-1 w-full truncate px-1 text-center text-[10px] leading-none ${on ? "font-bold" : "font-medium"}`}>
-                {t.label}
-              </span>
-            </Link>
-          );
-        })}
+        {tabs.map((t, i) => (
+          <Link
+            key={t.href}
+            href={t.href}
+            data-lens-item
+            data-preview={hoverIndex === i ? "" : undefined}
+            aria-current={i === active ? "page" : undefined}
+            className={tabCls}
+          >
+            {tabBody(t, i === active)}
+          </Link>
+        ))}
+        {/* Seen through the lens: the same tabs, lit and magnified. */}
+        <div {...activeLayerProps} className={`${activeLayerProps.className} flex p-[3px]`}>
+          {tabs.map((t, i) => (
+            <span key={t.href} className={tabCls}>
+              {tabBody(t, i === active)}
+            </span>
+          ))}
+        </div>
         <span {...lensProps} />
       </div>
       {orb &&

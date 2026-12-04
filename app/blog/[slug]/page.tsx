@@ -32,7 +32,7 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
   const post = getBlogPost(params.slug);
   if (!post) {
     return (
-      <div className="min-h-screen bg-paper text-ink">
+      <div className="min-h-screen text-ink">
         <MarketingNav />
         <main className="mx-auto max-w-3xl px-6 py-24 text-center">
           <h1 className="display text-3xl">Post not found</h1>
@@ -53,7 +53,7 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
   const next = idx < BLOG_POSTS.length - 1 ? BLOG_POSTS[idx + 1] : null;
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
       <MarketingNav />
 
       <main className="mx-auto max-w-3xl px-6 pb-24">

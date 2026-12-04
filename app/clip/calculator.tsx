@@ -3,11 +3,29 @@
 import { useState } from "react";
 import { Card } from "@/components/ui";
 import { CountUp } from "@/components/motion";
+import GlassSlider from "@/components/glass/GlassSlider";
+import GlassSegmented, { type Segment } from "@/components/glass/GlassSegmented";
 
 /** Slider-maximum earnings (gross, before per-campaign platform fee): 1M views/clip × $300/100K × 100 clips. */
 const MAX_EARNINGS = 240_000;
 
-const PLATFORMS = ["TikTok", "Instagram Reels", "YouTube Shorts", "X"];
+const PLATFORMS: Segment<string>[] = [
+  { value: "TikTok", label: "TikTok" },
+  { value: "Instagram Reels", label: "Instagram Reels", short: "Reels" },
+  { value: "YouTube Shorts", label: "YouTube Shorts", short: "Shorts" },
+  { value: "X", label: "X" },
+];
+
+/** Result scale is logarithmic ($1 → $240K) so it visibly moves with every
+ *  slider; a linear bar sat at ~0% for any realistic estimate. */
+const LOG_MAX = Math.log10(MAX_EARNINGS);
+const logPct = (n: number) => Math.max(1.5, Math.min(100, (Math.log10(Math.max(1, n)) / LOG_MAX) * 100));
+const SCALE_TICKS = [
+  { at: 1, label: "$1" },
+  { at: 100, label: "$100" },
+  { at: 10_000, label: "$10K" },
+  { at: MAX_EARNINGS, label: "$240K" },
+];
 
 function fmt(n: number) {
   return n >= 1_000_000
@@ -18,67 +36,12 @@ function fmt(n: number) {
 }
 
 /**
- * Full-width slider with a filled track. `fillPct` is 0–100 and drives the
- * monochrome fill via an inline gradient (theme-aware through --ink).
- */
-function Slider({
-  label,
-  display,
-  min,
-  max,
-  step,
-  value,
-  minLabel,
-  maxLabel,
-  onChange,
-  ariaLabel,
-}: {
-  label: string;
-  display: string;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  minLabel: string;
-  maxLabel: string;
-  onChange: (v: number) => void;
-  ariaLabel: string;
-}) {
-  const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-4">
-        <span className="text-sm font-semibold text-ink">{label}</span>
-        <span className="display shrink-0 text-xl text-ink tnum">{display}</span>
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="slider mt-4 w-full"
-        style={{
-          background: `linear-gradient(to right, rgb(var(--ink)) 0%, rgb(var(--ink)) ${pct}%, rgb(var(--ink) / 0.14) ${pct}%, rgb(var(--ink) / 0.14) 100%)`,
-        }}
-        aria-label={ariaLabel}
-      />
-      <div className="mt-2 flex justify-between text-xs text-ink-faint tnum">
-        <span>{minLabel}</span>
-        <span>{maxLabel}</span>
-      </div>
-    </div>
-  );
-}
-
-/**
  * Earnings calculator — monochrome reskin. Same math, same sliders.
  * The rate is explicitly an example; the result is explicitly an estimate.
  * Views slider is logarithmic (1K–1M) so the whole track stays useful.
  */
 export function EarningsCalculator() {
-  const [platform, setPlatform] = useState(PLATFORMS[0]);
+  const [platform, setPlatform] = useState(PLATFORMS[0].value);
   const [ratePer100k, setRatePer100k] = useState(50);
   // log10 of views: 3 → 1K, 6 → 1M
   const [viewsExp, setViewsExp] = useState(Math.log10(25_000));
@@ -96,26 +59,13 @@ export function EarningsCalculator() {
         <span className="text-sm font-semibold text-ink" id="calc-platform">
           Platform
         </span>
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-labelledby="calc-platform">
-          {PLATFORMS.map((p) => (
-            <button
-              key={p}
-              onClick={() => setPlatform(p)}
-              aria-pressed={platform === p}
-              className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-micro ${
-                platform === p
-                  ? "bg-ink text-paper"
-                  : "border border-line/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
-              }`}
-            >
-              {p}
-            </button>
-          ))}
+        <div className="mt-3">
+          <GlassSegmented options={PLATFORMS} value={platform} onChange={setPlatform} labelledBy="calc-platform" />
         </div>
       </div>
 
       <div className="mt-8 space-y-7">
-        <Slider
+        <GlassSlider
           label="Example rate"
           display={`$${ratePer100k} / 100K views`}
           min={10}
@@ -127,7 +77,7 @@ export function EarningsCalculator() {
           onChange={setRatePer100k}
           ariaLabel="Example rate per 100K views"
         />
-        <Slider
+        <GlassSlider
           label="Avg. views per clip"
           display={fmt(viewsPerClip)}
           min={3}
@@ -139,7 +89,7 @@ export function EarningsCalculator() {
           onChange={setViewsExp}
           ariaLabel="Average views per clip"
         />
-        <Slider
+        <GlassSlider
           label="Clips per month"
           display={`${clipsPerMonth}`}
           min={1}
@@ -153,37 +103,52 @@ export function EarningsCalculator() {
         />
       </div>
 
-      <div className="mt-8 rounded-card border border-white/10 bg-black p-6 text-center text-white md:p-8">
-        <div className="text-xs sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">
+      {/* Result: a deep glass well (always dark) with a soft light pool
+          behind the figure, so it reads as the payoff of the sliders. */}
+      <div className="on-dark relative mt-8 overflow-hidden rounded-card bg-black/90 p-6 text-center text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_24px_60px_-30px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-white/10 md:p-8">
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-[-40%] h-[120%] w-[80%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.14),transparent)]" />
+        <div className="relative text-xs sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-white/55">
           Estimated monthly earnings
         </div>
-        <div className="display mt-3 text-5xl text-white md:text-6xl">
+        <div className="display relative mt-3 text-5xl text-white md:text-6xl">
           <CountUp
             value={earnings}
             format="usd"
           />
         </div>
-        {/* Scale bar — width is earnings as a share of the slider maximums */}
+        {/* Log scale so the marker moves with every slider ($1 → $240K). */}
         <div
-          className="mx-auto mt-6 h-2 max-w-md overflow-hidden rounded-full bg-white/10"
+          className="relative mx-auto mt-6 max-w-md"
           role="img"
-          aria-label={`Estimated $${Math.round(earnings).toLocaleString("en-US")} of a $${MAX_EARNINGS.toLocaleString("en-US")} slider-maximum`}
+          aria-label={`Estimated $${Math.round(earnings).toLocaleString("en-US")} a month, on a scale up to $${MAX_EARNINGS.toLocaleString("en-US")}`}
         >
-          <div
-            className="h-full rounded-full bg-white transition-all duration-300 ease-smooth"
-            style={{ width: `${Math.max(2, Math.min(100, (earnings / MAX_EARNINGS) * 100))}%` }}
-            aria-hidden
-          />
+          <div className="h-2 overflow-hidden rounded-full bg-white/10 shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-white/60 to-white shadow-[0_0_12px_rgb(255_255_255/0.5)] transition-[width] duration-300 ease-smooth"
+              style={{ width: `${logPct(earnings)}%` }}
+              aria-hidden
+            />
+          </div>
+          <div aria-hidden className="relative mt-2 h-4 text-xs sm:text-[11px] text-white/45 tnum">
+            {SCALE_TICKS.map((t, i) => (
+              <span
+                key={t.label}
+                className="absolute top-0"
+                style={{
+                  left: `${logPct(t.at)}%`,
+                  transform: i === 0 ? "none" : i === SCALE_TICKS.length - 1 ? "translateX(-100%)" : "translateX(-50%)",
+                }}
+              >
+                {t.label}
+              </span>
+            ))}
+          </div>
         </div>
-        <div className="mx-auto mt-2 flex max-w-md justify-between text-xs sm:text-[11px] text-white/40 tnum">
-          <span>$0</span>
-          <span>$240K — the slider maximums</span>
-        </div>
-        <div className="mt-2 text-sm text-white/60">
+        <div className="relative mt-3 text-sm text-white/65">
           ≈ ${perClip.toLocaleString("en-US", { maximumFractionDigits: 2 })} per clip ×{" "}
           {clipsPerMonth} clips
         </div>
-        <p className="mx-auto mt-4 max-w-md text-xs leading-relaxed text-white/40">
+        <p className="relative mx-auto mt-4 max-w-md text-xs leading-relaxed text-white/45">
           Estimates only, before Wondeed&apos;s platform fee (set per campaign) — actual earnings depend on campaign rates and verified views.
         </p>
       </div>

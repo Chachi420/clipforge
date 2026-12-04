@@ -4,6 +4,8 @@ import { getSessionUser } from "@/lib/auth";
 import { isAdminUser } from "@/lib/admin";
 import { signOutAction } from "@/lib/actions";
 import ThemeToggle from "@/components/ThemeToggle";
+import AdminNav from "@/components/admin/AdminNav";
+import { LogOut } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -32,36 +34,32 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!isAdminUser(user)) redirect("/dashboard");
 
   return (
-    <div className="min-h-screen bg-paper">
-      <header className="sticky top-0 z-40 border-b border-line/10 bg-paper">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-8">
-          <div className="flex min-w-0 items-center gap-4">
-            <span className="shrink-0 rounded-md bg-ink px-2.5 py-1 text-xs sm:text-[11px] font-bold uppercase tracking-wider text-paper">
-              Admin
-            </span>
-            <nav className="flex gap-1 overflow-x-auto" aria-label="Admin">
-              {NAV.map((n) => (
-                <Link
-                  key={n.href}
-                  href={n.href}
-                  className="shrink-0 px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:text-ink"
-                >
-                  {n.label}
-                </Link>
-              ))}
-            </nav>
+    <div className="min-h-screen">
+      {/* Floating Liquid Glass header, same material as the marketing nav. */}
+      <header className="pointer-events-none sticky top-0 z-40 px-3 pt-3 sm:px-5">
+        {/* Phones: badge + actions on top, the tabs on a full-width second
+            row (one row left ~140px for 11 tabs). sm+: a single pill row. */}
+        <div className="lg-bar pointer-events-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-[1.75rem] py-1.5 pl-2 pr-2 sm:flex-nowrap sm:gap-3 sm:rounded-full sm:pr-4">
+          <span className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-xs sm:text-[11px] font-bold uppercase tracking-wider text-paper">
+            Admin
+          </span>
+          <div className="order-last w-full sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
+            <AdminNav items={NAV} />
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             <ThemeToggle />
             <Link href="/" className="hidden text-sm font-medium text-ink-soft hover:text-ink sm:inline">
               Homepage
             </Link>
             <form action={signOutAction}>
+              {/* Icon-only on phones so the tab row keeps its width. */}
               <button
                 type="submit"
-                className="text-sm font-medium text-ink-soft transition-colors hover:text-ink"
+                aria-label="Log out"
+                className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full text-sm font-medium text-ink-soft transition-colors hover:text-ink sm:h-auto sm:min-w-0"
               >
-                Log out
+                <LogOut size={18} aria-hidden className="sm:hidden" />
+                <span className="hidden sm:inline">Log out</span>
               </button>
             </form>
           </div>

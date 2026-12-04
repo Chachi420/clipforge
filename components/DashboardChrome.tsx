@@ -102,7 +102,7 @@ export function DashboardShell({
 
   return (
     <MenuContext.Provider value={{ open, openMenu, closeMenu, menuButtonRef }}>
-      <div className="flex min-h-screen bg-paper">
+      <div className="flex min-h-screen">
         <aside className="hidden w-60 shrink-0 border-r border-line/10 bg-paper lg:block">
           <div className="sticky top-0 h-screen">
             <SidebarNav profile={profile} />

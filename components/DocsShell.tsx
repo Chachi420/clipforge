@@ -75,7 +75,7 @@ export default function DocsShell({ slug }: { slug: string }) {
   const isIndex = slug === "welcome";
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
       <MarketingNav />
 
       <main className="mx-auto max-w-site px-6 pb-20">

@@ -53,7 +53,7 @@ const RATE_CARD = [
 
 export default function PricingPage() {
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
       <MarketingNav
         ctaHref="/brand/request"
         ctaLabel="Start a campaign"

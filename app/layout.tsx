@@ -3,6 +3,7 @@ import { Fraunces } from "next/font/google";
 import "./globals.css";
 import GlassPointer from "@/components/GlassPointer";
 import { LiquidGlassFilters, refractInit } from "@/components/glass/filters";
+import Ambient from "@/components/glass/Ambient";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <LiquidGlassFilters />
+        <Ambient />
         {children}
         <GlassPointer />
       </body>

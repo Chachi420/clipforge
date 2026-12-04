@@ -1,4 +1,5 @@
 "use client";
+import { GlassRange } from "@/components/glass/GlassSlider";
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import Header from "@/components/Header";
@@ -56,8 +57,8 @@ function activeCount(f: Filters) {
 
 /** 44px minimum touch target (phone QA). */
 function chip(active: boolean) {
-  return `inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-medium transition-colors duration-micro ${
-    active ? "bg-ink text-paper" : "bg-ink/5 text-ink-soft hover:bg-ink/10"
+  return `inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-medium ${
+    active ? "glass-chip is-active" : "glass-chip"
   }`;
 }
 
@@ -117,16 +118,18 @@ export default function CampaignsExplorer({ initial }: { initial: Campaign[] }) 
       <div className="px-4 py-6 sm:px-8 sm:py-8">
         {/* Newcomer banner — dismissible, stays dismissed */}
         {!bannerDismissed && (
-          <div className="mb-6 flex items-center justify-between gap-3 rounded-card border border-line/10 bg-surface px-5 py-4">
-            <p className="text-sm text-ink-soft">New to campaigns? Learn how they work before you join.</p>
-            <div className="flex shrink-0 items-center gap-2">
+          // Phones: text above the buttons (side by side squeezed the text
+          // into a narrow column and pushed the buttons past the card edge).
+          <div className="relative mb-6 flex flex-col gap-3 rounded-card border border-line/10 bg-surface px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="pr-10 text-sm text-ink-soft sm:pr-0">New to campaigns? Learn how they work before you join.</p>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Button variant="outline" onClick={() => setShowRules(true)}>Campaign rules</Button>
               <Button variant="outline" onClick={() => setShowHow(true)}>How it works</Button>
               <button
                 type="button"
                 onClick={dismissBanner}
                 aria-label="Dismiss"
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-ink/5 hover:text-ink"
+                className="absolute right-2 top-2 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-ink/5 hover:text-ink sm:static"
               >
                 <X size={16} aria-hidden />
               </button>
@@ -220,15 +223,15 @@ export default function CampaignsExplorer({ initial }: { initial: Campaign[] }) 
             <div className="space-y-5 sm:col-span-2 lg:col-span-1">
               <Field label="Minimum rate">
                 <div className="flex items-center gap-3">
-                  <input
-                    type="range"
+                  <GlassRange
+                    className="w-full"
                     min={0}
                     max={maxRate}
                     step={15}
-                    className="w-full accent-ink"
-                    aria-label="Minimum rate per 100K verified views"
+                    ariaLabel="Minimum rate per 100K verified views"
+                    ariaValueText={`$${filters.minRate} or more`}
                     value={Math.min(filters.minRate, maxRate)}
-                    onChange={(e) => setFilters({ ...filters, minRate: Number(e.target.value) })}
+                    onChange={(v) => setFilters({ ...filters, minRate: v })}
                   />
                   <span className="tnum w-20 shrink-0 rounded-md bg-ink/5 px-2 py-1.5 text-center text-sm font-bold text-ink">
                     ${filters.minRate}+

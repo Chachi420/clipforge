@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 /* ------------------------------------------------------------------ */
 /* Liquid Glass lens — the bubble that springs between nav items.      */
@@ -41,9 +41,11 @@ export function useLiquidLens(
 
   const target = hoverIndex ?? activeIndex;
 
+  const [cw, setCw] = useState(0);
   const measure = useCallback(() => {
     const el = items()[target];
     const root = containerRef.current;
+    if (root) setCw(root.offsetWidth);
     if (!el || !root) {
       setBox(null);
       return;
@@ -158,9 +160,29 @@ export function useLiquidLens(
   const lensBox: Box | null =
     dragX !== null && box ? { x: dragX - box.w / 2, w: box.w } : box;
 
+  // The "seen through the lens" layer (reference video): a copy of the
+  // items in their active style, clipped to the lens and magnified around
+  // its centre, so whatever the lens passes over lights up and swells —
+  // half-lit mid-crossing — in every browser, no SVG filter needed.
+  const activeLayerStyle: CSSProperties = lensBox
+    ? {
+        clipPath: `inset(-8px ${Math.max(0, cw - lensBox.x - lensBox.w)}px -8px ${Math.max(0, lensBox.x)}px round 9999px)`,
+        transformOrigin: `${lensBox.x + lensBox.w / 2}px 50%`,
+        opacity: 1,
+      }
+    : { opacity: 0 };
+
   return {
     handlers,
     hoverIndex,
+    activeLayerProps: {
+      "aria-hidden": true as const,
+      className: "lg-active-layer",
+      "data-ready": ready ? "" : undefined,
+      "data-moving": moving || dragX !== null ? "" : undefined,
+      "data-dragging": dragX !== null ? "" : undefined,
+      style: activeLayerStyle,
+    },
     lensProps: {
       "aria-hidden": true as const,
       className: "lg-lens",

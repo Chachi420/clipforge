@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 export default async function Landing() {
   const clips = await getShowcaseClips();
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
       <JsonLd data={organizationSchema()} />
       <JsonLd data={websiteSchema()} />
       <MarketingNav />

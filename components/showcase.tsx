@@ -74,23 +74,25 @@ export function CategoryMarquee({ label = "Built for brands that grow with clipp
   const items = loopItems(CLIPPING_CATEGORIES, 12);
   const half = items.length / 2;
   return (
-    <section aria-label={label} className="border-y border-line/10 bg-surface/60 py-8">
+    // No band of its own: sits on the page background (black in dark mode).
+    <section aria-label={label} className="py-6 sm:py-8">
       <p className="micro-label mx-auto max-w-site px-6 text-center lg:px-10">{label}</p>
-      <div className="marquee mt-6 overflow-hidden">
+      <div className="marquee mt-4 overflow-hidden sm:mt-6">
         <ul
-          className="marquee-track gap-4"
+          className="marquee-track gap-2.5 sm:gap-4"
           style={{ "--marquee-duration": `${Math.max(30, half * 4)}s` } as CSSProperties}
         >
           {items.map(({ label: name, icon: Icon }, i) => (
             <li
               key={`${name}-${i}`}
               aria-hidden={i >= half}
-              className="glass flex shrink-0 items-center gap-3 rounded-full py-2 pl-2 pr-5"
+              // Compact on phones so 3+ categories show at once.
+              className="glass flex shrink-0 items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 sm:gap-3 sm:py-2 sm:pl-2 sm:pr-5"
             >
-              <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper">
-                <Icon size={17} strokeWidth={2} />
+              <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-paper sm:h-9 sm:w-9">
+                <Icon size={15} strokeWidth={2} className="sm:h-[17px] sm:w-[17px]" />
               </span>
-              <span className="whitespace-nowrap font-semibold text-ink">{name}</span>
+              <span className="whitespace-nowrap text-sm font-semibold text-ink sm:text-base">{name}</span>
             </li>
           ))}
         </ul>

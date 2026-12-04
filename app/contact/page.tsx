@@ -15,7 +15,7 @@ export const metadata: Metadata = {
  */
 export default function ContactPage() {
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
       <MarketingNav />
 
       <main className="mx-auto max-w-site px-6 py-14 md:py-20">

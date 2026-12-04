@@ -19,16 +19,35 @@ export default function BlogIndex() {
     filter === "All" ? BLOG_POSTS : BLOG_POSTS.filter((p) => p.category === filter);
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
       <MarketingNav />
 
       <main className="mx-auto max-w-site px-6 pb-24">
-        <header className="py-14 md:py-20">
-          <h1 className="display text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.95]">Blog</h1>
-          <p className="mt-4 max-w-xl text-lg leading-relaxed text-ink-soft">
-            Clipping guides and playbooks — how to earn more per clip, and how
-            the marketplace works.
-          </p>
+        {/* Title left, the "start here" guide right — no empty half. */}
+        <header className="grid items-end gap-8 py-14 md:py-20 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <h1 className="display text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.95]">Blog</h1>
+            <p className="mt-4 max-w-xl text-lg leading-relaxed text-ink-soft">
+              Clipping guides and playbooks — how to earn more per clip, and how
+              the marketplace works.
+            </p>
+            <p className="micro-label mt-6">
+              {BLOG_POSTS.length} guides · {BLOG_CATEGORIES.length} topics
+            </p>
+          </div>
+          {BLOG_POSTS[0] && (
+            <Link href={`/blog/${BLOG_POSTS[0].slug}`} className="group block">
+              <Card className="p-7 transition-colors duration-micro hover:border-ink/30 md:p-8">
+                <span className="micro-label">Start here</span>
+                <h2 className="display mt-3 text-2xl leading-snug md:text-3xl">{BLOG_POSTS[0].title}</h2>
+                <p className="mt-3 leading-relaxed text-ink-soft">{BLOG_POSTS[0].excerpt}</p>
+                <span className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-ink">
+                  Read the guide
+                  <ArrowRight size={16} aria-hidden className="transition-transform duration-micro group-hover:translate-x-0.5" />
+                </span>
+              </Card>
+            </Link>
+          )}
         </header>
 
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
@@ -37,11 +56,7 @@ export default function BlogIndex() {
               key={c}
               onClick={() => setFilter(c)}
               aria-pressed={filter === c}
-              className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-micro ${
-                filter === c
-                  ? "bg-ink text-paper"
-                  : "border border-line/15 text-ink-soft hover:bg-ink/5 hover:text-ink"
-              }`}
+              className="glass-chip min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold"
             >
               {c}
             </button>

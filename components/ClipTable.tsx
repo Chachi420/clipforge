@@ -27,8 +27,8 @@ const STATUS_META: Record<TrackingStatus, { label: string; tone: "success" | "wa
 const STATUS_KEYS = Object.keys(STATUS_META) as TrackingStatus[];
 
 function chip(active: boolean) {
-  return `rounded-full px-3.5 py-2 text-sm font-medium transition-colors duration-micro ${
-    active ? "bg-ink text-paper" : "bg-ink/5 text-ink-soft hover:bg-ink/10"
+  return `rounded-full px-3.5 py-2 text-sm font-medium ${
+    active ? "glass-chip is-active" : "glass-chip"
   }`;
 }
 
