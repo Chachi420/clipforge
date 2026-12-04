@@ -1,4 +1,19 @@
 import type { CSSProperties } from "react";
+import {
+  Clapperboard,
+  Gamepad2,
+  GraduationCap,
+  Mic,
+  Music,
+  Radio,
+  Rocket,
+  ShoppingBag,
+  Sparkles,
+  Swords,
+  Trophy,
+  Tv,
+  type LucideIcon,
+} from "lucide-react";
 import type { ShowcaseBrand, ShowcaseClip } from "@/lib/showcase";
 import { knownBrandLogo } from "@/lib/brand-logos";
 import heroClipsJson from "@/lib/hero-clips.json";
@@ -31,6 +46,56 @@ function Monogram({ name }: { name: string }) {
     >
       {letters}
     </span>
+  );
+}
+
+/** Kinds of brands that grow with clipping — no brand names or logos, so
+ *  the strip never implies a company is a Wondeed customer. */
+const CLIPPING_CATEGORIES: { label: string; icon: LucideIcon }[] = [
+  { label: "Streamers", icon: Radio },
+  { label: "Podcasts", icon: Mic },
+  { label: "Gaming", icon: Gamepad2 },
+  { label: "Music labels", icon: Music },
+  { label: "Apps & startups", icon: Rocket },
+  { label: "Creators", icon: Sparkles },
+  { label: "Sports", icon: Trophy },
+  { label: "TV & shows", icon: Tv },
+  { label: "Esports", icon: Swords },
+  { label: "Consumer brands", icon: ShoppingBag },
+  { label: "Films & trailers", icon: Clapperboard },
+  { label: "Educators", icon: GraduationCap },
+];
+
+/**
+ * Auto-scrolling strip of the kinds of brands that grow with clipping.
+ * Pauses on hover/focus; static and wrapped under reduced motion.
+ */
+export function CategoryMarquee({ label = "Built for brands that grow with clipping" }: { label?: string }) {
+  const items = loopItems(CLIPPING_CATEGORIES, 12);
+  const half = items.length / 2;
+  return (
+    <section aria-label={label} className="border-y border-line/10 bg-surface/60 py-8">
+      <p className="micro-label mx-auto max-w-site px-6 text-center lg:px-10">{label}</p>
+      <div className="marquee mt-6 overflow-hidden">
+        <ul
+          className="marquee-track gap-4"
+          style={{ "--marquee-duration": `${Math.max(30, half * 4)}s` } as CSSProperties}
+        >
+          {items.map(({ label: name, icon: Icon }, i) => (
+            <li
+              key={`${name}-${i}`}
+              aria-hidden={i >= half}
+              className="glass flex shrink-0 items-center gap-3 rounded-full py-2 pl-2 pr-5"
+            >
+              <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper">
+                <Icon size={17} strokeWidth={2} />
+              </span>
+              <span className="whitespace-nowrap font-semibold text-ink">{name}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
 

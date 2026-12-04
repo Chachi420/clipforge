@@ -11,10 +11,10 @@ import {
   HomeCalculatorFaq,
   HomeFinalCta,
 } from "@/components/home-sections";
-import { BrandMarquee } from "@/components/showcase";
-import { getShowcaseBrands, getShowcaseClips } from "@/lib/showcase";
+import { CategoryMarquee } from "@/components/showcase";
+import { getShowcaseClips } from "@/lib/showcase";
 
-// Live brands + clips, refreshed every 10 minutes (static otherwise).
+// Live campaign clips, refreshed every 10 minutes (static otherwise).
 export const revalidate = 600;
 
 export const metadata: Metadata = {
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
  * and the final CTA.
  */
 export default async function Landing() {
-  const [brands, clips] = await Promise.all([getShowcaseBrands(), getShowcaseClips()]);
+  const clips = await getShowcaseClips();
   return (
     <div className="min-h-screen bg-paper text-ink">
       <JsonLd data={organizationSchema()} />
@@ -38,7 +38,7 @@ export default async function Landing() {
       <MarketingNav />
       <main>
         <HomeHero clips={clips} />
-        <BrandMarquee brands={brands} />
+        <CategoryMarquee />
         <HomeHowItWorks />
         <HomeClipShowcase clips={clips} />
         <HomeMoneyMath />
