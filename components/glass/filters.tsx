@@ -37,7 +37,7 @@ export function LiquidGlassFilters() {
       >
         <feImage href={MAP} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map" />
         {/* Scale is a fraction of the lens box (per axis). */}
-        <feDisplacementMap in="SourceGraphic" in2="map" scale="0.12" xChannelSelector="R" yChannelSelector="G" />
+        <feDisplacementMap in="SourceGraphic" in2="map" scale="0.08" xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </svg>
   );

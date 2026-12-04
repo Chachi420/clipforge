@@ -24,7 +24,7 @@ export default function GlassSegmented<T extends string>({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const active = options.findIndex((o) => o.value === value);
-  const { lensProps, activeLayerProps } = useLiquidLens(ref, active);
+  const { handlers, lensProps, activeLayerProps } = useLiquidLens(ref, active);
   const body = (o: Segment<T>) =>
     o.short ? (
       <>
@@ -37,7 +37,7 @@ export default function GlassSegmented<T extends string>({
   const itemCls = "lg-item flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-full px-3 text-sm font-semibold sm:flex-none sm:px-4";
 
   return (
-    <div ref={ref} role="group" aria-labelledby={labelledBy} className="lg-bar flex w-full p-1 sm:inline-flex sm:w-auto">
+    <div ref={ref} {...handlers} role="group" aria-labelledby={labelledBy} className="lg-track w-full p-1 sm:inline-flex sm:w-auto">
       {options.map((o, i) => (
         <button
           key={o.value}

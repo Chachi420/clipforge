@@ -102,16 +102,15 @@ export function useLiquidLens(
     [items]
   );
 
-  /* Pointer handlers for the container. Mouse: hover previews.
-     Touch/pen: press and slide along the bar, the lens follows the
-     finger, release selects (like scrubbing the iOS tab bar). */
+  /* Pointer handlers for the container, matching Apple's controls:
+     · the selection never follows a hovering mouse;
+     · pressing lifts the selection into the glass lens (until release);
+     · touch/pen: press and slide along the bar, the lens follows the
+       finger, release selects (like scrubbing the iOS tab bar). */
+  const [pressed, setPressed] = useState(false);
   const handlers = {
     onPointerMove(e: React.PointerEvent) {
-      if (e.pointerType === "mouse") {
-        const i = indexAtX(e.clientX);
-        setHoverIndex(i >= 0 ? i : null);
-        return;
-      }
+      if (e.pointerType === "mouse") return;
       const d = drag.current;
       if (!d || d.id !== e.pointerId) return;
       if (!d.active && Math.abs(e.clientX - d.startX) > 8) {
@@ -127,14 +126,17 @@ export function useLiquidLens(
         setHoverIndex(i >= 0 ? i : null);
       }
     },
-    onPointerLeave(e: React.PointerEvent) {
-      if (e.pointerType === "mouse") setHoverIndex(null);
+    onPointerLeave() {
+      setPressed(false);
     },
     onPointerDown(e: React.PointerEvent) {
+      setPressed(true);
       if (e.pointerType === "mouse") return;
       drag.current = { id: e.pointerId, startX: e.clientX, active: false };
     },
     onPointerUp(e: React.PointerEvent) {
+      // Let the press read as a lift before settling back.
+      window.setTimeout(() => setPressed(false), 140);
       const d = drag.current;
       drag.current = null;
       if (!d || d.id !== e.pointerId) return;
@@ -146,6 +148,7 @@ export function useLiquidLens(
       }
     },
     onPointerCancel() {
+      setPressed(false);
       drag.current = null;
       setDragX(null);
       setHoverIndex(null);
@@ -160,14 +163,19 @@ export function useLiquidLens(
   const lensBox: Box | null =
     dragX !== null && box ? { x: dragX - box.w / 2, w: box.w } : box;
 
-  // The "seen through the lens" layer (reference video): a copy of the
-  // items in their active style, clipped to the lens and magnified around
-  // its centre, so whatever the lens passes over lights up and swells —
-  // half-lit mid-crossing — in every browser, no SVG filter needed.
+  // Apple's behaviour: at rest the selection is a solid pill inside the
+  // track; only while it is pressed, dragged or travelling does it lift
+  // into the glass lens (larger than the track, label magnified).
+  const lifted = moving || pressed || dragX !== null;
+
+  // The label layer above the lens shows the items in their selected
+  // style, clipped to the selection — exactly the pill at rest, and grown
+  // to cover the lifted lens (CSS scales it ~1.14 × 1.4) while lifted.
+  const gx = lensBox ? (lifted ? Math.round(lensBox.w * 0.08) + 2 : 0) : 0;
+  const gy = lifted ? 10 : -3;
   const activeLayerStyle: CSSProperties = lensBox
     ? {
-        clipPath: `inset(-8px ${Math.max(0, cw - lensBox.x - lensBox.w)}px -8px ${Math.max(0, lensBox.x)}px round 9999px)`,
-        transformOrigin: `${lensBox.x + lensBox.w / 2}px 50%`,
+        clipPath: `inset(${-gy}px ${Math.max(0, cw - lensBox.x - lensBox.w - gx)}px ${-gy}px ${Math.max(0, lensBox.x - gx)}px round 9999px)`,
         opacity: 1,
       }
     : { opacity: 0 };
@@ -179,14 +187,14 @@ export function useLiquidLens(
       "aria-hidden": true as const,
       className: "lg-active-layer",
       "data-ready": ready ? "" : undefined,
-      "data-moving": moving || dragX !== null ? "" : undefined,
+      "data-moving": lifted ? "" : undefined,
       "data-dragging": dragX !== null ? "" : undefined,
       style: activeLayerStyle,
     },
     lensProps: {
       "aria-hidden": true as const,
       className: "lg-lens",
-      "data-moving": moving || dragX !== null ? "" : undefined,
+      "data-moving": lifted ? "" : undefined,
       "data-ready": ready ? "" : undefined,
       "data-dragging": dragX !== null ? "" : undefined,
       style: lensBox
