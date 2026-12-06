@@ -78,8 +78,10 @@ export async function middleware(request: NextRequest) {
 
   if (!user && (pathname.startsWith("/dashboard") ||
       (pathname.startsWith("/brand") && pathname !== "/brand/login"))) {
-    const login = pathname.startsWith("/brand") ? "/brand/login" : "/login";
-    return NextResponse.redirect(new URL(login, request.url));
+    const login = new URL(pathname.startsWith("/brand") ? "/brand/login" : "/login", request.url);
+    // Come back to the page they asked for (e.g. /dashboard/agents) after sign-in.
+    if (pathname.startsWith("/dashboard") && pathname !== "/dashboard") login.searchParams.set("next", pathname);
+    return NextResponse.redirect(login);
   }
   // Logged-in users hitting the clipper login page go to their home.
   // Brand login is deliberately left alone: a logged-in non-brand user who
@@ -91,7 +93,11 @@ export async function middleware(request: NextRequest) {
       .select("role")
       .eq("id", user.id)
       .single();
-    const dest = (profile as any)?.role === "brand" ? "/brand" : "/dashboard";
+    const next = request.nextUrl.searchParams.get("next");
+    const isBrand = (profile as any)?.role === "brand";
+    const dest = isBrand
+      ? "/brand"
+      : next && next.startsWith("/dashboard") ? next : "/dashboard";
     return NextResponse.redirect(new URL(dest, request.url));
   }
   return response;

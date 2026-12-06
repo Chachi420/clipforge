@@ -9,6 +9,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export interface ToolContext {
   userId: string;
   db: SupabaseClient;
+  /** Brand keys only: the brand the key owner runs (verified at auth). */
+  brandId?: string;
 }
 
 type JsonSchema = Record<string, unknown>;
@@ -23,16 +25,16 @@ export interface ToolDef {
 
 export class ToolInputError extends Error {}
 
-const PLATFORMS = ["tiktok", "instagram", "youtube", "x"] as const;
-const CLIP_STATUSES = ["pending_review", "tracking", "not_tracking", "flagged"] as const;
+export const PLATFORMS = ["tiktok", "instagram", "youtube", "x"] as const;
+export const CLIP_STATUSES = ["pending_review", "tracking", "not_tracking", "flagged"] as const;
 
-function limitArg(v: unknown, def: number, max: number): number {
+export function limitArg(v: unknown, def: number, max: number): number {
   const n = Number(v ?? def);
   if (!Number.isFinite(n) || n < 1) return def;
   return Math.min(Math.floor(n), max);
 }
 
-function enumArg<T extends string>(v: unknown, allowed: readonly T[], name: string): T | undefined {
+export function enumArg<T extends string>(v: unknown, allowed: readonly T[], name: string): T | undefined {
   if (v == null || v === "") return undefined;
   if (typeof v !== "string" || !allowed.includes(v as T)) {
     throw new ToolInputError(`${name} must be one of: ${allowed.join(", ")}`);
@@ -40,23 +42,23 @@ function enumArg<T extends string>(v: unknown, allowed: readonly T[], name: stri
   return v as T;
 }
 
-function dateArg(v: unknown, name: string): string | undefined {
+export function dateArg(v: unknown, name: string): string | undefined {
   if (v == null || v === "") return undefined;
   const d = new Date(String(v));
   if (Number.isNaN(d.getTime())) throw new ToolInputError(`${name} must be an ISO date like 2026-11-01`);
   return d.toISOString();
 }
 
-function check(error: { message: string } | null, what: string) {
+export function check(error: { message: string } | null, what: string) {
   if (error) {
     console.error(`[mcp] ${what} failed:`, error.message);
     throw new Error(`Could not load ${what}. Please try again.`);
   }
 }
 
-const num = (v: unknown) => Number(v ?? 0);
+export const num = (v: unknown) => Number(v ?? 0);
 
-function latest(row: any) {
+export function latest(row: any) {
   const s = Array.isArray(row.clip_metric_snapshots) ? row.clip_metric_snapshots[0] : row.clip_metric_snapshots;
   return {
     views: num(s?.views), likes: num(s?.likes), comments: num(s?.comments),
@@ -128,7 +130,7 @@ async function campaignIdForSlug(ctx: ToolContext, slug: string): Promise<string
 
 // ------------------------------------------------------------------------
 
-export const TOOLS: ToolDef[] = [
+export const CLIPPER_TOOLS: ToolDef[] = [
   {
     name: "get_my_profile",
     title: "My Wondeed profile",
@@ -489,4 +491,4 @@ export const TOOLS: ToolDef[] = [
   },
 ];
 
-export const TOOLS_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
+

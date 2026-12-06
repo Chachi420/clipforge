@@ -2,6 +2,25 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, Card, inputCls } from "@/components/ui";
 import { createApiKey, revokeApiKey, type ApiKeyRow } from "@/lib/api-key-actions";
+import type { KeyRole } from "@/lib/api-keys";
+
+const COPY: Record<KeyRole, { server: string; body: string; placeholder: string }> = {
+  clipper: {
+    server: "wondeed",
+    body: "Connect Claude, Cursor, ChatGPT or any MCP-capable agent to your Wondeed account. Your agent can read your campaigns, clips and live views, earnings, payouts and notifications whenever you ask. It cannot submit, change or delete anything.",
+    placeholder: "Key name, e.g. Claude on my laptop",
+  },
+  brand: {
+    server: "wondeed-brand",
+    body: "Connect Claude, Cursor, ChatGPT or any MCP-capable agent to your brand. Your agent can read your balance and spend, your campaigns, the clips posted for them and how each clipper performs. It cannot create, change or approve anything.",
+    placeholder: "Key name, e.g. Marketing team Claude",
+  },
+  admin: {
+    server: "wondeed-admin",
+    body: "Platform-wide read access for the Wondeed admin: users, brands, campaigns, clips and the review queue, payouts, brand requests and the activity log. Only this admin account can create these keys, and a key stops working if the account ever loses admin access. Read-only: approvals and payouts still happen in the panel. Keep these keys private.",
+    placeholder: "Key name, e.g. Admin Claude",
+  },
+};
 
 type Client = "claude-code" | "cursor" | "desktop" | "other";
 
@@ -12,20 +31,20 @@ const CLIENTS: { id: Client; label: string }[] = [
   { id: "other", label: "Other" },
 ];
 
-function snippet(client: Client, url: string, key: string): string {
+function snippet(client: Client, url: string, key: string, server: string): string {
   switch (client) {
     case "claude-code":
-      return `claude mcp add --transport http wondeed ${url} --header "Authorization: Bearer ${key}"`;
+      return `claude mcp add --transport http ${server} ${url} --header "Authorization: Bearer ${key}"`;
     case "cursor":
       return JSON.stringify(
-        { mcpServers: { wondeed: { url, headers: { Authorization: `Bearer ${key}` } } } },
+        { mcpServers: { [server]: { url, headers: { Authorization: `Bearer ${key}` } } } },
         null, 2,
       );
     case "desktop":
       return JSON.stringify(
         {
           mcpServers: {
-            wondeed: {
+            [server]: {
               command: "npx",
               args: ["-y", "mcp-remote", url, "--header", `Authorization: Bearer ${key}`],
             },
@@ -60,7 +79,8 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-export default function AgentAccessCard({ initialKeys }: { initialKeys: ApiKeyRow[] }) {
+export default function AgentAccessCard({ initialKeys, role = "clipper" }: { initialKeys: ApiKeyRow[]; role?: KeyRole }) {
+  const copy = COPY[role];
   const [keys, setKeys] = useState(initialKeys);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -75,7 +95,7 @@ export default function AgentAccessCard({ initialKeys }: { initialKeys: ApiKeyRo
     setBusy(true);
     setError(null);
     try {
-      const { key, row } = await createApiKey(name);
+      const { key, row } = await createApiKey(name, role);
       setKeys((k) => [row, ...k]);
       setNewKey(key);
       setName("");
@@ -98,19 +118,15 @@ export default function AgentAccessCard({ initialKeys }: { initialKeys: ApiKeyRo
   }
 
   const shownKey = newKey ?? "<your-api-key>";
-  const code = snippet(client, url, shownKey);
+  const code = snippet(client, url, shownKey, copy.server);
 
   return (
     <Card className="p-6">
       <div className="mb-1 flex items-center gap-2">
         <h3 className="font-bold text-ink">AI agents (MCP)</h3>
-        <Badge>Read-only</Badge>
+        <Badge>{role === "admin" ? "Admin · read-only" : "Read-only"}</Badge>
       </div>
-      <p className="mb-5 max-w-2xl text-sm text-ink-soft">
-        Connect Claude, Cursor, ChatGPT or any MCP-capable agent to your Wondeed account. Your agent can
-        read your campaigns, clips and live views, earnings, payouts and notifications whenever you ask.
-        It cannot submit, change or delete anything.
-      </p>
+      <p className="mb-5 max-w-2xl text-sm text-ink-soft">{copy.body}</p>
 
       {newKey && (
         <div className="mb-5 rounded-xl border border-status-success/30 bg-status-success/10 p-4">
@@ -126,7 +142,7 @@ export default function AgentAccessCard({ initialKeys }: { initialKeys: ApiKeyRo
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Key name, e.g. Claude on my laptop"
+          placeholder={copy.placeholder}
           maxLength={60}
           className={`${inputCls} sm:max-w-xs`}
         />

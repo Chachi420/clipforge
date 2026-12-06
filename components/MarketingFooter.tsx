@@ -34,6 +34,7 @@ const COLUMNS: { heading: string; external?: boolean; links: { href: string; lab
     links: [
       { href: "/login", label: "Sign in" },
       { href: "/brand/login", label: "Brand sign in" },
+      { href: "/login?next=/dashboard/agents", label: "API & MCP" },
     ],
   },
   {

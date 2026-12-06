@@ -1,11 +1,14 @@
 "use server";
 
-// Server actions behind Dashboard → AI agents. The session decides whose keys
-// these are; writes go through the service role, always scoped by user_id.
+// Server actions behind the "AI agents" pages (clipper dashboard, brand
+// dashboard, admin panel). The session decides whose keys these are and which
+// role a new key may have; writes go through the service role, always scoped
+// by user_id.
 import { revalidatePath } from "next/cache";
 import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
-import { MAX_KEYS_PER_USER, generateApiKey } from "./api-keys";
+import { isAdminUser } from "./admin";
+import { MAX_KEYS_PER_USER, ROLE_SCOPE, generateApiKey, type KeyRole } from "./api-keys";
 
 export interface ApiKeyRow {
   id: string;
@@ -15,14 +18,15 @@ export interface ApiKeyRow {
   lastUsedAt: string | null;
 }
 
-async function sessionUserId(): Promise<string> {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    throw new Error("Demo mode: connect Supabase to enable API keys.");
-  }
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Please sign in again.");
-  return user.id;
+const PAGE: Record<KeyRole, string> = {
+  clipper: "/dashboard/agents",
+  brand: "/brand/agents",
+  admin: "/admin/agents",
+};
+
+function assertRole(role: unknown): KeyRole {
+  if (role === "clipper" || role === "brand" || role === "admin") return role;
+  throw new Error("Unknown key type.");
 }
 
 function svcOrThrow() {
@@ -31,25 +35,49 @@ function svcOrThrow() {
   return svc;
 }
 
-export async function listApiKeys(): Promise<ApiKeyRow[]> {
-  const userId = await sessionUserId();
+/** The signed-in user, verified to hold `role`. */
+async function sessionFor(role: KeyRole): Promise<string> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    throw new Error("Demo mode: connect Supabase to enable API keys.");
+  }
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Please sign in again.");
+
+  if (role === "admin" && !isAdminUser(user)) throw new Error("Admin keys are for the admin account only.");
+  if (role === "brand") {
+    const { data: brand } = await svcOrThrow()
+      .from("brands").select("id, status").eq("owner_id", user.id).maybeSingle();
+    if (!brand) throw new Error("Brand keys are for brand accounts only.");
+    if ((brand as any).status === "suspended") throw new Error("This brand is suspended.");
+  }
+  return user.id;
+}
+
+const COLUMNS = "id, name, key_prefix, created_at, last_used_at";
+const toRow = (r: any): ApiKeyRow => ({
+  id: r.id, name: r.name, prefix: r.key_prefix, createdAt: r.created_at, lastUsedAt: r.last_used_at,
+});
+
+export async function listApiKeys(role: KeyRole = "clipper"): Promise<ApiKeyRow[]> {
+  role = assertRole(role);
+  const userId = await sessionFor(role);
   const { data, error } = await svcOrThrow()
     .from("api_keys")
-    .select("id, name, key_prefix, created_at, last_used_at")
+    .select(COLUMNS)
     .eq("user_id", userId)
+    .contains("scopes", [ROLE_SCOPE[role]])
     .is("revoked_at", null)
     .order("created_at", { ascending: false });
   if (error) throw new Error("Could not load your keys.");
-  return (data ?? []).map((r: any) => ({
-    id: r.id, name: r.name, prefix: r.key_prefix,
-    createdAt: r.created_at, lastUsedAt: r.last_used_at,
-  }));
+  return (data ?? []).map(toRow);
 }
 
 /** Creates a key and returns the plain value. It is never retrievable again. */
-export async function createApiKey(name: string): Promise<{ key: string; row: ApiKeyRow }> {
-  const userId = await sessionUserId();
-  const clean = name.trim().slice(0, 60) || "My agent";
+export async function createApiKey(name: string, role: KeyRole = "clipper"): Promise<{ key: string; row: ApiKeyRow }> {
+  role = assertRole(role);
+  const userId = await sessionFor(role);
+  const clean = String(name ?? "").trim().slice(0, 60) || "My agent";
   const svc = svcOrThrow();
 
   const { count } = await svc
@@ -64,27 +92,30 @@ export async function createApiKey(name: string): Promise<{ key: string; row: Ap
   const { key, prefix, hash } = generateApiKey();
   const { data, error } = await svc
     .from("api_keys")
-    .insert({ user_id: userId, name: clean, key_prefix: prefix, key_hash: hash })
-    .select("id, name, key_prefix, created_at, last_used_at")
+    .insert({ user_id: userId, name: clean, key_prefix: prefix, key_hash: hash, scopes: [ROLE_SCOPE[role]] })
+    .select(COLUMNS)
     .single();
   if (error || !data) {
     console.error("[api-keys] create failed:", error?.message);
     throw new Error("Could not create the key. Please try again.");
   }
-  revalidatePath("/dashboard/agents");
-  return {
-    key,
-    row: { id: data.id, name: data.name, prefix: data.key_prefix, createdAt: data.created_at, lastUsedAt: data.last_used_at },
-  };
+  revalidatePath(PAGE[role]);
+  return { key, row: toRow(data) };
 }
 
+/** Revoking needs only a session: anyone may revoke their own keys. */
 export async function revokeApiKey(id: string): Promise<void> {
-  const userId = await sessionUserId();
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    throw new Error("Demo mode: connect Supabase to enable API keys.");
+  }
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Please sign in again.");
   const { error } = await svcOrThrow()
     .from("api_keys")
     .update({ revoked_at: new Date().toISOString() })
     .eq("id", id)
-    .eq("user_id", userId);
+    .eq("user_id", user.id);
   if (error) throw new Error("Could not revoke the key.");
-  revalidatePath("/dashboard/agents");
+  for (const p of Object.values(PAGE)) revalidatePath(p);
 }

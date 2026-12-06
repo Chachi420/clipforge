@@ -34,6 +34,12 @@ function MicrosoftLogo() {
   );
 }
 
+/** Where to land after sign-in, from ?next= (same-site paths only). */
+function nextPath(): string | null {
+  const n = new URLSearchParams(window.location.search).get("next");
+  return n && n.startsWith("/") && !n.startsWith("//") && !n.includes("\\") ? n : null;
+}
+
 /**
  * Clipper sign-in (brief §11). Centered monochrome card, one action.
  * Helper copy says what happens next.
@@ -45,10 +51,12 @@ export default function LoginPage() {
   async function signIn(provider: AuthProvider) {
     if (!isLive) {
       // Demo mode: no Supabase configured — go straight to the dashboard.
-      router.push("/dashboard");
+      router.push(nextPath() ?? "/dashboard");
       return;
     }
     setLoading(provider);
+    const next = nextPath();
+    const nextQs = next ? `next=${encodeURIComponent(next)}` : "";
     const supabase = createClient();
     await supabase.auth.signInWithOAuth({
       provider,
@@ -56,10 +64,10 @@ export default function LoginPage() {
         provider === "discord"
           ? {
               // guilds.join: Wondeed adds you to its Discord server on sign-in.
-              redirectTo: `${window.location.origin}/auth/callback?via=discord`,
+              redirectTo: `${window.location.origin}/auth/callback?via=discord${nextQs ? "&" + nextQs : ""}`,
               scopes: "identify email guilds.join",
             }
-          : { redirectTo: `${window.location.origin}/auth/callback` },
+          : { redirectTo: `${window.location.origin}/auth/callback${nextQs ? "?" + nextQs : ""}` },
     });
   }
 

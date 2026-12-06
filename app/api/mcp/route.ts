@@ -2,22 +2,44 @@
 //
 //   POST /api/mcp   Authorization: Bearer wnd_…   body: JSON-RPC 2.0
 //
-// Clippers create keys in Dashboard → AI agents. Every tool is
-// read-only and scoped to the key's owner (see lib/mcp/tools.ts).
+// Keys are made on the "AI agents" pages: /dashboard/agents (clippers),
+// /brand/agents (brands), /admin/agents (the admin account only). A key's
+// role picks its tool set; every tool is read-only and scoped to the key's
+// owner (lib/mcp/tools.ts, brand-tools.ts, admin-tools.ts).
 import { NextResponse, type NextRequest } from "next/server";
-import { authenticateApiKey } from "@/lib/api-keys";
+import { authenticateApiKey, type ApiKeyPrincipal, type KeyRole } from "@/lib/api-keys";
 import { createServiceClient } from "@/lib/supabase/service";
-import { TOOLS, TOOLS_BY_NAME, ToolInputError } from "@/lib/mcp/tools";
+import { CLIPPER_TOOLS, ToolInputError, type ToolDef } from "@/lib/mcp/tools";
+import { BRAND_TOOLS } from "@/lib/mcp/brand-tools";
+import { ADMIN_TOOLS } from "@/lib/mcp/admin-tools";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const SERVER_INFO = { name: "wondeed", title: "Wondeed", version: "1.0.0" };
-const INSTRUCTIONS =
-  "Wondeed is a clipping marketplace: brands pay clippers per 100k views on short-form clips. " +
-  "These tools read the signed-in clipper's own data: profile, campaigns, clips with live view counts, earnings, payouts, social accounts and notifications. " +
-  "Amounts are in the campaign's currency (USD unless stated). Start with get_my_profile or get_earnings_summary for an overview.";
+const TOOLSETS: Record<KeyRole, ToolDef[]> = { clipper: CLIPPER_TOOLS, brand: BRAND_TOOLS, admin: ADMIN_TOOLS };
+const BY_NAME: Record<KeyRole, Map<string, ToolDef>> = {
+  clipper: new Map(CLIPPER_TOOLS.map((t) => [t.name, t])),
+  brand: new Map(BRAND_TOOLS.map((t) => [t.name, t])),
+  admin: new Map(ADMIN_TOOLS.map((t) => [t.name, t])),
+};
+const SERVER_INFO: Record<KeyRole, { name: string; title: string; version: string }> = {
+  clipper: { name: "wondeed", title: "Wondeed", version: "1.1.0" },
+  brand: { name: "wondeed-brand", title: "Wondeed for Brands", version: "1.1.0" },
+  admin: { name: "wondeed-admin", title: "Wondeed Admin", version: "1.1.0" },
+};
+const ABOUT = "Wondeed is a clipping marketplace: brands pay clippers per 100k views on short-form clips. ";
+const INSTRUCTIONS: Record<KeyRole, string> = {
+  clipper: ABOUT +
+    "These tools read the signed-in clipper's own data: profile, campaigns, clips with live view counts, earnings, payouts, social accounts and notifications. " +
+    "Start with get_my_profile or get_earnings_summary for an overview.",
+  brand: ABOUT +
+    "These tools read the signed-in brand's own data: balance and spend, campaigns, the clips posted for them and per-clipper performance. " +
+    "Start with get_brand_overview.",
+  admin: ABOUT +
+    "These read-only tools cover the whole platform for the Wondeed admin: users, brands, campaigns, clips and the review queue, payouts, brand requests and the admin activity log. " +
+    "Start with admin_get_overview. Nothing here can change data.",
+};
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -42,7 +64,8 @@ function unauthorized(message: string) {
   });
 }
 
-async function handle(msg: RpcRequest, userId: string): Promise<object | null> {
+async function handle(msg: RpcRequest, principal: ApiKeyPrincipal): Promise<object | null> {
+  const { role } = principal;
   const id = msg.id ?? null;
   const isNotification = msg.id === undefined;
 
@@ -53,15 +76,15 @@ async function handle(msg: RpcRequest, userId: string): Promise<object | null> {
       return ok(id, {
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: SERVER_INFO,
-        instructions: INSTRUCTIONS,
+        serverInfo: SERVER_INFO[role],
+        instructions: INSTRUCTIONS[role],
       });
     }
     case "ping":
       return ok(id, {});
     case "tools/list":
       return ok(id, {
-        tools: TOOLS.map((t) => ({
+        tools: TOOLSETS[role].map((t) => ({
           name: t.name,
           title: t.title,
           description: t.description,
@@ -70,13 +93,13 @@ async function handle(msg: RpcRequest, userId: string): Promise<object | null> {
         })),
       });
     case "tools/call": {
-      const tool = TOOLS_BY_NAME.get(msg.params?.name);
+      const tool = BY_NAME[role].get(msg.params?.name);
       if (!tool) return err(id, -32602, `Unknown tool: ${msg.params?.name}`);
       const db = createServiceClient();
       if (!db) return err(id, -32603, "Server is not configured.");
       const args = msg.params?.arguments && typeof msg.params.arguments === "object" ? msg.params.arguments : {};
       try {
-        const result = await tool.run(args, { userId, db });
+        const result = await tool.run(args, { userId: principal.userId, brandId: principal.brandId, db });
         return ok(id, {
           content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
           structuredContent: result,
@@ -125,7 +148,7 @@ export async function POST(req: NextRequest) {
       replies.push(err((m as any)?.id ?? null, -32600, "Invalid request"));
       continue;
     }
-    const r = await handle(m, principal.userId);
+    const r = await handle(m, principal);
     if (r) replies.push(r);
   }
 
