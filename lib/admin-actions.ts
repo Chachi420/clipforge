@@ -1,5 +1,6 @@
 "use server";
 
+import { announceCampaign, announceClipApproved } from "./discord/notify";
 import { adminDb } from "./admin-db";
 import { insertNotificationInternal, logAdminActionInternal } from "./admin-internal";
 import { revalidatePath } from "next/cache";
@@ -301,6 +302,7 @@ export async function approveCampaign(id: string) {
       "Your campaign brief was approved and is now accepting clips."
     );
   }
+  announceCampaign(id);
   revalidatePath("/admin");
   revalidatePath("/brand", "layout");
 }
@@ -334,12 +336,12 @@ export async function rejectCampaign(id: string, reason: string) {
     .eq("id", (row as any).brand_id)
     .single();
   if ((brand as any)?.owner_id) {
-    await db.from("notifications").insert({
-      user_id: (brand as any).owner_id,
-      type: "campaign_rejected",
-      title: `Campaign brief not approved: ${(row as any).name}`,
-      body: reason.trim() || "Please revise the brief and resubmit.",
-    });
+    await insertNotificationInternal(
+      (brand as any).owner_id,
+      "campaign_rejected",
+      `Campaign brief not approved: ${(row as any).name}`,
+      reason.trim() || "Please revise the brief and resubmit."
+    );
   }
   revalidatePath("/admin");
   revalidatePath("/brand", "layout");
@@ -556,12 +558,12 @@ export async function approveBrandRequest(id: string) {
   });
 
   // Notify the brand applicant.
-  await db.from("notifications").insert({
-    user_id: (row as any).user_id,
-    type: "brand_approved",
-    title: "Your brand application was approved",
-    body: `Welcome to Wondeed, ${(row as any).company_name ?? "brand"}! You can now create campaigns from your brand dashboard.`,
-  });
+  await insertNotificationInternal(
+    (row as any).user_id,
+    "brand_approved",
+    "Your brand application was approved",
+    `Welcome to Wondeed, ${(row as any).company_name ?? "brand"}! You can now create campaigns from your brand dashboard.`
+  );
 
   revalidatePath("/admin");
 }
@@ -600,8 +602,7 @@ export async function rejectBrandRequest(id: string) {
 
 export async function notifyUser(userId: string, type: string, title: string, body: string) {
   await requireAdmin();
-  const db = adminDb();
-  await db.from("notifications").insert({ user_id: userId, type, title, body });
+  await insertNotificationInternal(userId, type, title, body);
 }
 
 /**
@@ -771,6 +772,7 @@ export async function reviewClip(
       "Clip approved",
       `Your clip for "${(clip as any).campaigns?.name ?? "the campaign"}" was approved and is now tracking views.`
     );
+    announceClipApproved(id);
   } else if (action === "reject") {
     if (cur !== "pending_review") throw new Error("Only clips awaiting review can be rejected.");
     const { error } = await db

@@ -5,6 +5,7 @@ import Header from "@/components/Header";
 import { Badge, Button, Card, inputCls } from "@/components/ui";
 import { deleteAccountAction, signOutAction, updateProfile } from "@/lib/actions";
 import { AUTH_PROVIDER_LABELS, type ClipperProfile } from "@/lib/types";
+import DiscordConnectCard from "@/components/DiscordConnectCard";
 
 function Heatmap({ data }: { data: number[] }) {
   // data[0] = 363 days ago … data[363] = today. Render 52 week columns.
@@ -90,6 +91,14 @@ export default function SettingsView({ profile, activity }: { profile: ClipperPr
             </div>
           </div>
         </Card>
+
+        <div id="discord">
+          <DiscordConnectCard
+            linked={Boolean(profile.discordId)}
+            inGuild={Boolean(profile.discordInGuild)}
+            username={profile.discordUsername ?? null}
+          />
+        </div>
 
         <Card className="p-6">
           <h3 className="mb-4 font-bold text-ink">Profile</h3>

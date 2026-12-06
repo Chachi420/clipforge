@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { DiscordLogo } from "@/components/DiscordLogo";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Card } from "@/components/ui";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -44,7 +45,7 @@ export default function BrandLoginPage() {
     });
   }, []);
 
-  async function signIn() {
+  async function signIn(provider: "google" | "discord" = "google") {
     if (!isLive) {
       router.push("/brand");
       return;
@@ -52,8 +53,15 @@ export default function BrandLoginPage() {
     setLoading(true);
     const supabase = createClient();
     await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=/brand` },
+      provider,
+      options:
+        provider === "discord"
+          ? {
+              // Brands aren't auto-added to the clipper server (no guilds.join).
+              redirectTo: `${window.location.origin}/auth/callback?next=/brand&via=discord`,
+              scopes: "identify email",
+            }
+          : { redirectTo: `${window.location.origin}/auth/callback?next=/brand` },
     });
   }
 
@@ -97,9 +105,12 @@ export default function BrandLoginPage() {
             </button>
           </div>
         ) : (
-          <div className="mt-8">
-            <Button onClick={signIn} disabled={loading} variant="primary" className="w-full py-3">
+          <div className="mt-8 space-y-3">
+            <Button onClick={() => signIn("google")} disabled={loading} variant="primary" className="w-full py-3">
               <GoogleLogo /> {loading ? "Redirecting…" : "Continue with Google"}
+            </Button>
+            <Button onClick={() => signIn("discord")} disabled={loading} variant="outline" className="w-full py-3">
+              <DiscordLogo /> {loading ? "Redirecting…" : "Continue with Discord"}
             </Button>
           </div>
         )}

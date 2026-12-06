@@ -15,6 +15,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { Resend } from "resend";
 import { ADMIN_EMAIL } from "./admin";
+import * as discordAdmin from "./discord/notify";
 
 export type AdminAction =
   | "approve_clip"
@@ -196,6 +197,7 @@ export async function notifyClipsSubmitted(
   clips: ClipNotifyItem[]
 ): Promise<void> {
   if (clips.length === 0) return;
+  discordAdmin.adminReviewClips(clips);
   const rows = await Promise.all(
     clips.map(async (c) => {
       const approve = await adminActionUrl("approve_clip", c.id);
@@ -235,6 +237,7 @@ export async function notifyAccountVerification(input: {
   code: string;
   clipperName: string;
 }): Promise<void> {
+  discordAdmin.adminReviewAccount(input);
   const approve = await adminActionUrl("approve_account", input.id);
   const reject = await adminActionUrl("reject_account", input.id);
   const html = shell(
@@ -262,6 +265,7 @@ export async function notifyBrandRequest(input: {
   budget: string;
   message: string | null;
 }): Promise<void> {
+  discordAdmin.adminReviewBrandRequest(input);
   const approve = await adminActionUrl("approve_brand_request", input.id);
   const reject = await adminActionUrl("reject_brand_request", input.id);
   const html = shell(
@@ -293,6 +297,7 @@ export async function notifyCampaignSubmitted(input: {
   budgetCap: number | null;
   brandBalance: number | null;
 }): Promise<void> {
+  discordAdmin.adminReviewCampaign(input);
   const approve = await adminActionUrl("approve_campaign", input.id);
   const reject = await adminActionUrl("reject_campaign", input.id);
   const html = shell(
@@ -328,6 +333,11 @@ export async function notifyTopupRequest(input: {
   amount: number;
   reference: string;
 }): Promise<void> {
+  discordAdmin.adminInfo(
+    `Top-up request: ${input.brandName}`,
+    `${formatUsd(input.amount)} · reference \`${input.reference}\`
+Record it from the email link once the funds arrive.`
+  );
   const tokenId = `${input.brandId}|${input.amount}|${input.reference}`;
   const recordUrl = await adminActionUrl("record_topup", tokenId);
   const html = shell(
@@ -367,6 +377,7 @@ export async function notifyPayoutsReady(input: {
   payouts: PayoutReadyItem[];
 }): Promise<void> {
   if (input.payouts.length === 0) return;
+  discordAdmin.adminPayoutsReady(input);
   const rows = await Promise.all(
     input.payouts.map(async (p) => {
       const markPaid = await adminActionUrl("mark_payout_paid", p.id);

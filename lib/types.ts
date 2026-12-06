@@ -147,11 +147,12 @@ export interface SocialAccount {
   verifiedAt: string | null;
 }
 
-export type AuthProvider = "google" | "azure";
+export type AuthProvider = "google" | "azure" | "discord";
 
 export const AUTH_PROVIDER_LABELS: Record<AuthProvider, string> = {
   google: "Google",
   azure: "Microsoft",
+  discord: "Discord",
 };
 
 export interface ClipperProfile {
@@ -165,6 +166,10 @@ export interface ClipperProfile {
   role: string;
   joinedAt: string;
   publicProfile: boolean;
+  /** Discord link (set by Wondeed, see lib/discord/link.ts). */
+  discordId?: string | null;
+  discordUsername?: string | null;
+  discordInGuild?: boolean;
   clipsSubmitted: number;
   avgClipsPerDay: number;
   activeDays: number;

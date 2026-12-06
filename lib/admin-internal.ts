@@ -4,6 +4,7 @@
  * or the HMAC-signed email-action route). Never import from client components.
  */
 import { adminDb } from "./admin-db";
+import { notifyDiscordUser } from "./discord/notify";
 
 export async function insertNotificationInternal(
   userId: string,
@@ -13,6 +14,8 @@ export async function insertNotificationInternal(
 ) {
   const db = adminDb();
   await db.from("notifications").insert({ user_id: userId, type, title, body });
+  // Mirror to the user's Discord DMs (background, best-effort).
+  notifyDiscordUser(userId, type, title, body);
 }
 
 export async function logAdminActionInternal(input: {

@@ -88,6 +88,9 @@ function toProfile(row: any): ClipperProfile {
     role: row.role ?? "clipper",
     joinedAt: (row.joined_at ?? "").slice(0, 10),
     publicProfile: !!row.public_profile,
+    discordId: row.discord_id ?? null,
+    discordUsername: row.discord_username ?? null,
+    discordInGuild: !!row.discord_in_guild,
     clipsSubmitted: 0, avgClipsPerDay: 0, activeDays: 0,
   };
 }

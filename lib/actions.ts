@@ -83,6 +83,11 @@ export async function uploadClips(campaignId: string, urls: string[]) {
   const clean = Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean))).slice(0, 25);
   if (clean.length === 0) throw new Error("No URLs provided.");
 
+  // Discord gate: clippers must link Discord and be in the Wondeed server
+  // before posting (also enforced by a DB trigger, migration 023).
+  const { ensureCanPost } = await import("./discord/link");
+  await ensureCanPost(userId);
+
   // Suspended clippers cannot upload.
   const { data: profile } = await supabase
     .from("profiles")
@@ -592,6 +597,15 @@ export async function deleteClip(id: string) {
   const { error } = await supabase.from("clips").delete().eq("id", id).eq("user_id", userId);
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard", "layout");
+}
+
+/** Re-check whether the signed-in clipper is in the Wondeed Discord server. */
+export async function recheckDiscordMembership() {
+  const { userId } = await authed();
+  const { refreshGuildMembership } = await import("./discord/link");
+  const status = await refreshGuildMembership(userId);
+  revalidatePath("/dashboard", "layout");
+  return status;
 }
 
 export async function signOutAction() {

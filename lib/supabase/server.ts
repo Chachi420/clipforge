@@ -1,7 +1,12 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { getActor } from "../actor";
 
 export function createClient() {
+  // Discord bot acting as a linked user (see lib/actor.ts): same RLS, no cookie.
+  const actor = getActor();
+  if (actor) return actor.client as unknown as ReturnType<typeof createServerClient>;
+
   const cookieStore = cookies();
 
   // Hard timeout on all Supabase calls: a stale/invalid session can make

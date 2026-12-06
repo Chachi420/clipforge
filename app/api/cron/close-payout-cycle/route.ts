@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { insertNotificationInternal } from "@/lib/admin-internal";
 import {
   startOfMonth,
   endOfMonth,
@@ -601,12 +602,12 @@ export async function GET(request: NextRequest) {
                 .eq("id", campaign.brand_id)
                 .maybeSingle();
               if (brand?.owner_id) {
-                await supabase.from("notifications").insert({
-                  user_id: brand.owner_id,
-                  type: "campaign_paused",
-                  title: `Campaign "${campaign.name}" paused — budget cap reached`,
-                  body: `Lifetime accrued payouts (${formatMoney(accrued)}) reached the campaign budget cap (${formatMoney(cap)}). No further cycles will close until you raise the cap or resume the campaign.`,
-                });
+                await insertNotificationInternal(
+                  brand.owner_id,
+                  "campaign_paused",
+                  `Campaign "${campaign.name}" paused — budget cap reached`,
+                  `Lifetime accrued payouts (${formatMoney(accrued)}) reached the campaign budget cap (${formatMoney(cap)}). No further cycles will close until you raise the cap or resume the campaign.`
+                );
               }
             }
             summary.budgetPaused = true;

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button, Card } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import type { AuthProvider } from "@/lib/types";
+import { DiscordLogo } from "@/components/DiscordLogo";
 
 // NEXT_PUBLIC_ vars are inlined at build time, so this is client-safe.
 const isLive = Boolean(
@@ -51,7 +52,14 @@ export default function LoginPage() {
     const supabase = createClient();
     await supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options:
+        provider === "discord"
+          ? {
+              // guilds.join: Wondeed adds you to its Discord server on sign-in.
+              redirectTo: `${window.location.origin}/auth/callback?via=discord`,
+              scopes: "identify email guilds.join",
+            }
+          : { redirectTo: `${window.location.origin}/auth/callback` },
     });
   }
 
@@ -63,17 +71,30 @@ export default function LoginPage() {
         </Link>
         <h1 className="display mt-4 text-2xl">Sign in as a clipper</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          Connect with Google or Microsoft. Next: verify your accounts, pick a
+          Sign in with Discord — it also gets you into the Wondeed server, where
+          campaigns, payouts and support live. Next: verify your accounts, pick a
           campaign, post your first clip.
         </p>
         <div className="mt-8 space-y-3">
-          <Button variant="primary" onClick={() => signIn("google")} disabled={loading !== null} className="w-full py-3">
+          <Button
+            variant="primary"
+            onClick={() => signIn("discord")}
+            disabled={loading !== null}
+            className="w-full py-3"
+          >
+            <DiscordLogo /> {loading === "discord" ? "Redirecting…" : "Continue with Discord"}
+          </Button>
+          <Button onClick={() => signIn("google")} disabled={loading !== null} variant="outline" className="w-full py-3">
             <GoogleLogo /> {loading === "google" ? "Redirecting…" : "Continue with Google"}
           </Button>
           <Button onClick={() => signIn("azure")} disabled={loading !== null} variant="outline" className="w-full py-3">
             <MicrosoftLogo /> {loading === "azure" ? "Redirecting…" : "Continue with Microsoft"}
           </Button>
         </div>
+        <p className="mt-3 text-xs text-ink-faint">
+          Signed up with Google? You can keep using it — just link Discord in
+          Settings before posting clips.
+        </p>
         {!isLive && (
           <p className="mt-4 rounded-md border border-status-warning/25 bg-status-warning/10 px-3 py-2 text-xs text-ink-soft">
             Demo mode: Supabase isn&apos;t configured, so this signs you into a demo dashboard.

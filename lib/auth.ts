@@ -9,8 +9,8 @@ function configured() {
 /** Refresh the Supabase session from the OAuth callback code. */
 export async function exchangeCodeForSession(code: string) {
   const supabase = createClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-  return { error };
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+  return { error, session: data?.session ?? null };
 }
 
 /** Returns the signed-in user, or null in demo mode / when signed out. */

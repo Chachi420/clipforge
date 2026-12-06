@@ -1,0 +1,109 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Badge, Button, Card } from "@/components/ui";
+import { DiscordLogo } from "@/components/DiscordLogo";
+import { createClient } from "@/lib/supabase/client";
+import { recheckDiscordMembership } from "@/lib/actions";
+
+const INVITE = process.env.NEXT_PUBLIC_DISCORD_INVITE_URL || "";
+
+/**
+ * Discord link status + actions. Clippers must link Discord and be in the
+ * Wondeed server before they can post clips.
+ */
+export default function DiscordConnectCard({
+  linked,
+  inGuild,
+  username,
+  compact = false,
+}: {
+  linked: boolean;
+  inGuild: boolean;
+  username: string | null;
+  compact?: boolean;
+}) {
+  const [busy, setBusy] = useState<"link" | "check" | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const router = useRouter();
+
+  async function link() {
+    setBusy("link");
+    setMsg(null);
+    const supabase = createClient();
+    const { error } = await supabase.auth.linkIdentity({
+      provider: "discord",
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?via=discord&next=/dashboard/settings`,
+        scopes: "identify email guilds.join",
+      },
+    });
+    if (error) {
+      setBusy(null);
+      setMsg(
+        /already/i.test(error.message)
+          ? "That Discord account is already linked to another Wondeed account."
+          : error.message
+      );
+    }
+  }
+
+  async function recheck() {
+    setBusy("check");
+    setMsg(null);
+    try {
+      const s = await recheckDiscordMembership();
+      setMsg(s.inGuild ? "You're in the server — you can post clips." : "We can't see you in the server yet.");
+      router.refresh();
+    } catch (e: any) {
+      setMsg(e.message ?? "Couldn't check right now.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const ready = linked && inGuild;
+
+  return (
+    <Card className={compact ? "p-4" : "p-6"}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h3 className="flex items-center gap-2 font-bold text-ink">
+            <DiscordLogo /> Discord
+            {ready ? <Badge tone="success">Ready to post</Badge> : <Badge tone="warning">Required to post</Badge>}
+          </h3>
+          <p className="mt-1 text-sm text-ink-soft">
+            {!linked
+              ? "Link your Discord and join the Wondeed server before posting clips. Campaigns, submissions, payouts and support all work from the server too."
+              : !inGuild
+                ? `Linked as ${username ?? "your Discord account"}. Join the Wondeed server to start posting.`
+                : `Linked as ${username ?? "your Discord account"} and in the Wondeed server. Use /submit, /clips and /earnings there.`}
+          </p>
+          {msg && <p className="mt-2 text-sm text-ink-faint">{msg}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {!linked && (
+            <Button variant="primary" onClick={link} disabled={busy !== null}>
+              {busy === "link" ? "Redirecting…" : "Link Discord"}
+            </Button>
+          )}
+          {linked && !inGuild && INVITE && (
+            <a href={INVITE} target="_blank" rel="noreferrer" className="glass-btn-primary inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold">
+              Join server
+            </a>
+          )}
+          {linked && !inGuild && (
+            <Button variant="outline" onClick={recheck} disabled={busy !== null}>
+              {busy === "check" ? "Checking…" : "I've joined"}
+            </Button>
+          )}
+          {ready && INVITE && (
+            <a href={INVITE} target="_blank" rel="noreferrer" className="glass-btn inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold">
+              Open server
+            </a>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}

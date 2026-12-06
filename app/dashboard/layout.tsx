@@ -4,9 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfile, isLive } from "@/lib/db";
 import { getUserRole } from "@/lib/brand-db";
 import { profile as mockProfile } from "@/lib/mock";
+import DiscordConnectCard from "@/components/DiscordConnectCard";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   let profile = mockProfile;
+  let needsDiscord = false;
   if (isLive()) {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -25,6 +27,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       // Role check failed — let the page load; don't block on infra hiccups.
     }
     const p = await getProfile(user.id);
+    needsDiscord = !p?.discordId || !p?.discordInGuild;
     if (p) {
       profile = p;
     } else {
@@ -49,6 +52,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
         avatarUrl: profile.avatarUrl,
       }}
     >
+      {needsDiscord && (
+        <div className="px-4 pt-4 sm:px-8">
+          <DiscordConnectCard
+            compact
+            linked={Boolean(profile.discordId)}
+            inGuild={Boolean(profile.discordInGuild)}
+            username={profile.discordUsername ?? null}
+          />
+        </div>
+      )}
       {children}
     </DashboardShell>
   );

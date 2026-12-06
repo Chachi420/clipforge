@@ -22,6 +22,7 @@ import {
   type AdminAction,
 } from "@/lib/admin-email";
 import { adminDb } from "@/lib/admin-db";
+import { announceCampaign, announceClipApproved } from "@/lib/discord/notify";
 import { insertNotificationInternal as insertNotification, logAdminActionInternal as logAdminAction } from "@/lib/admin-internal";
 
 export const dynamic = "force-dynamic";
@@ -151,6 +152,7 @@ async function doClip(
       ? `Your clip for “${campaignName}” was approved and is now tracking views.`
       : `Your clip for “${campaignName}” was not approved.`
   );
+  if (action === "approve_clip") announceClipApproved(id);
   return {
     ok: true,
     message:
@@ -328,6 +330,7 @@ async function doCampaign(
       targetId: id,
       summary: `Approved campaign “${(row as any).name}” via email link (now live)`,
     });
+    announceCampaign(id);
     return { ok: true, message: `Campaign “${(row as any).name}” is now live.` };
   }
   // Reject deletes the brief so the brand can resubmit (same as /admin).
