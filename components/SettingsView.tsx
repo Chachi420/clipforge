@@ -5,6 +5,8 @@ import Header from "@/components/Header";
 import { Badge, Button, Card, inputCls } from "@/components/ui";
 import { deleteAccountAction, signOutAction, updateProfile } from "@/lib/actions";
 import { AUTH_PROVIDER_LABELS, type ClipperProfile } from "@/lib/types";
+import AgentAccessCard from "@/components/AgentAccessCard";
+import type { ApiKeyRow } from "@/lib/api-key-actions";
 
 function Heatmap({ data }: { data: number[] }) {
   // data[0] = 363 days ago … data[363] = today. Render 52 week columns.
@@ -29,7 +31,7 @@ function Heatmap({ data }: { data: number[] }) {
   );
 }
 
-export default function SettingsView({ profile, activity }: { profile: ClipperProfile; activity: number[] }) {
+export default function SettingsView({ profile, activity, apiKeys = [] }: { profile: ClipperProfile; activity: number[]; apiKeys?: ApiKeyRow[] }) {
   const [publicProfile, setPublicProfile] = useState(profile.publicProfile);
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [bio, setBio] = useState(profile.bio ?? "");
@@ -177,6 +179,8 @@ export default function SettingsView({ profile, activity }: { profile: ClipperPr
             <Heatmap data={activity} />
           </div>
         </Card>
+
+        <AgentAccessCard initialKeys={apiKeys} />
 
         <div className="flex justify-end">
           <form action={signOutAction}>
