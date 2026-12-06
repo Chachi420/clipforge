@@ -96,7 +96,7 @@ export default function MarketingNav({
           <ThemeToggle />
           <Link
             href={signInHref}
-            className="hidden text-sm font-semibold text-ink-soft transition-colors hover:text-ink lg:block"
+            className="hidden rounded-full px-3.5 py-2 text-sm font-semibold text-ink-soft transition-colors hover:bg-ink/[0.07] hover:text-ink dark:hover:bg-white/10 lg:block"
           >
             {signInLabel}
           </Link>

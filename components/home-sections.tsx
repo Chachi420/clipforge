@@ -227,7 +227,9 @@ function PathPanel({
   ctaHref: string;
 }) {
   return (
-    <div className="flex flex-col rounded-card border border-line/10 bg-surface p-8 md:p-10">
+    // h-full + mt-auto CTA: both cards share one height and the buttons
+    // line up, whatever the length of each body text.
+    <div className="flex h-full flex-col rounded-card border border-line/10 bg-surface p-8 md:p-10">
       <p className="micro-label">{kicker}</p>
       <h3 className="display mt-4 text-3xl">{title}</h3>
       <p className="mt-3 leading-relaxed text-ink-soft">{body}</p>
@@ -239,7 +241,7 @@ function PathPanel({
           </li>
         ))}
       </ul>
-      <div className="mt-8">
+      <div className="mt-auto pt-8">
         <Link
           href={ctaHref}
           className="group glass-btn-primary min-h-[48px] px-6 py-3 text-sm"
@@ -266,7 +268,7 @@ export function HomeTwoPaths() {
         Clippers earn. Brands pay for views.
       </Reveal>
       <div className="mt-8 grid gap-6 md:grid-cols-2">
-        <Reveal delay={120}>
+        <Reveal delay={120} className="h-full">
           <PathPanel
             kicker="For clippers"
             title="Already posting clips? Get paid for it."
@@ -276,7 +278,7 @@ export function HomeTwoPaths() {
             ctaHref="/login"
           />
         </Reveal>
-        <Reveal delay={200}>
+        <Reveal delay={200} className="h-full">
           <PathPanel
             kicker="For brands"
             title="Stop paying for posts. Pay for views."

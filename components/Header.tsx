@@ -24,7 +24,12 @@ export default function Header({
 
   return (
     <header className="sticky top-0 z-30 border-b border-line/10 bg-paper">
-      <div className="flex min-h-[64px] items-center gap-2 px-4 sm:gap-3 sm:px-6">
+      {/* Phones: title row (menu · title · bell · theme) and the page action
+          on its own full-width row underneath — sharing one row squeezed the
+          title to a letter ("A.") and the button overlapped the subtitle.
+          sm+: a single row, action next to the bell. One action element,
+          reordered with CSS, so dialogs/state inside it are never doubled. */}
+      <div className="flex min-h-[64px] flex-wrap items-center gap-x-2 gap-y-2 px-4 py-2 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
         <button
           ref={(el) => {
             menuButtonRef.current = el;
@@ -39,11 +44,15 @@ export default function Header({
         <div className="min-w-0 flex-1">
           <h1 className="display truncate text-xl text-ink">{title}</h1>
           {subtitle && (
-            <p className="text-sm text-ink-faint">{subtitle}</p>
+            <p className="line-clamp-2 text-sm text-ink-faint sm:truncate">{subtitle}</p>
           )}
         </div>
 
-        {action}
+        {action && (
+          <div className="order-last w-full pb-1 sm:order-none sm:w-auto sm:shrink-0 sm:pb-0 [&>*]:w-full sm:[&>*]:w-auto">
+            {action}
+          </div>
+        )}
 
         <NotificationBell />
 
