@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   AtSign,
+  Bot,
   Clapperboard,
   CreditCard,
   Film,
@@ -21,6 +22,7 @@ const NAV = [
   { href: "/dashboard/payments", label: "Payments", icon: CreditCard },
   { href: "/dashboard/teams", label: "Teams", icon: Users },
   { href: "/dashboard/accounts", label: "Accounts", icon: AtSign },
+  { href: "/dashboard/agents", label: "AI agents", icon: Bot },
 ];
 
 export type SidebarProfile = {

@@ -1,6 +1,6 @@
 "use server";
 
-// Server actions behind Settings → AI agents. The session decides whose keys
+// Server actions behind Dashboard → AI agents. The session decides whose keys
 // these are; writes go through the service role, always scoped by user_id.
 import { revalidatePath } from "next/cache";
 import { createClient } from "./supabase/server";
@@ -71,7 +71,7 @@ export async function createApiKey(name: string): Promise<{ key: string; row: Ap
     console.error("[api-keys] create failed:", error?.message);
     throw new Error("Could not create the key. Please try again.");
   }
-  revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard/agents");
   return {
     key,
     row: { id: data.id, name: data.name, prefix: data.key_prefix, createdAt: data.created_at, lastUsedAt: data.last_used_at },
@@ -86,5 +86,5 @@ export async function revokeApiKey(id: string): Promise<void> {
     .eq("id", id)
     .eq("user_id", userId);
   if (error) throw new Error("Could not revoke the key.");
-  revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard/agents");
 }

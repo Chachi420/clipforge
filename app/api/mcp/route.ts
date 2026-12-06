@@ -2,7 +2,7 @@
 //
 //   POST /api/mcp   Authorization: Bearer wnd_…   body: JSON-RPC 2.0
 //
-// Clippers create keys in Dashboard → Settings → AI agents. Every tool is
+// Clippers create keys in Dashboard → AI agents. Every tool is
 // read-only and scoped to the key's owner (see lib/mcp/tools.ts).
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticateApiKey } from "@/lib/api-keys";
@@ -102,7 +102,7 @@ async function handle(msg: RpcRequest, userId: string): Promise<object | null> {
 export async function POST(req: NextRequest) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return unauthorized("Missing API key. Create one at wondeed.com/dashboard/settings and send it as 'Authorization: Bearer <key>'.");
+  if (!token) return unauthorized("Missing API key. Create one at wondeed.com/dashboard/agents and send it as 'Authorization: Bearer <key>'.");
   const principal = await authenticateApiKey(token);
   if (!principal) return unauthorized("Invalid or revoked API key.");
 
