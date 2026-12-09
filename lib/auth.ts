@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "./supabase/server";
 
 function configured() {
@@ -13,8 +14,10 @@ export async function exchangeCodeForSession(code: string) {
   return { error, session: data?.session ?? null };
 }
 
-/** Returns the signed-in user, or null in demo mode / when signed out. */
-export async function getSessionUser() {
+/** Returns the signed-in user, or null in demo mode / when signed out.
+ *  Wrapped in React cache(): the layout and the page share one Supabase
+ *  Auth round-trip per request instead of each making their own. */
+export const getSessionUser = cache(async () => {
   if (!configured()) return null;
   try {
     const supabase = createClient();
@@ -23,7 +26,7 @@ export async function getSessionUser() {
   } catch {
     return null;
   }
-}
+});
 
 export async function signOut() {
   const supabase = createClient();
