@@ -4,8 +4,6 @@ import Link from "next/link";
 import { DiscordLogo } from "@/components/DiscordLogo";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
-import { useLiquidLens } from "@/components/glass/LiquidLens";
 import ThemeToggle from "@/components/ThemeToggle";
 import MobileMenu from "@/components/MobileMenu";
 
@@ -20,39 +18,24 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");
 }
 
+// Static pill on the current page: no sliding lens between links.
+// Same tint the lens used at rest (ink @ 7% light, 14% dark).
 function NavLinks({ pathname }: { pathname: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const active = LINKS.findIndex((l) => isActive(pathname, l.href));
-  const { handlers, hoverIndex, lensProps, activeLayerProps } = useLiquidLens(ref, active);
-  // No active link (home, pricing…): the lens only appears on hover.
-  const showLens = active >= 0 || hoverIndex !== null;
-  const hide = showLens ? {} : { opacity: 0 };
   return (
-    <div ref={ref} {...handlers} className="relative hidden items-center gap-2 lg:flex">
-      {/* Seen through the lens: the same links, lit and magnified. Same gap as the real links so they line up. */}
-      <div {...activeLayerProps} className={`${activeLayerProps.className} flex items-center gap-2`} style={{ ...activeLayerProps.style, ...hide }}>
-        {LINKS.map((l) => (
-          <span key={l.href} className="lg-item micro-label rounded-full px-5 py-3">
-            {l.label}
-          </span>
-        ))}
-      </div>
-      {LINKS.map((l, i) => {
-        const on = i === active;
+    <div className="hidden items-center gap-2 lg:flex">
+      {LINKS.map((l) => {
+        const on = isActive(pathname, l.href);
         return (
           <Link
             key={l.href}
             href={l.href}
-            data-lens-item
-            data-preview={hoverIndex === i ? "" : undefined}
             aria-current={on ? "page" : undefined}
-            className="lg-item micro-label rounded-full px-5 py-3"
+            className={`lg-item micro-label rounded-full px-5 py-3 ${on ? "bg-ink/[0.07] dark:bg-ink/[0.14]" : ""}`}
           >
             {l.label}
           </Link>
         );
       })}
-      <span {...lensProps} style={{ ...lensProps.style, ...hide }} />
     </div>
   );
 }
