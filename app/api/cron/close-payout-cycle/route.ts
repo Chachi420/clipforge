@@ -593,7 +593,9 @@ export async function GET(request: NextRequest) {
           if (accrued >= cap) {
             await supabase
               .from("campaigns")
-              .update({ status: "paused" })
+              // days_left 0 marks it ended, so clipper cards show "Closed"
+              // (same state the scan cron leaves when the days run out).
+              .update({ status: "paused", days_left: 0 })
               .eq("id", campaign.id);
             if (campaign.brand_id) {
               const { data: brand } = await supabase
@@ -606,7 +608,7 @@ export async function GET(request: NextRequest) {
                   brand.owner_id,
                   "campaign_paused",
                   `Campaign "${campaign.name}" paused — budget cap reached`,
-                  `Lifetime accrued payouts (${formatMoney(accrued)}) reached the campaign budget cap (${formatMoney(cap)}). No further cycles will close until you raise the cap or resume the campaign.`
+                  `Lifetime accrued payouts (${formatMoney(accrued)}) reached the campaign budget cap (${formatMoney(cap)}). It now shows as closed to clippers. To reopen it, raise the cap and add days in the campaign's Settings, then resume it.`
                 );
               }
             }

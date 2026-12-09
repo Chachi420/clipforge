@@ -358,6 +358,12 @@ export async function pauseCampaign(campaignId: string) {
 export async function resumeCampaign(campaignId: string) {
   const { supabase, brandId } = await requireBrand();
   const id = await ownCampaign(supabase, brandId, campaignId);
+  // 0 days = ended (time or budget ran out). Resuming would make it "active"
+  // while clipper cards still read Closed, so ask for more days first.
+  const { data: row } = await supabase.from("campaigns").select("days_left").eq("id", id).single();
+  if (Number((row as any)?.days_left ?? 0) <= 0) {
+    throw new Error("This campaign has ended. Add days in Settings (and raise the budget cap if it ran out), then resume.");
+  }
   const { error } = await supabase
     .from("campaigns")
     .update({ status: "active" })
