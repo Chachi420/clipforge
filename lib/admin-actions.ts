@@ -704,7 +704,7 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
   let q = db
     .from("clips")
     .select(
-      "id, post_url, platform, account_handle, tracking_status, submitted_at, user_id, campaign_id, profiles!inner(display_name, email), campaigns!inner(name)"
+      "id, post_url, platform, account_handle, tracking_status, submitted_at, user_id, campaign_id, profiles!clips_user_id_fkey!inner(display_name, email), campaigns!inner(name)"
     )
     .order("submitted_at", { ascending: false })
     .limit(500);
