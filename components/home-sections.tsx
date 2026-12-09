@@ -23,7 +23,7 @@ export function HomeHero({ clips = [] }: { clips?: ShowcaseClip[] }) {
       <div className="relative mx-auto flex min-h-[72svh] max-w-site flex-col items-center justify-center px-6 py-14 text-center md:min-h-[84svh] md:py-20 lg:px-10">
         <p className="micro-label rise">Pay-per-view clipping marketplace</p>
         <h1
-          className="display rise mt-6 max-w-5xl text-[clamp(3rem,10vw,7.5rem)] leading-[0.95]"
+          className="display rise mt-6 max-w-5xl text-[clamp(3rem,10vw,7.5rem)] leading-[1.08]"
           style={{ animationDelay: "80ms" }}
         >
           Get paid for every view your clips earn.

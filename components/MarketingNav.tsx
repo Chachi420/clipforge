@@ -26,9 +26,9 @@ function NavLinks({ pathname }: { pathname: string }) {
   const showLens = active >= 0 || hoverIndex !== null;
   const hide = showLens ? {} : { opacity: 0 };
   return (
-    <div ref={ref} {...handlers} className="relative hidden items-center lg:flex">
-      {/* Seen through the lens: the same links, lit and magnified. */}
-      <div {...activeLayerProps} className={`${activeLayerProps.className} flex items-center`} style={{ ...activeLayerProps.style, ...hide }}>
+    <div ref={ref} {...handlers} className="relative hidden items-center gap-2 lg:flex">
+      {/* Seen through the lens: the same links, lit and magnified. Same gap as the real links so they line up. */}
+      <div {...activeLayerProps} className={`${activeLayerProps.className} flex items-center gap-2`} style={{ ...activeLayerProps.style, ...hide }}>
         {LINKS.map((l) => (
           <span key={l.href} className="lg-item micro-label rounded-full px-5 py-3">
             {l.label}

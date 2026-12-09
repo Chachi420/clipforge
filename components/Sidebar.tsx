@@ -25,6 +25,14 @@ const NAV = [
   { href: "/dashboard/agents", label: "AI agents", icon: Bot },
 ];
 
+// Next prefetches every <Link> in the viewport, and each prefetch is a
+// server render (layout auth + profile queries). With 9 nav links that is a
+// burst of requests on every page load and again when the 60s cache expires.
+// Only the hrefs in this set keep Next's default (auto) prefetch; every other
+// nav link fetches on click.
+// TODO(human): pick the nav targets worth prefetching.
+const PREFETCHED = new Set<string>([]);
+
 export type SidebarProfile = {
   displayName: string;
   avatarUrl?: string | null;
@@ -56,6 +64,7 @@ export function SidebarNav({
       {/* Profile block — top, links to settings */}
       <Link
         href="/dashboard/settings"
+        prefetch={false}
         onClick={onNavigate}
         className="flex min-h-[44px] items-center gap-3 px-4 py-4"
       >
@@ -84,6 +93,7 @@ export function SidebarNav({
               <li key={href}>
                 <Link
                   href={href}
+                  prefetch={PREFETCHED.has(href) ? undefined : false}
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={`${itemCls} ${
@@ -111,6 +121,7 @@ export function SidebarNav({
           <li>
             <Link
               href="/dashboard/settings"
+              prefetch={false}
               onClick={onNavigate}
               aria-current={pathname === "/dashboard/settings" ? "page" : undefined}
               className={`${itemCls} ${

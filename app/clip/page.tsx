@@ -75,7 +75,7 @@ export default function ClipLanding() {
           <Reveal immediate as="p" className="micro-label">
             For clippers
           </Reveal>
-          <Reveal immediate as="h1" delay={80} className="display mx-auto mt-6 max-w-3xl text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.95]">
+          <Reveal immediate as="h1" delay={80} className="display mx-auto mt-6 max-w-3xl text-[clamp(2.75rem,8vw,5.5rem)] leading-[1.12]">
             Get paid to clip. Per view.
           </Reveal>
           <Reveal immediate as="p" delay={160} className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-ink-soft">
