@@ -3,8 +3,12 @@ const nextConfig = {
   // Don't advertise the framework in an x-powered-by header.
   poweredByHeader: false,
   experimental: {
-    // TODO(human): staleTimes — how long the browser may reuse an
-    // already-visited dynamic page (seconds) before asking the server again.
+    // How long the browser reuses an already-visited page before asking the
+    // server again (seconds). Clip views/earnings only change on the daily
+    // scan-clips cron, and the user's own edits call revalidatePath (which
+    // clears this cache immediately), so a minute of reuse is safe.
+    // Pinned explicitly: Next 15 drops the dynamic default from 30 to 0.
+    staleTimes: { dynamic: 60, static: 300 },
   },
   async headers() {
     return [
