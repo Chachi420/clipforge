@@ -32,11 +32,8 @@ export async function middleware(request: NextRequest) {
   // Fetch with a hard timeout: a stale/invalid session (e.g. user deleted
   // server-side) makes Supabase's token refresh hang for ~16s, which shows
   // as a stuck loading screen. Fail fast instead.
-  const fetchWithTimeout: typeof fetch = (url, init) => {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 4000);
-    return fetch(url, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(t));
-  };
+  const fetchWithTimeout: typeof fetch = (url, init) =>
+    fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(3000) });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -59,10 +56,16 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  let user = null;
+  // getClaims() checks the JWT signature locally against the project's
+  // ES256 public key (JWKS, cached per instance), so a normal click makes
+  // no Supabase round trip from the edge to Seoul. It only goes to the
+  // network to refresh an expired token, or falls back to getUser() if a
+  // token is still signed with the legacy HS256 secret. Pages still call
+  // getUser() in their layouts, so revoked sessions are caught there.
+  let user: { id: string } | null = null;
   try {
-    const { data } = await supabase.auth.getUser();
-    user = data.user;
+    const { data } = await supabase.auth.getClaims();
+    user = data?.claims.sub ? { id: data.claims.sub } : null;
   } catch {
     // Stale/broken session (e.g. user was deleted server-side): drop the
     // dead cookies so the visitor gets a clean logged-out state instead of
@@ -87,7 +90,12 @@ export async function middleware(request: NextRequest) {
   // Brand login is deliberately left alone: a logged-in non-brand user who
   // explicitly chose "sign in as a brand" gets an explanation + account
   // switcher on the page instead of a confusing silent redirect.
-  if (user && pathname === "/login") {
+  // Before sending a signed-in user away from /login, ask Auth whether the
+  // session is still alive: getClaims() only proves the token is signed by us,
+  // so a revoked session (deleted user, signed out elsewhere) would bounce
+  // /login -> /dashboard (layout getUser() fails) -> /login until the token
+  // expires. Only signed-in visits to /login pay this round trip.
+  if (user && pathname === "/login" && (await supabase.auth.getUser()).data.user) {
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
@@ -103,6 +111,22 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
+// Link prefetches into /dashboard skip the middleware: the dashboard layout
+// does its own getSessionUser() + redirect, so nothing is left unguarded.
+// /brand keeps the middleware on prefetches because its layout reads the
+// x-pathname header set above. (Inline literals only: Next reads this
+// config statically at build time and ignores variables.)
 export const config = {
-  matcher: ["/", "/dashboard/:path*", "/login", "/brand/:path*", "/brand/login"],
+  matcher: [
+    "/",
+    {
+      source: "/dashboard/:path*",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+    "/login",
+    "/brand/:path*",
+  ],
 };

@@ -130,7 +130,7 @@ const CYCLE_STAGES: (Node & { when: string })[] = [
   {
     icon: Wallet,
     title: "Payout",
-    body: "To your PayPal or crypto wallet.",
+    body: "To your UPI, PayPal or crypto wallet.",
     when: "After review",
   },
 ];

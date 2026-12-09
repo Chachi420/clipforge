@@ -11,11 +11,10 @@ export function createClient() {
 
   // Hard timeout on all Supabase calls: a stale/invalid session can make
   // the client hang for ~16s retrying, surfacing as a stuck loading screen.
-  const fetchWithTimeout: typeof fetch = (url, init) => {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 8000);
-    return fetch(url, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(t));
-  };
+  // A caller's own .abortSignal() wins; otherwise 3s (the function runs in
+  // Seoul next to the DB, so a healthy query is tens of ms).
+  const fetchWithTimeout: typeof fetch = (url, init) =>
+    fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(3000) });
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

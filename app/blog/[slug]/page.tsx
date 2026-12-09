@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DiscordCta } from "@/components/DiscordCta";
 import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import MarketingNav from "@/components/MarketingNav";
 import { MarketingFooter } from "@/components/marketing";
@@ -115,12 +116,15 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
           <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-white/60">
             Join free, verify an account, and post your first clip.
           </p>
-          <Link
-            href="/login"
-            className="glass-btn-primary glass-light mt-6 inline-flex min-h-[44px] px-7 py-3 text-sm"
-          >
-            Start clipping <ArrowRight size={16} aria-hidden />
-          </Link>
+          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link
+              href="/login"
+              className="glass-btn-primary glass-light inline-flex min-h-[44px] px-7 py-3 text-sm"
+            >
+              Start clipping <ArrowRight size={16} aria-hidden />
+            </Link>
+            <DiscordCta className="glass-btn on-dark min-h-[44px] px-7 py-3 text-sm text-white" iconSize={16} />
+          </div>
         </div>
       </main>
 

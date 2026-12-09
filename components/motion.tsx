@@ -66,7 +66,7 @@ export function useInView<T extends HTMLElement>(threshold = 0.15) {
   return { ref, inView };
 }
 
-type RevealTag = "div" | "section" | "li" | "span" | "p" | "h1" | "h2" | "ul";
+type RevealTag = "div" | "section" | "article" | "li" | "span" | "p" | "h1" | "h2" | "ul";
 
 /**
  * Fade + rise on scroll into view. Stagger siblings with `delay`.

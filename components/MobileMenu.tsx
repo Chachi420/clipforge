@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DiscordCta } from "@/components/DiscordCta";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -25,11 +26,13 @@ function isActive(pathname: string, href: string) {
 export default function MobileMenu({
   signInHref = "/login",
   signInLabel = "Sign in",
+  bookCallHref,
   ctaHref = "/login",
   ctaLabel = "Start clipping",
 }: {
   signInHref?: string;
   signInLabel?: string;
+  bookCallHref?: string;
   ctaHref?: string;
   ctaLabel?: string;
 }) {
@@ -142,22 +145,42 @@ export default function MobileMenu({
                 </Link>
               );
             })}
-            <Link
-              href={signInHref}
-              onClick={() => setOpen(false)}
-              className="mt-6 inline-flex min-h-[44px] items-center text-base font-semibold text-ink-soft hover:text-ink"
-            >
-              {signInLabel}
-            </Link>
+            {!bookCallHref && (
+              <Link
+                href={signInHref}
+                onClick={() => setOpen(false)}
+                className="mt-6 inline-flex min-h-[44px] items-center text-base font-semibold text-ink-soft hover:text-ink"
+              >
+                {signInLabel}
+              </Link>
+            )}
+            {!bookCallHref && (
+              <DiscordCta
+                label="Join our Discord"
+                className="mt-2 min-h-[44px] text-base font-semibold text-ink-soft hover:text-ink"
+              />
+            )}
 
             <div className="mt-auto pb-8 pt-6">
-              <Link
-                href={ctaHref}
-                onClick={() => setOpen(false)}
-                className="glass-btn-primary min-h-[52px] w-full text-base"
-              >
-                {ctaLabel}
-              </Link>
+              {bookCallHref ? (
+                <a
+                  href={bookCallHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setOpen(false)}
+                  className="glass-btn-primary min-h-[52px] w-full text-base"
+                >
+                  Book a call
+                </a>
+              ) : (
+                <Link
+                  href={ctaHref}
+                  onClick={() => setOpen(false)}
+                  className="glass-btn-primary min-h-[52px] w-full text-base"
+                >
+                  {ctaLabel}
+                </Link>
+              )}
             </div>
           </nav>
           </div>,

@@ -1,3 +1,5 @@
+import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
+
 /**
  * Discord integration settings, all from env vars (see DISCORD_SETUP.md).
  * Server-only: the bot token must never reach a client bundle.
@@ -29,7 +31,7 @@ export function siteUrl(): string {
 }
 
 export function inviteUrl(): string {
-  return process.env.NEXT_PUBLIC_DISCORD_INVITE_URL || "";
+  return DISCORD_INVITE_URL;
 }
 
 /** OAuth scopes requested when signing in / linking with Discord.

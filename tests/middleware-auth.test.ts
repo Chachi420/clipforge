@@ -1,0 +1,96 @@
+/**
+ * Middleware auth: getClaims() must verify tokens locally (no Auth round
+ * trip on a normal dashboard click), and /login must not bounce a revoked
+ * session to /dashboard (which would loop: layout getUser() -> /login).
+ * Runs the real middleware against a local fake Supabase Auth that signs
+ * tokens with a real ES256 key.
+ */
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { registerHooks } from "node:module";
+
+// Next has no "exports" map, so plain Node ESM can't resolve "next/server".
+registerHooks({
+  resolve: (spec, ctx, next) => next(spec === "next/server" ? "next/server.js" : spec, ctx),
+});
+
+const USER_ID = "00000000-0000-4000-8000-000000000001";
+const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const jwk = { ...publicKey.export({ format: "jwk" }), kid: "test-kid", alg: "ES256", use: "sig" };
+
+const b64url = (s: string | Buffer) => Buffer.from(s).toString("base64url");
+function accessToken() {
+  const header = b64url(JSON.stringify({ alg: "ES256", kid: "test-kid", typ: "JWT" }));
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const payload = b64url(JSON.stringify({ sub: USER_ID, exp, aud: "authenticated", role: "authenticated" }));
+  const sig = sign("sha256", Buffer.from(`${header}.${payload}`), { key: privateKey, dsaEncoding: "ieee-p1363" });
+  return `${header}.${payload}.${b64url(sig)}`;
+}
+
+let server: Server;
+let userCalls = 0;
+let sessionAlive = true;
+let middleware: (req: any) => Promise<Response>;
+let NextRequest: any;
+let cookie: string;
+
+before(async () => {
+  server = createServer((req, res) => {
+    res.setHeader("content-type", "application/json");
+    if (req.url?.startsWith("/auth/v1/.well-known/jwks.json")) return res.end(JSON.stringify({ keys: [jwk] }));
+    if (req.url?.startsWith("/auth/v1/user")) {
+      userCalls++;
+      if (!sessionAlive) {
+        res.statusCode = 403;
+        return res.end(JSON.stringify({ code: 403, error_code: "session_not_found", msg: "Session not found" }));
+      }
+      return res.end(JSON.stringify({ id: USER_ID, aud: "authenticated", role: "authenticated" }));
+    }
+    if (req.url?.startsWith("/rest/v1/profiles")) return res.end(JSON.stringify({ role: "clipper" }));
+    res.statusCode = 404;
+    res.end("{}");
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as { port: number };
+  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon";
+  // Env must be set before import: middleware reads it at module load.
+  ({ middleware } = await import("../middleware.ts"));
+  ({ NextRequest } = await import("next/server"));
+  const session = {
+    access_token: accessToken(),
+    refresh_token: "r",
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user: { id: USER_ID, aud: "authenticated", role: "authenticated" },
+  };
+  cookie = `sb-127-auth-token=base64-${b64url(JSON.stringify(session))}`;
+});
+
+after(() => server.close());
+
+const hit = (path: string) => middleware(new NextRequest(`http://localhost${path}`, { headers: { cookie } }));
+
+describe("middleware auth", () => {
+  it("lets a valid token into /dashboard without calling Auth", async () => {
+    userCalls = 0;
+    const res = await hit("/dashboard/teams");
+    assert.equal(res.headers.get("location"), null);
+    assert.equal(userCalls, 0);
+  });
+
+  it("sends a live session on /login to /dashboard", async () => {
+    sessionAlive = true;
+    const res = await hit("/login");
+    assert.equal(new URL(res.headers.get("location") ?? "", "http://x").pathname, "/dashboard");
+  });
+
+  it("keeps a revoked session on /login (no redirect loop)", async () => {
+    sessionAlive = false;
+    const res = await hit("/login");
+    assert.equal(res.headers.get("location"), null);
+  });
+});

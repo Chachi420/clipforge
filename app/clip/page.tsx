@@ -1,80 +1,68 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, ShieldCheck, Trophy, Wallet, Sparkles, BadgeDollarSign } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import MarketingNav from "@/components/MarketingNav";
 import { Faq, MarketingFooter } from "@/components/marketing";
 import { Reveal } from "@/components/motion";
 import { CycleTimeline } from "@/components/infographics";
-import { EarningsCalculator } from "./calculator";
 import { ClipWall } from "@/components/showcase";
+import { DiscordCta } from "@/components/DiscordCta";
+import { ExplainerVideo } from "./explainer-video";
+import { StartWhereYouAre, TwoWaysToEarn } from "./earn-ways";
+import { PinnedSection } from "./pinned-section";
+
+const SEO_TITLE = "Get Paid to Clip — Earn Per View | Wondeed";
+const SEO_DESCRIPTION =
+  "Get paid per verified view. Clip brand campaigns or run banners on TikTok, Reels, Shorts and X. Free to join, no following needed. Paid via UPI, PayPal or crypto.";
 
 export const metadata: Metadata = {
-  title: "Wondeed for Clippers — Get Paid Per View",
-  description:
-    "Post clips for real brand campaigns and earn per verified view. No sign-up fee — payouts via UPI, PayPal, or crypto.",
+  title: SEO_TITLE,
+  description: SEO_DESCRIPTION,
   alternates: { canonical: "/clip" },
+  // Without these, /clip inherits the home page's share card from the root layout.
+  openGraph: { title: SEO_TITLE, description: SEO_DESCRIPTION, url: "/clip" },
+  twitter: { card: "summary_large_image", title: SEO_TITLE, description: SEO_DESCRIPTION },
 };
+
+// YouTube video ID of the explainer (the part after `v=` in the URL).
+// Until it's set, production hides the section and dev shows a placeholder.
+const EXPLAINER_VIDEO_ID = "Xf65uWHueGA";
+const SHOW_VIDEO = EXPLAINER_VIDEO_ID !== "" || process.env.NODE_ENV !== "production";
 
 const STEPS = [
   {
     n: "01",
     title: "Pick a campaign",
-    body: "Browse live briefs from real brands. The rate per 100K views, accepted platforms, and bounties are shown up front — no guessing what a post is worth.",
+    body: "Browse live briefs from real brands. The rate per 100K views, accepted platforms, and any bounties are shown up front, so you know what a post is worth before you edit.",
   },
   {
     n: "02",
     title: "Connect your accounts",
-    body: "Link the TikTok, Reels, Shorts, or X accounts you post from. One verification per account: a code in your bio.",
+    body: "Link the TikTok, Reels, Shorts, or X accounts you post from (each is verified once, with a code in your bio), then link Discord and join the Wondeed server. It's required before you post, and it's where new campaigns drop first.",
   },
   {
     n: "03",
     title: "Add your payout method",
-    body: "UPI, PayPal, or crypto (USDC / USDT). Earnings are calculated at cycle close; admins review before payout.",
+    body: "UPI, PayPal, or crypto (USDC / USDT). Add it once and every payout goes there.",
   },
   {
     n: "04",
-    title: "Post clips",
-    body: "Cut clips, post to your connected accounts, paste the links in. Views are pulled straight from the platforms and counted automatically.",
-  },
-];
-
-const WHY = [
-  {
-    icon: Sparkles,
-    title: "Real brand campaigns",
-    body: "Clip for brands running live campaigns with published rates — the brief tells you the rate before you spend an hour editing.",
-  },
-  {
-    icon: BadgeDollarSign,
-    title: "Earnings per verified view",
-    body: "Every verified view adds to your earnings at the campaign's rate. No flat fees, no exposure-as-payment.",
-  },
-  {
-    icon: Trophy,
-    title: "Bounties for standouts",
-    body: "Campaigns can attach bounties to specific clips — top performers earn extra on top of per-view pay.",
-  },
-  {
-    icon: Wallet,
-    title: "UPI, PayPal, or crypto",
-    body: "UPI, USDC / USDT, or PayPal. Add your method once; payouts go there after each monthly cycle.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Viewbot detection",
-    body: "Platform data plus bot filtering plus manual review. Fake views don't count — and they don't dilute your rates.",
+    title: "Post your content",
+    body: "Cut clips from campaign content, or run the brand's banner on your own videos. Paste your links in and views are pulled from the platforms automatically.",
   },
 ];
 
 const FAQ_ITEMS = [
-  { q: "Is joining free?", a: "Yes — completely free. No sign-up fee, no subscription. Wondeed takes a platform fee from campaign payouts (set per campaign, standard rate 20%) — you keep the rest of the published rate. You join, pick a campaign, and post." },
-  { q: "Do I need a big following?", a: "No. Campaigns pay per verified view, not per follower. A sharp clip on a small account earns the same per view as one on a big account." },
-  { q: "How much can I earn per clip?", a: "It depends on the campaign's rate and your verified views. Try the calculator above with a real campaign rate to see what your clips could be worth. The calculator shows estimates only — actual earnings depend on campaign rates and verified views." },
-  { q: "When do I get paid?", a: "Campaigns pay out in monthly cycles. When a cycle closes, your verified views are converted to earnings at the published rate (after Wondeed's per-campaign platform fee). An admin reviews every cycle, then the payout goes to your UPI, PayPal, or crypto wallet." },
-  { q: "What counts as a verified view?", a: "Views pulled directly from the platform, filtered through viewbot detection and spot-checked by manual review. Only genuine views count toward your earnings." },
+  { q: "Is joining free?", a: "Yes. No sign-up fee, no subscription. Wondeed takes a platform fee from campaign payouts (set per campaign, standard rate 20%) and you keep the rest of the published rate." },
+  { q: "How much can I earn?", a: "Each campaign sets its own rate per 100K verified views, and you see it before you join. At an example rate of $40 per 100K, a clip with 100K verified views earns $40 before the platform fee." },
+  { q: "When do I get paid?", a: "Monthly. When the cycle closes on the 1st, your verified views are converted to earnings, an admin reviews them, and the payout goes to your UPI, PayPal, or crypto wallet. The minimum payout is $10; anything below that rolls over to the next month." },
+  { q: "What counts as a verified view?", a: "Views pulled directly from the platform, filtered through viewbot detection and spot-checked by manual review. Fake views don't count, so they never dilute what genuine clippers earn." },
+  { q: "Can I do both banner promotion and content clipping?", a: "Yes. If a campaign offers both formats, you can run both on the same page or on different pages." },
+  { q: "Do I need to join the Discord?", a: "Yes. You need to link your Discord account and join the Wondeed server before you can post clips. It's also where new campaigns are announced and where you can ask the team and other clippers for help." },
+  { q: "Do I need to mark banner posts as ads?", a: "Yes. Banner promotions are paid brand placements, so use your platform's paid partnership or ad label. It keeps your page safe and the brand happy." },
 ];
 
-const TRUST_ROW = ["Free to join", "Paid per verified view", "Cancel anytime"];
+const TRUST_ROW = ["Free to join", "No following needed", "UPI, PayPal or crypto"];
 
 export default function ClipLanding() {
   return (
@@ -89,14 +77,14 @@ export default function ClipLanding() {
           <Reveal immediate as="p" className="micro-label">
             For clippers
           </Reveal>
-          <Reveal immediate as="h1" delay={80} className="display mx-auto mt-6 max-w-3xl text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.95]">
+          <Reveal immediate as="h1" delay={80} className="display mx-auto mt-6 max-w-3xl text-[clamp(2.75rem,8vw,5.5rem)] leading-[1.12]">
             Get paid to clip. Per view.
           </Reveal>
           <Reveal immediate as="p" delay={160} className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-ink-soft">
-            No following required. Real brand campaigns, automatic view tracking,
-            monthly payouts.
+            Clip brand campaigns or run a brand&apos;s banner on your own videos, and earn on
+            every verified view.
           </Reveal>
-          <Reveal immediate delay={240} className="mt-10">
+          <Reveal immediate delay={240} className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
             <Link
               href="/login"
               className="group glass-btn-primary min-h-[52px] px-9 py-4 text-base"
@@ -108,6 +96,7 @@ export default function ClipLanding() {
                 className="transition-transform duration-micro group-hover:translate-x-0.5"
               />
             </Link>
+            <DiscordCta />
           </Reveal>
           <Reveal immediate delay={300} as="ul" className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
             {TRUST_ROW.map((t) => (
@@ -119,43 +108,60 @@ export default function ClipLanding() {
         </div>
         </section>
 
-        {/* How it works — heading pinned left, steps as glass cards right */}
-        <section aria-labelledby="clip-how" className="mx-auto grid max-w-site gap-10 px-6 py-12 md:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
-          <div className="lg:sticky lg:top-28 lg:self-start">
+        {/* Explainer video — straight after the promise, while attention is highest */}
+        {SHOW_VIDEO && (
+          <section aria-labelledby="clip-video" className="mx-auto max-w-5xl px-6 py-12 text-center md:py-16">
             <Reveal as="p" className="micro-label">
-              How it works
+              Watch first
             </Reveal>
-            <Reveal as="h2" delay={80} id="clip-how" className="display mt-4 text-[clamp(2rem,5vw,3.5rem)]">
-              Four steps to your first payout.
+            <Reveal as="h2" delay={80} id="clip-video" className="display mx-auto mt-4 max-w-2xl text-[clamp(2rem,5vw,3.5rem)]">
+              From first clip to first payout.
             </Reveal>
-            <Reveal as="p" delay={140} className="mt-4 max-w-md leading-relaxed text-ink-soft">
-              From sign-up to money in your account, usually inside one monthly cycle.
+            <Reveal as="p" delay={140} className="mx-auto mt-4 max-w-xl leading-relaxed text-ink-soft">
+              A short walkthrough of picking a campaign, posting on your page and getting paid.
             </Reveal>
-            <Reveal delay={200} className="mt-8">
-              <Link href="/login" className="glass-btn-primary min-h-[48px] px-7 py-3 text-sm">
-                Start clipping <ArrowRight size={16} aria-hidden />
-              </Link>
+            <Reveal delay={200} className="mt-10">
+              <ExplainerVideo videoId={EXPLAINER_VIDEO_ID} title="How Wondeed works for clippers" />
             </Reveal>
-          </div>
-          <ol className="grid gap-4">
-            {STEPS.map((s, i) => (
-              <Reveal key={s.n} as="li" delay={i * 70} className="rounded-card border border-line/10 bg-surface p-6 md:p-7">
-                <div className="flex gap-5">
-                  <span
-                    aria-hidden
-                    className="glass flex h-12 w-12 shrink-0 items-center justify-center rounded-full font-display text-lg font-semibold text-ink"
-                  >
-                    {s.n}
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="display text-2xl">{s.title}</h3>
-                    <p className="mt-2 leading-relaxed text-ink-soft">{s.body}</p>
+          </section>
+        )}
+
+        <TwoWaysToEarn />
+        <StartWhereYouAre />
+
+        {/* How it works — heading pins while the steps scroll past */}
+        <PinnedSection
+          headingId="clip-how"
+          kicker="How it works"
+          title="Four steps to your first payout."
+          intro="From sign-up to money in your account, usually inside one monthly cycle."
+          aside={
+            <Link href="/login" className="glass-btn-primary min-h-[48px] px-7 py-3 text-sm">
+              Start clipping <ArrowRight size={16} aria-hidden />
+            </Link>
+          }
+        >
+            <ol>
+              {STEPS.map((s, i) => (
+                <Reveal
+                  key={s.n}
+                  as="li"
+                  delay={i * 80}
+                  className={`border-t border-line/10 py-6 md:py-10 ${i === STEPS.length - 1 ? "border-b" : ""}`}
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-baseline sm:gap-8">
+                    <span className="display text-5xl text-ink-faint" aria-hidden>
+                      {s.n}
+                    </span>
+                    <div className="max-w-xl">
+                      <h3 className="display text-2xl">{s.title}</h3>
+                      <p className="mt-3 leading-relaxed text-ink-soft">{s.body}</p>
+                    </div>
                   </div>
-                </div>
-              </Reveal>
-            ))}
-          </ol>
-        </section>
+                </Reveal>
+              ))}
+            </ol>
+        </PinnedSection>
 
         {/* Payout rhythm — the monthly cycle, visualized */}
         <section aria-labelledby="clip-cycle" className="mx-auto max-w-site px-6 py-12 md:py-16">
@@ -166,74 +172,34 @@ export default function ClipLanding() {
             Same cycle, every month.
           </Reveal>
           <Reveal as="p" delay={140} className="mt-4 max-w-xl leading-relaxed text-ink-soft">
-            No surprises, no moving goalposts. Here&apos;s exactly when money moves.
+            Views count all month. The cycle closes on the 1st, every payout is reviewed, then
+            money moves. The minimum payout is $10, and anything under it rolls into next month.
           </Reveal>
           <Reveal delay={200} className="mt-10">
             <CycleTimeline />
           </Reveal>
         </section>
 
-        {/* Calculator */}
-        <section aria-labelledby="clip-calc" className="mx-auto max-w-site px-6 py-12 md:py-16">
-          <Reveal as="p" className="micro-label text-center">
-            Do the math
-          </Reveal>
-          <Reveal as="h2" delay={80} id="clip-calc" className="display mx-auto mt-4 max-w-2xl text-center text-[clamp(2rem,5vw,3.5rem)]">
-            What could your clips earn?
-          </Reveal>
-          <Reveal as="p" delay={140} className="mx-auto mt-4 max-w-xl text-center leading-relaxed text-ink-soft">
-            Move the sliders to see what your posting habit could be worth at a
-            campaign&apos;s rate.
-          </Reveal>
-          <Reveal delay={200} className="mt-10">
-            <EarningsCalculator />
-          </Reveal>
-        </section>
-
-        {/* Why — glass bento: two wide cards, then three */}
-        <section aria-labelledby="clip-why" className="mx-auto max-w-site px-6 py-12 md:py-16">
-          <Reveal as="p" className="micro-label">
-            Why Wondeed
-          </Reveal>
-          <Reveal as="h2" delay={80} id="clip-why" className="display mt-4 max-w-2xl text-[clamp(2rem,5vw,3.5rem)]">
-            Built for people who already clip.
-          </Reveal>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-            {WHY.map((w, i) => (
-              <Reveal
-                key={w.title}
-                delay={i * 60}
-                className={`rounded-card border border-line/10 bg-surface p-6 md:p-7 ${
-                  i < 2 ? "lg:col-span-3" : "lg:col-span-2"
-                } ${i === WHY.length - 1 ? "sm:col-span-2 lg:col-span-2" : ""}`}
-              >
-                <span aria-hidden className="glass flex h-11 w-11 items-center justify-center rounded-full text-ink">
-                  <w.icon size={20} />
-                </span>
-                <h3 className="display mt-5 text-xl">{w.title}</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{w.body}</p>
-              </Reveal>
-            ))}
-          </div>
-        </section>
-
         {/* FAQ */}
-        <section aria-labelledby="clip-faq" className="mx-auto max-w-3xl px-6 py-12 md:py-16">
-          <Reveal as="h2" id="clip-faq" className="display text-center text-[clamp(2rem,5vw,3.5rem)]">
-            Questions, answered
-          </Reveal>
-          <Reveal delay={100} className="mt-10">
-            <Faq items={FAQ_ITEMS} />
-          </Reveal>
-        </section>
+        <PinnedSection
+          headingId="clip-faq"
+          kicker="FAQ"
+          title="Questions, answered."
+          intro="Everything a new clipper asks before their first post."
+        >
+          <Faq items={FAQ_ITEMS} />
+        </PinnedSection>
 
         {/* Final CTA — black */}
         <section className="bg-black py-20 text-center text-white md:py-28">
           <div className="mx-auto max-w-site px-6">
             <Reveal as="h2" className="display mx-auto max-w-3xl text-[clamp(2.5rem,7vw,5rem)] leading-[1.0] text-white">
-              Your next clip could pay for itself.
+              Your next clip could be your first payout.
             </Reveal>
-            <Reveal delay={120} className="mt-10">
+            <Reveal as="p" delay={60} className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-white/70">
+              Free to join. Paid on views. Start today with the page you have, or the one you make tonight.
+            </Reveal>
+            <Reveal delay={120} className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
               <Link
                 href="/login"
                 className="group glass-btn-primary glass-light min-h-[52px] px-9 py-4 text-base"
@@ -245,6 +211,7 @@ export default function ClipLanding() {
                   className="transition-transform duration-micro group-hover:translate-x-0.5"
                 />
               </Link>
+              <DiscordCta className="glass-btn on-dark min-h-[52px] px-7 py-4 text-base text-white" />
             </Reveal>
           </div>
         </section>
