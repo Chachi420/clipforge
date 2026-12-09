@@ -545,7 +545,7 @@ async function cmdLeaderboard() {
   if (!svc) return { content: "Leaderboard unavailable." };
   const { data } = await svc
     .from("clips")
-    .select("user_id, clip_metric_snapshots(views, scanned_at), profiles!inner(display_name, public_profile, discord_id)")
+    .select("user_id, clip_metric_snapshots(views, scanned_at), profiles!clips_user_id_fkey!inner(display_name, public_profile, discord_id)")
     .eq("tracking_status", "tracking")
     .limit(3000);
   const totals = new Map<string, { views: number; name: string }>();

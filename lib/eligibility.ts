@@ -157,12 +157,22 @@ async function checkEligibility(
 
   const { data: campaign } = await supabase
     .from("campaigns")
-    .select("id, eligibility_type, min_followers, min_avg_views")
+    .select("id, status, days_left, eligibility_type, min_followers, min_avg_views")
     .eq("id", campaignId)
     .single();
   if (!campaign) return { eligible: false, reason: "Campaign not found." };
+  // Every join path (dashboard, overlay, Discord /join) goes through here.
+  if (Number((campaign as any).days_left ?? 0) <= 0) {
+    return { eligible: false, reason: "This campaign has ended." };
+  }
+  if ((campaign as any).status !== "active" && (campaign as any).status !== "private") {
+    return { eligible: false, reason: "This campaign isn't accepting new clippers right now." };
+  }
 
-  const type = ((campaign as any).eligibility_type ?? "open") as EligibilityType;
+  // Private campaigns are invite-only whatever their eligibility type says.
+  const type = ((campaign as any).status === "private"
+    ? "invite_only"
+    : ((campaign as any).eligibility_type ?? "open")) as EligibilityType;
 
   if (type === "open") return { eligible: true };
 

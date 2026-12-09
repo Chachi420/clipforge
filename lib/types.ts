@@ -11,6 +11,8 @@ export interface Campaign {
   slug: string;
   name: string;
   iconUrl: string;
+  /** Brand-set cover image link (migration 025). Render via safeHref(). */
+  coverUrl?: string | null;
   status: CampaignStatus;
   type: CampaignType;
   category: string;
@@ -147,6 +149,8 @@ export interface SocialAccount {
   verifiedAt: string | null;
 }
 
+// "azure" (Microsoft) is no longer offered at sign-in; kept so existing
+// accounts still show a label.
 export type AuthProvider = "google" | "azure" | "discord";
 
 export const AUTH_PROVIDER_LABELS: Record<AuthProvider, string> = {

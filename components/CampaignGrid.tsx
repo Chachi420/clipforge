@@ -1,0 +1,119 @@
+"use client";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { usePathname, useSearchParams } from "next/navigation";
+import CampaignCard from "./CampaignCard";
+import CampaignOverlay, { OVERLAY_TRANSITION_NAME } from "./CampaignOverlay";
+import { cardEl } from "./campaign-meta";
+import type { Campaign } from "@/lib/types";
+
+const PARAM = "campaign";
+const DEFAULT_COLUMNS = "sm:grid-cols-2 xl:grid-cols-3";
+
+type Props = {
+  campaigns: Campaign[];
+  fundedBrandIds?: string[];
+  /** Responsive column classes; replaces the default rather than adding to it. */
+  columns?: string;
+};
+
+type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
+type ViewTransitionDoc = Document & { startViewTransition?: (update: () => void) => ViewTransition };
+
+/**
+ * Runs a DOM update as a View Transition with the card and the overlay panel
+ * sharing one transition name, so the card grows into the panel (and back).
+ * Falls back to an instant update when unsupported or reduced motion is on.
+ */
+function morph(card: HTMLElement | null, opening: boolean, update: () => void) {
+  const doc = document as ViewTransitionDoc;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!doc.startViewTransition || reduced || !card) {
+    update();
+    return;
+  }
+  // Only one element may hold the name in each snapshot: the card before
+  // opening / after closing, the overlay panel the rest of the time.
+  if (opening) card.style.viewTransitionName = OVERLAY_TRANSITION_NAME;
+  const t = doc.startViewTransition(() => {
+    card.style.viewTransitionName = opening ? "" : OVERLAY_TRANSITION_NAME;
+    flushSync(update);
+  });
+  // A skipped transition (e.g. duplicate names) rejects these; the update still ran.
+  t.ready.catch(() => {});
+  t.finished.catch(() => {}).finally(() => {
+    card.style.viewTransitionName = "";
+  });
+}
+
+/** Current URL with ?campaign= set or removed, keeping any other params. */
+function urlWith(pathname: string, slug: string | null): string {
+  const params = new URLSearchParams(window.location.search);
+  if (slug) params.set(PARAM, slug);
+  else params.delete(PARAM);
+  const qs = params.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
+}
+
+function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, openSlug }: Props & { openSlug: string | null }) {
+  const pathname = usePathname();
+  // Set synchronously inside the transition so the snapshot has the panel;
+  // Next applies pushState in a React transition, which would land too late.
+  // The URL drives it on load (deep link) and on Back / Forward.
+  const [shown, setShown] = useState<string | null>(null);
+  const closing = useRef(false);
+  useEffect(() => {
+    closing.current = false;
+    setShown(openSlug);
+  }, [openSlug]);
+  // Deep links to a slug that isn't in this list (pending, removed, typo) are ignored.
+  const open = shown ? campaigns.find((c) => c.slug === shown) ?? null : null;
+
+  const handleOpen = (c: Campaign) => {
+    morph(cardEl(c.slug), true, () => {
+      setShown(c.slug);
+      // Next 14.1+ syncs native pushState with useSearchParams.
+      window.history.pushState({ campaignOverlay: true }, "", urlWith(pathname, c.slug));
+    });
+  };
+
+  const handleClose = useCallback(() => {
+    // Guard double close (key repeat, second click before popstate): a second
+    // history.back() would leave the page.
+    if (!open || closing.current) return;
+    closing.current = true;
+    const slug = open.slug;
+    morph(cardEl(slug), false, () => setShown(null));
+    // Opened from a card: step back so Back doesn't land on a dead entry.
+    // Opened from a deep link: drop the param. State must be null (not the
+    // current Next state) or Next skips syncing its router to the new URL.
+    if (window.history.state?.campaignOverlay) window.history.back();
+    else window.history.replaceState(null, "", urlWith(pathname, null));
+  }, [open, pathname]);
+
+  const funded = new Set(fundedBrandIds);
+  return (
+    <>
+      <div className={`grid gap-4 ${columns}`}>
+        {campaigns.map((c) => (
+          <CampaignCard key={c.id} campaign={c} funded={funded.has(c.brandId ?? "")} onOpen={handleOpen} />
+        ))}
+      </div>
+      {open && <CampaignOverlay key={open.slug} campaign={open} onClose={handleClose} />}
+    </>
+  );
+}
+
+function GridWithUrl(props: Props) {
+  const openSlug = useSearchParams().get(PARAM);
+  return <Grid {...props} openSlug={openSlug} />;
+}
+
+/** Campaign cards plus the expand-in-place overlay; open state lives in ?campaign=<slug>. */
+export default function CampaignGrid(props: Props) {
+  return (
+    <Suspense fallback={<Grid {...props} openSlug={null} />}>
+      <GridWithUrl {...props} />
+    </Suspense>
+  );
+}

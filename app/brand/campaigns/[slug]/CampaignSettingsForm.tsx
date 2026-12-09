@@ -13,6 +13,7 @@ import ContentRequirementsSection, {
   emptyContentRequirements,
   type ContentRequirementsState,
 } from "@/components/brand/ContentRequirementsSection";
+import CoverUrlField from "@/components/brand/CoverUrlField";
 import { PLATFORM_LABELS, type BrandCampaign, type EligibilityType, type Platform } from "@/lib/types";
 
 const PLATFORMS: Platform[] = ["instagram", "youtube"];
@@ -20,6 +21,7 @@ const PLATFORMS: Platform[] = ["instagram", "youtube"];
 export default function CampaignSettingsForm({ campaign }: { campaign: BrandCampaign }) {
   const router = useRouter();
   const [name, setName] = useState(campaign.name);
+  const [coverUrl, setCoverUrl] = useState(campaign.coverUrl ?? "");
   const [ratePer100k, setRatePer100k] = useState(String(campaign.ratePer100k));
   const [budgetCap, setBudgetCap] = useState(campaign.budgetCap ? String(campaign.budgetCap) : "");
   const [minViewsPerPost, setMinViewsPerPost] = useState(String(campaign.minViewsPerPost));
@@ -77,13 +79,17 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
     }
     const patch: CampaignSettingsPatch = {
       name,
+      // Only sent when changed, so unrelated edits never touch cover_url.
+      ...(coverUrl.trim() !== (campaign.coverUrl ?? "") ? { coverUrl: coverUrl.trim() || null } : {}),
       ratePer100k: Number(ratePer100k),
       budgetCap: budgetCap.trim() === "" ? null : Number(budgetCap),
       minViewsPerPost: Number(minViewsPerPost),
       minViewsTotal: Number(minViewsTotal),
       platforms,
       category,
-      daysLeft: Number(daysLeft),
+      // Only when changed: an ended campaign (0 days) must still be able to
+      // save other settings, and saving must not reopen it by accident.
+      ...(Number(daysLeft) !== campaign.daysLeft ? { daysLeft: Number(daysLeft) } : {}),
       rules,
       eligibilityType: eligibility.type,
       minFollowers: eligibility.type === "followers" ? Number(eligibility.minFollowers) : null,
@@ -117,6 +123,9 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
           <Field label="Campaign name">
             <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required />
           </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <CoverUrlField value={coverUrl} onChange={setCoverUrl} />
         </div>
         <Field label="Rate per 100K views (USD)">
           <input
@@ -167,7 +176,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
           <input
             className={inputCls}
             type="number"
-            min="1"
+            min={campaign.daysLeft > 0 ? 1 : 0}
             max="365"
             step="1"
             value={daysLeft}

@@ -19,6 +19,7 @@ export function isLive() {
 export function toCampaign(row: any, joinedIds?: Set<string>): Campaign {
   return {
     id: row.id, slug: row.slug, name: row.name, iconUrl: row.icon_url ?? "",
+    coverUrl: row.cover_url ?? null,
     status: row.status, type: row.type, category: row.category,
     platforms: row.platforms, payoutMethod: row.payout_method,
     ratePer100k: Number(row.rate_per_100k),

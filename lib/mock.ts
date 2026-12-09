@@ -51,7 +51,7 @@ export const campaigns: Campaign[] = [
     rules: "Quality standards apply. English-speaking audience required (50%+).",
   },
   {
-    id: "c_brawl", slug: "bounty-brawl", name: "Bounty Brawl",
+    id: "c_brawl", slug: "bounty-brawl", name: "Bounty Brawl", coverUrl: "/clips/gaming-squad.jpg",
     iconUrl: "", status: "active", type: "bounty", category: "Gaming",
     platforms: ["tiktok", "youtube"], payoutMethod: "usdt_eth",
     ratePer100k: 60, bountyPot: 30, minViewsPerPost: 1000, minViewsTotal: 10000,
@@ -78,12 +78,12 @@ export const campaigns: Campaign[] = [
     id: "c_adin", slug: "adin-ross", name: "Adin Ross",
     iconUrl: "", status: "paused", type: "per_view", category: "TV & Streaming",
     platforms: ["tiktok", "instagram", "youtube"], payoutMethod: "paypal",
-    ratePer100k: 100, minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 30,
+    ratePer100k: 100, minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 0,
     startDate: "2026-07-15", durationMode: "deadline", payoutMode: "payrate",
     rules: "Campaign paused.",
   },
   {
-    id: "c_pod", slug: "mic-drop-pod", name: "Mic Drop Podcast",
+    id: "c_pod", slug: "mic-drop-pod", name: "Mic Drop Podcast", coverUrl: "/clips/podcast-host.jpg",
     iconUrl: "", status: "active", type: "per_view", category: "Podcasts",
     platforms: ["tiktok", "youtube"], payoutMethod: "paypal",
     ratePer100k: 80, minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 52,
@@ -91,7 +91,7 @@ export const campaigns: Campaign[] = [
     rules: "Clip the best 20–60 seconds. Add your own hook and captions.",
   },
   {
-    id: "c_music", slug: "neon-records", name: "Neon Records",
+    id: "c_music", slug: "neon-records", name: "Neon Records", coverUrl: "/clips/dj-stage.jpg",
     iconUrl: "", status: "active", type: "bounty", category: "Music",
     platforms: ["tiktok", "instagram"], payoutMethod: "usdc_eth",
     ratePer100k: 120, bountyPot: 500, minViewsPerPost: 1000, minViewsTotal: 10000,
@@ -134,7 +134,7 @@ export const payoutCycles: PayoutCycle[] = [
   { id: "pc_live", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 15, periodStart: "2026-09-02", periodEnd: "2026-10-01", snapshotAt: null, status: "live", estimatedAmount: 96.4, totalViews: 321800, totalClips: 64 },
   { id: "pc_14", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 14, periodStart: "2026-08-04", periodEnd: "2026-09-01", snapshotAt: "2026-09-01", status: "awaiting_mark_paid", estimatedAmount: 180, totalViews: 877500, totalClips: 212 },
   { id: "pc_2", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 2, periodStart: "2026-07-03", periodEnd: "2026-08-06", snapshotAt: "2026-08-06", status: "awaiting_mark_paid", estimatedAmount: 283, totalViews: 1410000, totalClips: 388 },
-  { id: "pc_1", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 1, periodStart: "2026-06-05", periodEnd: "2026-07-06", snapshotAt: "2026-07-06", status: "awaiting_mark_paid", estimatedAmount: 112, totalViews: 402000, totalClips: 156 },
+  { id: "pc_1", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 1, periodStart: "2026-06-05", periodEnd: "2026-07-06", snapshotAt: "2026-07-06", status: "paid", estimatedAmount: 112, totalViews: 402000, totalClips: 156 },
 ];
 
 export const paymentMethods: PaymentMethodRow[] = [

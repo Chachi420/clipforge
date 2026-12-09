@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Greeting from "./_components/Greeting";
-import CampaignCard from "@/components/CampaignCard";
+import CampaignGrid from "@/components/CampaignGrid";
 import OnboardingBanner from "@/components/OnboardingBanner";
 import { Badge, Button, Card, EmptyState, PlatformDot, Stat } from "@/components/ui";
 import { PLATFORM_LABELS, type TrackingStatus } from "@/lib/types";
@@ -277,11 +277,11 @@ export default async function DashboardHome() {
               }
             />
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {joinedActive.slice(0, 3).map((c) => (
-                <CampaignCard key={c.id} campaign={c} funded={fundedBrands.has(c.brandId ?? "")} />
-              ))}
-            </div>
+            <CampaignGrid
+              campaigns={joinedActive.slice(0, 3)}
+              fundedBrandIds={[...fundedBrands]}
+              columns="md:grid-cols-2 xl:grid-cols-3"
+            />
           )}
         </section>
 

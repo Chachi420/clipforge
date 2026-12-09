@@ -239,7 +239,7 @@ export function announceClipApproved(clipId: string) {
       if (!svc) return;
       const { data } = await svc
         .from("clips")
-        .select("post_url, platform, campaigns(name), profiles(display_name, public_profile, discord_id)")
+        .select("post_url, platform, campaigns(name), profiles!clips_user_id_fkey(display_name, public_profile, discord_id)")
         .eq("id", clipId)
         .maybeSingle();
       if (!data) return;

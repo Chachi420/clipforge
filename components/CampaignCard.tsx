@@ -1,202 +1,80 @@
 "use client";
-import { useState } from "react";
-import Link from "next/link";
-import { ArrowRight, BadgeCheck, Clock, Eye, Lock, TrendingUp, Trophy, Users, Wallet } from "lucide-react";
-import { Badge, Button, Card, Dialog, PlatformDot, ProgressBar } from "./ui";
-import { CAMPAIGN_STATUS_LABELS, PAYOUT_METHOD_LABELS, PLATFORM_LABELS, type Campaign } from "@/lib/types";
-import { formatCompact, formatMoney } from "@/lib/format";
-import BrandMark from "./BrandMark";
-
-function toneFor(status: Campaign["status"]) {
-  if (status === "active") return "success";
-  if (status === "paused" || status === "pending") return "warning";
-  if (status === "private") return "default";
-  return "default";
-}
-
-/** Compact number without trailing ".0" — "5K" not "5.0K". */
-function compactTight(n: number): string {
-  return formatCompact(n).replace(/\.0([KMB])$/, "$1");
-}
+import { ArrowUpRight, BadgeCheck, Lock } from "lucide-react";
+import { ProgressBar } from "./ui";
+import type { Campaign } from "@/lib/types";
+import CampaignCover from "./CampaignCover";
+import { PlatformChips, budgetText, coverChipCls, isEnded, rewardText, statusLabel } from "./campaign-meta";
 
 /**
- * Eligibility badge: "Open to all" / "5K+ followers" / "10K+ avg views" / "Invite only".
- * Monochrome outline pill, sits with the other header badges.
+ * Poster-style campaign card. The whole card is one button that opens the
+ * campaign overlay (CampaignGrid owns the open state and the URL).
  */
-function EligibilityBadge({ campaign }: { campaign: Campaign }) {
-  const type = campaign.eligibilityType ?? "open";
-  if (type === "open") {
-    return (
-      <span className="flex items-center gap-1 rounded-full border border-line/15 px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-ink-soft" title="Anyone with a verified account can join">
-        <Users size={11} aria-hidden /> Open to all
-      </span>
-    );
-  }
-  if (type === "followers") {
-    return (
-      <span className="flex items-center gap-1 rounded-full border border-line/15 px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-ink-soft" title={`Requires ${Number(campaign.minFollowers ?? 0).toLocaleString("en-US")}+ followers on a verified account`}>
-        <Users size={11} aria-hidden /> {compactTight(Number(campaign.minFollowers ?? 0))}+ followers
-      </span>
-    );
-  }
-  if (type === "engagement") {
-    return (
-      <span className="flex items-center gap-1 rounded-full border border-line/15 px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-ink-soft" title={`Requires ${Number(campaign.minAvgViews ?? 0).toLocaleString("en-US")}+ average views per clip`}>
-        <TrendingUp size={11} aria-hidden /> {compactTight(Number(campaign.minAvgViews ?? 0))}+ avg views
-      </span>
-    );
-  }
+export default function CampaignCard({
+  campaign,
+  funded = false,
+  onOpen,
+}: {
+  campaign: Campaign;
+  funded?: boolean;
+  onOpen: (c: Campaign) => void;
+}) {
+  const ended = isEnded(campaign);
   return (
-    <span className="flex items-center gap-1 rounded-full border border-line/15 px-2.5 py-1 text-xs sm:text-[11px] font-semibold text-ink-soft" title="Only invited clippers can join">
-      <Lock size={11} aria-hidden /> Invite only
-    </span>
-  );
-}
-
-export default function CampaignCard({ campaign, funded = false, budgetUsed }: { campaign: Campaign; funded?: boolean; budgetUsed?: number }) {
-  const [showPrivate, setShowPrivate] = useState(false);
-  const detailHref = `/dashboard/campaigns/${campaign.slug}`;
-  const isPrivate = campaign.status === "private";
-  // Legacy: pot mode was removed from the product, but old rows may still
-  // carry payout_mode='pot'. A pot with no value must never fall back to a
-  // $0 per-view rate — that reads as broken data.
-  const isPot = campaign.payoutMode === "pot";
-  const potValue = isPot ? campaign.potValue : null;
-
-  return (
-    <>
-      <Card className="flex flex-col p-5 transition-colors duration-micro hover:border-ink/25">
-        {/* Header: brand mark, name, status */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <BrandMark name={campaign.name} src={campaign.iconUrl} />
-            <div className="min-w-0">
-              <Link href={detailHref} className="block truncate text-base font-bold text-ink hover:underline">
-                {campaign.name}
-              </Link>
-              <div className="micro-label mt-0.5">{campaign.category}</div>
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <Badge tone={toneFor(campaign.status)}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
-            {funded && (
-              <span
-                className="flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-xs sm:text-[11px] font-bold text-paper"
-                title="This brand has deposited funds — payouts are backed by real money"
-              >
-                <BadgeCheck size={11} aria-hidden /> Verified funds
-              </span>
-            )}
-            <EligibilityBadge campaign={campaign} />
-          </div>
-        </div>
-
-        {/* Meta: time + qualification */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
-          <span className="flex items-center gap-1.5">
-            <Clock size={13} className="text-ink-faint" aria-hidden />
-            {campaign.daysLeft} days left
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Eye size={13} className="text-ink-faint" aria-hidden />
-            Min {formatCompact(campaign.minViewsTotal)} views to qualify
-          </span>
-        </div>
-
-        {/* Rate hero — one unit phrasing everywhere: per 100K verified views */}
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-card bg-ink/[0.04] px-4 py-3.5">
-          <div className="flex items-baseline gap-2">
-            {isPot ? (
-              potValue ? (
-                <>
-                  <span className="tnum text-[28px] font-extrabold leading-none tracking-tight text-ink">
-                    ${formatCompact(potValue)}
-                  </span>
-                  <span className="text-xs text-ink-faint">pot · split by view share</span>
-                </>
-              ) : (
-                <>
-                  <span className="text-[28px] font-extrabold leading-none tracking-tight text-ink">TBA</span>
-                  <span className="text-xs text-ink-faint">prize pot · amount to be announced</span>
-                </>
-              )
-            ) : (
-              <>
-                <span className="tnum text-[28px] font-extrabold leading-none tracking-tight text-ink">
-                  ${formatCompact(campaign.ratePer100k)}
-                </span>
-                <span className="text-xs text-ink-faint">per 100K verified views</span>
-              </>
-            )}
-          </div>
-          {campaign.type === "bounty" && (
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-xs sm:text-[11px] font-bold text-paper">
-              <Trophy size={11} aria-hidden /> Bounties
+    <button
+      type="button"
+      onClick={() => onOpen(campaign)}
+      aria-haspopup="dialog"
+      data-campaign-card={campaign.slug}
+      className={`group flex w-full flex-col overflow-hidden rounded-card border border-line/10 bg-surface text-left transition-[border-color,transform] duration-micro hover:border-ink/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-[0.99] ${ended ? "opacity-75" : ""}`}
+    >
+      <div className="relative aspect-[16/10] w-full overflow-hidden">
+        <CampaignCover campaign={campaign} className="transition-transform duration-500 group-hover:scale-[1.03]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-surface to-transparent" />
+        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+          {campaign.status === "private" && (
+            <span className={coverChipCls}><Lock size={11} aria-hidden /> Private</span>
+          )}
+          {campaign.status !== "private" && <span className={coverChipCls}>{statusLabel(campaign)}</span>}
+          {campaign.status === "private" && ended && <span className={coverChipCls}>Closed</span>}
+          {funded && !ended && (
+            <span className={coverChipCls} title="This brand has deposited funds — payouts are backed by real money">
+              <BadgeCheck size={11} aria-hidden /> Verified funds
             </span>
           )}
         </div>
+      </div>
 
-        {/* Platforms + payout */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          {campaign.platforms.map((p) => (
-            <span key={p} className="flex items-center gap-1.5 text-xs font-medium text-ink-soft">
-              <PlatformDot platform={p} /> {PLATFORM_LABELS[p]}
-            </span>
-          ))}
-        </div>
-        <div className="mt-1.5 flex items-center gap-1.5 text-xs sm:text-[11px] text-ink-faint">
-          <Wallet size={11} aria-hidden /> {PAYOUT_METHOD_LABELS[campaign.payoutMethod]}
-        </div>
+      <div className="flex flex-1 flex-col gap-3 p-4 pt-2">
+        <h3 className="line-clamp-2 text-base font-bold text-ink">{campaign.name}</h3>
+        <PlatformChips platforms={campaign.platforms} />
 
-        {/* Budget progress — shows when the cap is known; spend bar when provided */}
-        {campaign.budgetCap != null && campaign.budgetCap > 0 && (
-          <div className="mt-3.5">
-            {budgetUsed != null ? (
-              <>
-                <ProgressBar pct={Math.min(100, (budgetUsed / campaign.budgetCap) * 100)} />
-                <div className="tnum mt-1.5 text-xs text-ink-soft">
-                  {formatMoney(budgetUsed)}{" "}
-                  <span className="text-ink-faint">of {formatMoney(campaign.budgetCap)} spent</span>
-                </div>
-              </>
-            ) : (
-              <div className="tnum text-xs text-ink-soft">
-                <span className="font-semibold text-ink">{formatMoney(campaign.budgetCap)}</span>{" "}
-                <span className="text-ink-faint">campaign budget</span>
-              </div>
-            )}
+        <dl className="grid grid-cols-2 divide-x divide-line/10 rounded-card bg-ink/[0.04]">
+          <div className="px-3 py-2.5">
+            <dt className="micro-label truncate">Reward rate</dt>
+            <dd className="tnum mt-0.5 text-lg font-extrabold leading-tight text-ink">{rewardText(campaign)}</dd>
+          </div>
+          <div className="px-3 py-2.5">
+            <dt className="micro-label truncate">Budget</dt>
+            <dd className="tnum mt-0.5 text-lg font-extrabold leading-tight text-ink">{budgetText(campaign)}</dd>
+          </div>
+        </dl>
+
+        {/* Spend isn't loaded per card (keeps the list fast), so the bar only shows once a campaign is done. */}
+        {ended && (
+          <div>
+            <div className="mb-1.5 flex justify-between text-xs text-ink-soft">
+              <span>Campaign progress</span>
+              <span className="font-semibold text-ink">Completed</span>
+            </div>
+            <ProgressBar pct={100} />
           </div>
         )}
 
-        <div className="mt-4 flex-1" />
-        {isPrivate ? (
-          <button
-            type="button"
-            onClick={() => setShowPrivate(true)}
-            className="glass-btn mt-2 flex min-h-[48px] w-full items-center justify-center text-sm"
-          >
-            Apply for access
-          </button>
-        ) : (
-          <Link
-            href={detailHref}
-            className="glass-btn-primary mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 text-sm"
-          >
-            {campaign.isJoined ? "Open campaign" : "View campaign"} <ArrowRight size={15} aria-hidden />
-          </Link>
-        )}
-      </Card>
-
-      {showPrivate && (
-        <Dialog title="Private campaign" subtitle={campaign.name} onClose={() => setShowPrivate(false)}>
-          <p className="text-sm text-ink-soft">
-            Private campaigns are invite-only. You&apos;ll see it here when a brand invites you.
-          </p>
-          <div className="mt-6">
-            <Button className="w-full" onClick={() => setShowPrivate(false)}>Got it</Button>
-          </div>
-        </Dialog>
-      )}
-    </>
+        <div className="flex-1" />
+        <span className="glass-btn-primary flex min-h-[48px] w-full items-center justify-center gap-2 text-sm">
+          {campaign.isJoined && !ended ? "Open campaign" : "View campaign"} <ArrowUpRight size={15} aria-hidden />
+        </span>
+      </div>
+    </button>
   );
 }

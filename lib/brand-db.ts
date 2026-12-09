@@ -118,6 +118,7 @@ function toBrandCampaign(row: any, agg?: CampaignAgg): BrandCampaign {
     slug: row.slug,
     name: row.name,
     iconUrl: row.icon_url ?? "",
+    coverUrl: row.cover_url ?? null,
     status: row.status,
     type: row.type,
     category: row.category,

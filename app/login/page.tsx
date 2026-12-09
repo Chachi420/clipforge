@@ -23,17 +23,6 @@ function GoogleLogo() {
   );
 }
 
-function MicrosoftLogo() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#f35325" d="M1 1h10.5v10.5H1z" />
-      <path fill="#81bc06" d="M12.5 1H23v10.5H12.5z" />
-      <path fill="#05a6f0" d="M1 12.5h10.5V23H1z" />
-      <path fill="#ffba08" d="M12.5 12.5H23V23H12.5z" />
-    </svg>
-  );
-}
-
 /** Where to land after sign-in, from ?next= (same-site paths only). */
 function nextPath(): string | null {
   const n = new URLSearchParams(window.location.search).get("next");
@@ -94,9 +83,6 @@ export default function LoginPage() {
           </Button>
           <Button onClick={() => signIn("google")} disabled={loading !== null} variant="outline" className="w-full py-3">
             <GoogleLogo /> {loading === "google" ? "Redirecting…" : "Continue with Google"}
-          </Button>
-          <Button onClick={() => signIn("azure")} disabled={loading !== null} variant="outline" className="w-full py-3">
-            <MicrosoftLogo /> {loading === "azure" ? "Redirecting…" : "Continue with Microsoft"}
           </Button>
         </div>
         <p className="mt-3 text-xs text-ink-faint">
