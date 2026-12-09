@@ -1,0 +1,139 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Eye, Users } from "lucide-react";
+import { ProgressBar } from "./ui";
+import { PlatformChips, chipCls } from "./campaign-meta";
+import { paidProgress, type CampaignOverview } from "@/lib/campaign-overview-math";
+import { joinCampaign } from "@/lib/eligibility";
+import { formatCompact, formatMoney } from "@/lib/format";
+import type { Campaign } from "@/lib/types";
+
+export type OverviewState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; data: CampaignOverview };
+
+const quietCls = "py-3 text-center text-sm font-semibold text-ink-faint";
+const primaryCls = "glass-btn-primary flex min-h-[48px] w-full items-center justify-center gap-2 text-sm";
+
+function paidDetail(paidCap: number | null, target: number, ended: boolean): string {
+  const soFar = ended ? "" : " so far";
+  if (paidCap) return `of ${formatMoney(paidCap)} budget paid to clippers${soFar}`;
+  if (target > 0) return `paid of ${formatMoney(target)} earned by clippers${soFar}`;
+  return `paid to clippers${soFar}`;
+}
+
+export function PaidOut({ campaign, overview, ended }: { campaign: Campaign; overview: OverviewState; ended: boolean }) {
+  if (overview.status === "loading") {
+    return <div className="h-20 animate-pulse rounded-card bg-ink/[0.06]" aria-busy="true" aria-label="Loading stats" />;
+  }
+  if (overview.status === "error") return <p className="text-sm text-ink-faint">Stats unavailable right now.</p>;
+  const stats = overview.data;
+  const cap = campaign.budgetCap && campaign.budgetCap > 0 ? campaign.budgetCap : null;
+  const { target, pct, fullyPaid } = paidProgress(stats, cap);
+  return (
+    <section className="space-y-3" aria-label="Campaign stats">
+      <div>
+        <ProgressBar pct={pct} />
+        <div className="tnum mt-1.5 flex flex-wrap justify-between gap-x-3 text-sm">
+          <span className="text-ink">
+            <span className="font-bold">{formatMoney(stats.paidOut)}</span>{" "}
+            <span className="text-ink-faint">{paidDetail(cap, target, ended)}</span>
+          </span>
+          {fullyPaid && <span className="font-semibold text-ink">Fully paid out</span>}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <span className={chipCls}><Users size={12} aria-hidden /> {formatCompact(stats.clipCount)} clips</span>
+        <span className={chipCls}><Eye size={12} aria-hidden /> {formatCompact(stats.totalViews)} views</span>
+      </div>
+      <PlatformChips platforms={campaign.platforms} />
+    </section>
+  );
+}
+
+export function TopEarners({ overview, ended }: { overview: OverviewState; ended: boolean }) {
+  if (overview.status !== "ready" || overview.data.topEarners.length === 0) return null;
+  return (
+    <section aria-label="Top earners">
+      <div className="mb-2 flex items-baseline justify-between">
+        <h3 className="micro-label">Top earners</h3>
+        <span className="micro-label">{ended ? "Final results" : "So far"}</span>
+      </div>
+      <ol className="divide-y divide-line/10 rounded-card border border-line/10">
+        {overview.data.topEarners.map((t) => (
+          <li key={t.rank} className="tnum flex items-center gap-3 px-4 py-3 text-sm">
+            <span className="w-5 font-bold text-ink">{t.rank}</span>
+            <span className="flex-1 text-ink-soft">Top earner</span>
+            <span className="text-ink-faint">{formatCompact(t.views)} views</span>
+            <span className="w-20 text-right font-bold text-ink">{formatMoney(t.amount)}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function JoinButton({ campaignId, onJoined }: { campaignId: string; onJoined: () => void }) {
+  const [joining, setJoining] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleJoin() {
+    setJoining(true);
+    setError(null);
+    try {
+      await joinCampaign(campaignId);
+      onJoined();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not join campaign.");
+    } finally {
+      setJoining(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {error && (
+        <p role="alert" className="rounded-card border border-status-error/25 bg-status-error/10 px-3 py-2 text-sm text-status-error">
+          {error}{" "}
+          <Link href="/dashboard/accounts" className="font-semibold underline underline-offset-2">Verify accounts</Link>
+        </p>
+      )}
+      <button type="button" onClick={handleJoin} disabled={joining} className={`${primaryCls} disabled:opacity-60`}>
+        {joining ? "Joining…" : "Join campaign"}
+      </button>
+    </div>
+  );
+}
+
+/** Ended → none · joined → open · private → apply · paused → none · else join. */
+export function PrimaryAction({ campaign, ended }: { campaign: Campaign; ended: boolean }) {
+  const [joined, setJoined] = useState(!!campaign.isJoined);
+  const [showPrivate, setShowPrivate] = useState(false);
+
+  if (ended) return <p className={quietCls}>Campaign ended</p>;
+  if (joined) {
+    return (
+      <Link href={`/dashboard/campaigns/${campaign.slug}`} className={primaryCls}>
+        Open campaign <ArrowUpRight size={15} aria-hidden />
+      </Link>
+    );
+  }
+  if (campaign.status === "private") {
+    if (showPrivate) {
+      return (
+        <p className="py-3 text-center text-sm text-ink-soft">
+          Private campaigns are invite-only. You&apos;ll see it here when a brand invites you.
+        </p>
+      );
+    }
+    return (
+      <button type="button" onClick={() => setShowPrivate(true)} className={primaryCls}>
+        Apply for access
+      </button>
+    );
+  }
+  if (campaign.status !== "active") return <p className={quietCls}>Not accepting new clippers right now</p>;
+  return <JoinButton campaignId={campaign.id} onJoined={() => setJoined(true)} />;
+}

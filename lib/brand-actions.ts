@@ -355,14 +355,41 @@ export async function pauseCampaign(campaignId: string) {
   revalidatePath("/brand", "layout");
 }
 
+/** Lifetime accrued payouts for a campaign (service role: brands can't read payouts under RLS). */
+async function accruedPayouts(campaignId: string): Promise<number> {
+  const db = adminDb();
+  const { data: cycles, error: cyclesError } = await db
+    .from("payout_cycles")
+    .select("id")
+    .eq("campaign_id", campaignId);
+  if (cyclesError) throw new Error(cyclesError.message);
+  const ids = (cycles ?? []).map((c: any) => c.id);
+  if (ids.length === 0) return 0;
+  const { data, error } = await db.from("payouts").select("estimated_amount").in("cycle_id", ids);
+  if (error) throw new Error(error.message);
+  return (data ?? []).reduce((s: number, p: any) => s + Number(p.estimated_amount ?? 0), 0);
+}
+
 export async function resumeCampaign(campaignId: string) {
   const { supabase, brandId } = await requireBrand();
   const id = await ownCampaign(supabase, brandId, campaignId);
   // 0 days = ended (time or budget ran out). Resuming would make it "active"
   // while clipper cards still read Closed, so ask for more days first.
-  const { data: row } = await supabase.from("campaigns").select("days_left").eq("id", id).single();
-  if (Number((row as any)?.days_left ?? 0) <= 0) {
+  const { data: row, error: readError } = await supabase
+    .from("campaigns")
+    .select("days_left, budget_cap")
+    .eq("id", id)
+    .single();
+  if (readError || !row) throw new Error(readError?.message ?? "Campaign not found.");
+  if (Number((row as any).days_left ?? 0) <= 0) {
     throw new Error("This campaign has ended. Add days in Settings (and raise the budget cap if it ran out), then resume.");
+  }
+  // Same rule as the payout-close cron: lifetime accrued payouts vs the cap.
+  // Without this, a capped-out campaign resumed with new days but the old cap
+  // would keep accruing until the next monthly close.
+  const cap = Number((row as any).budget_cap ?? 0);
+  if (cap > 0 && (await accruedPayouts(id)) >= cap) {
+    throw new Error("This campaign has reached its budget cap. Raise the cap in Settings, then resume.");
   }
   const { error } = await supabase
     .from("campaigns")

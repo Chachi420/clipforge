@@ -30,6 +30,7 @@ export default function CoverUrlField({
           src={preview}
           alt="Cover preview"
           loading="lazy"
+          referrerPolicy="no-referrer"
           className="mt-3 aspect-[16/10] w-full max-w-xs rounded-card border border-line/10 object-cover"
         />
       )}

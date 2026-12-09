@@ -1,10 +1,32 @@
 "use server";
 
 import { getSessionUser } from "./auth";
+import { getUserRole } from "./brand-db";
 import { isLive } from "./db";
 import * as mock from "./mock";
 import { createServiceClient } from "./supabase/service";
 import { summarisePayouts, type CampaignOverview, type PayoutRow } from "./campaign-overview-math";
+
+/** Demo dataset run through the same math as production. */
+function demoOverview(slug: string): CampaignOverview | null {
+  const c = mock.campaigns.find((m) => m.slug === slug);
+  if (!c) return null;
+  const clips = mock.clips.filter((k) => k.campaignId === c.id);
+  const rows: PayoutRow[] = mock.payoutCycles
+    .filter((p) => p.campaignId === c.id)
+    .map((p) => ({
+      user_id: mock.profile.id,
+      status: p.status === "paid" ? "paid" : "pending",
+      estimated_amount: p.estimatedAmount,
+      final_amount: null,
+      total_views: p.totalViews,
+    }));
+  return {
+    clipCount: clips.length,
+    totalViews: clips.reduce((s, k) => s + k.views, 0),
+    ...summarisePayouts(rows),
+  };
+}
 
 /**
  * Aggregate numbers for the campaign overlay: clips, views, paid out, and
@@ -15,29 +37,12 @@ import { summarisePayouts, type CampaignOverview, type PayoutRow } from "./campa
  */
 export async function getCampaignOverview(slug: string): Promise<CampaignOverview | null> {
   if (typeof slug !== "string" || slug.length === 0 || slug.length > 120) return null;
-
-  if (!isLive()) {
-    const c = mock.campaigns.find((m) => m.slug === slug);
-    if (!c) return null;
-    const clips = mock.clips.filter((k) => k.campaignId === c.id);
-    const rows: PayoutRow[] = mock.payoutCycles
-      .filter((p) => p.campaignId === c.id)
-      .map((p) => ({
-        user_id: mock.profile.id,
-        status: p.status === "paid" ? "paid" : "pending",
-        estimated_amount: p.estimatedAmount,
-        final_amount: null,
-        total_views: p.totalViews,
-      }));
-    return {
-      clipCount: clips.length,
-      totalViews: clips.reduce((s, k) => s + k.views, 0),
-      ...summarisePayouts(rows),
-    };
-  }
+  if (!isLive()) return demoOverview(slug);
 
   const user = await getSessionUser().catch(() => null);
   if (!user) return null;
+  // Clipper dashboard only: a brand account must not pull another brand's spend.
+  if ((await getUserRole(user.id).catch(() => null)) === "brand") return null;
   const db = createServiceClient();
   if (!db) return null;
 

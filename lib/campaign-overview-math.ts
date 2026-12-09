@@ -30,10 +30,9 @@ const num = (v: number | string | null) => Number(v ?? 0) || 0;
 /** Same rule as lib/admin-export.ts: final amount once set, else the estimate. */
 const amountOf = (r: PayoutRow) => num(r.final_amount ?? r.estimated_amount);
 
-export function summarisePayouts(
-  rows: PayoutRow[],
-  top = 3
-): { paidOut: number; totalEarned: number; topEarners: TopEarner[] } {
+const TOP_EARNERS = 3;
+
+export function summarisePayouts(rows: PayoutRow[]): { paidOut: number; totalEarned: number; topEarners: TopEarner[] } {
   let paidOut = 0;
   let totalEarned = 0;
   const byUser = new Map<string, { amount: number; views: number }>();
@@ -47,7 +46,21 @@ export function summarisePayouts(
   const topEarners = [...byUser.values()]
     .filter((u) => u.amount > 0)
     .sort((a, b) => b.amount - a.amount)
-    .slice(0, top)
+    .slice(0, TOP_EARNERS)
     .map((u, i) => ({ rank: i + 1, views: u.views, amount: roundCents(u.amount) }));
   return { paidOut: roundCents(paidOut), totalEarned: roundCents(totalEarned), topEarners };
+}
+
+/**
+ * Paid-out bar for the overlay: measured against the budget cap when the
+ * brand set one, else against everything clippers have earned so far.
+ * "Fully paid" needs real money paid — never for $0 of $0.
+ */
+export function paidProgress(
+  stats: Pick<CampaignOverview, "paidOut" | "totalEarned">,
+  budgetCap: number | null | undefined
+): { target: number; pct: number; fullyPaid: boolean } {
+  const target = budgetCap != null && budgetCap > 0 ? budgetCap : stats.totalEarned;
+  const pct = target > 0 ? Math.min(100, Math.max(0, (stats.paidOut / target) * 100)) : 0;
+  return { target, pct, fullyPaid: stats.paidOut > 0 && stats.paidOut >= target };
 }

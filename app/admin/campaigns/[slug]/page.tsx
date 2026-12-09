@@ -27,6 +27,7 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
   const detail = await getAdminCampaignDetail(params.slug);
   if (!detail) notFound();
   const { campaign, bounties, brandName, clipCount } = detail;
+  const coverLink = safeHref(campaign.coverUrl);
 
   return (
     <div className="space-y-6 px-4 py-6 sm:px-8 sm:py-8">
@@ -55,8 +56,8 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
           <div className="aspect-[16/10] w-full max-w-md overflow-hidden rounded-card border border-line/10">
             <CampaignCover campaign={campaign} />
           </div>
-          {safeHref(campaign.coverUrl) && (
-            <a href={safeHref(campaign.coverUrl)} target="_blank" rel="noopener noreferrer" className="block break-all text-xs text-ink-soft underline underline-offset-2">
+          {coverLink && (
+            <a href={coverLink} target="_blank" rel="noopener noreferrer" className="block break-all text-xs text-ink-soft underline underline-offset-2">
               {campaign.coverUrl}
             </a>
           )}

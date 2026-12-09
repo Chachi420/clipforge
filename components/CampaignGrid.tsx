@@ -1,22 +1,24 @@
 "use client";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import CampaignCard from "./CampaignCard";
 import CampaignOverlay, { OVERLAY_TRANSITION_NAME } from "./CampaignOverlay";
+import { cardEl } from "./campaign-meta";
 import type { Campaign } from "@/lib/types";
 
 const PARAM = "campaign";
+const DEFAULT_COLUMNS = "sm:grid-cols-2 xl:grid-cols-3";
 
 type Props = {
   campaigns: Campaign[];
   fundedBrandIds?: string[];
-  className?: string;
+  /** Responsive column classes; replaces the default rather than adding to it. */
+  columns?: string;
 };
 
-type ViewTransitionDoc = Document & {
-  startViewTransition?: (update: () => void) => { finished: Promise<void> };
-};
+type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
+type ViewTransitionDoc = Document & { startViewTransition?: (update: () => void) => ViewTransition };
 
 /**
  * Runs a DOM update as a View Transition with the card and the overlay panel
@@ -37,44 +39,62 @@ function morph(card: HTMLElement | null, opening: boolean, update: () => void) {
     card.style.viewTransitionName = opening ? "" : OVERLAY_TRANSITION_NAME;
     flushSync(update);
   });
-  t.finished.finally(() => {
+  // A skipped transition (e.g. duplicate names) rejects these; the update still ran.
+  t.ready.catch(() => {});
+  t.finished.catch(() => {}).finally(() => {
     card.style.viewTransitionName = "";
   });
 }
 
-const cardEl = (slug: string) =>
-  document.querySelector<HTMLElement>(`[data-campaign-card="${CSS.escape(slug)}"]`);
+/** Current URL with ?campaign= set or removed, keeping any other params. */
+function urlWith(pathname: string, slug: string | null): string {
+  const params = new URLSearchParams(window.location.search);
+  if (slug) params.set(PARAM, slug);
+  else params.delete(PARAM);
+  const qs = params.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
+}
 
-function Grid({ campaigns, fundedBrandIds = [], className = "", openSlug }: Props & { openSlug: string | null }) {
+function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, openSlug }: Props & { openSlug: string | null }) {
   const pathname = usePathname();
   // Set synchronously inside the transition so the snapshot has the panel;
   // Next applies pushState in a React transition, which would land too late.
   // The URL drives it on load (deep link) and on Back / Forward.
   const [shown, setShown] = useState<string | null>(null);
-  useEffect(() => setShown(openSlug), [openSlug]);
+  const closing = useRef(false);
+  useEffect(() => {
+    closing.current = false;
+    setShown(openSlug);
+  }, [openSlug]);
   // Deep links to a slug that isn't in this list (pending, removed, typo) are ignored.
   const open = shown ? campaigns.find((c) => c.slug === shown) ?? null : null;
 
   const handleOpen = (c: Campaign) => {
-    morph(cardEl(c.slug), true, () => setShown(c.slug));
-    // Next 14.1+ syncs native pushState with useSearchParams.
-    window.history.pushState({ campaignOverlay: true }, "", `${pathname}?${PARAM}=${encodeURIComponent(c.slug)}`);
+    morph(cardEl(c.slug), true, () => {
+      setShown(c.slug);
+      // Next 14.1+ syncs native pushState with useSearchParams.
+      window.history.pushState({ campaignOverlay: true }, "", urlWith(pathname, c.slug));
+    });
   };
 
   const handleClose = useCallback(() => {
-    if (!open) return;
+    // Guard double close (key repeat, second click before popstate): a second
+    // history.back() would leave the page.
+    if (!open || closing.current) return;
+    closing.current = true;
     const slug = open.slug;
     morph(cardEl(slug), false, () => setShown(null));
     // Opened from a card: step back so Back doesn't land on a dead entry.
-    // Opened from a deep link: just drop the param.
+    // Opened from a deep link: drop the param. State must be null (not the
+    // current Next state) or Next skips syncing its router to the new URL.
     if (window.history.state?.campaignOverlay) window.history.back();
-    else window.history.replaceState(window.history.state, "", pathname);
+    else window.history.replaceState(null, "", urlWith(pathname, null));
   }, [open, pathname]);
 
   const funded = new Set(fundedBrandIds);
   return (
     <>
-      <div className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-3 ${className}`}>
+      <div className={`grid gap-4 ${columns}`}>
         {campaigns.map((c) => (
           <CampaignCard key={c.id} campaign={c} funded={funded.has(c.brandId ?? "")} onOpen={handleOpen} />
         ))}

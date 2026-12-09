@@ -5,7 +5,7 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { summarisePayouts, type PayoutRow } from "../lib/campaign-overview-math.ts";
+import { paidProgress, summarisePayouts, type PayoutRow } from "../lib/campaign-overview-math.ts";
 
 const row = (user_id: string, est: number | string | null, opts: Partial<PayoutRow> = {}): PayoutRow => ({
   user_id,
@@ -80,5 +80,28 @@ describe("summarisePayouts", () => {
 
   it("empty input gives zero and no earners", () => {
     assert.deepEqual(summarisePayouts([]), { paidOut: 0, totalEarned: 0, topEarners: [] });
+  });
+});
+
+describe("paidProgress", () => {
+  it("uses the budget cap when set", () => {
+    assert.deepEqual(paidProgress({ paidOut: 250, totalEarned: 900 }, 1000), { target: 1000, pct: 25, fullyPaid: false });
+  });
+
+  it("falls back to total earned with no cap", () => {
+    assert.deepEqual(paidProgress({ paidOut: 112, totalEarned: 448 }, null), { target: 448, pct: 25, fullyPaid: false });
+  });
+
+  it("never reports fully paid when nothing was paid ($0 of $0)", () => {
+    assert.deepEqual(paidProgress({ paidOut: 0, totalEarned: 0 }, null), { target: 0, pct: 0, fullyPaid: false });
+  });
+
+  it("fully paid once paid reaches the target, pct capped at 100", () => {
+    assert.deepEqual(paidProgress({ paidOut: 1200, totalEarned: 1200 }, 1000), { target: 1000, pct: 100, fullyPaid: true });
+  });
+
+  it("treats a zero or negative cap as no cap", () => {
+    assert.equal(paidProgress({ paidOut: 5, totalEarned: 10 }, 0).target, 10);
+    assert.equal(paidProgress({ paidOut: 5, totalEarned: 10 }, -3).target, 10);
   });
 });

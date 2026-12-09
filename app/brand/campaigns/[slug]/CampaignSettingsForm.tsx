@@ -87,7 +87,9 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       minViewsTotal: Number(minViewsTotal),
       platforms,
       category,
-      daysLeft: Number(daysLeft),
+      // Only when changed: an ended campaign (0 days) must still be able to
+      // save other settings, and saving must not reopen it by accident.
+      ...(Number(daysLeft) !== campaign.daysLeft ? { daysLeft: Number(daysLeft) } : {}),
       rules,
       eligibilityType: eligibility.type,
       minFollowers: eligibility.type === "followers" ? Number(eligibility.minFollowers) : null,
@@ -174,7 +176,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
           <input
             className={inputCls}
             type="number"
-            min="1"
+            min={campaign.daysLeft > 0 ? 1 : 0}
             max="365"
             step="1"
             value={daysLeft}

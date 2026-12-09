@@ -32,6 +32,7 @@ export default function CampaignCover({
         aria-hidden
         loading={eager ? "eager" : "lazy"}
         decoding="async"
+        referrerPolicy="no-referrer"
         className={`h-full w-full object-cover ${className}`}
       />
     );
@@ -49,7 +50,7 @@ export default function CampaignCover({
         <img src={known.mark} alt="" className="h-1/3 w-1/3 object-contain" />
       ) : icon ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={icon} alt="" loading="lazy" className="h-1/3 max-h-24 w-auto rounded-card object-contain" />
+        <img src={icon} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-1/3 max-h-24 w-auto rounded-card object-contain" />
       ) : (
         <span className="text-5xl font-extrabold text-white/80">
           {campaign.name.trim().slice(0, 1).toUpperCase()}

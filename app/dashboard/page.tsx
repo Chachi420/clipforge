@@ -280,7 +280,7 @@ export default async function DashboardHome() {
             <CampaignGrid
               campaigns={joinedActive.slice(0, 3)}
               fundedBrandIds={[...fundedBrands]}
-              className="sm:grid-cols-1 md:grid-cols-2"
+              columns="md:grid-cols-2 xl:grid-cols-3"
             />
           )}
         </section>

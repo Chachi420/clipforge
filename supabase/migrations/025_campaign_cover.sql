@@ -7,6 +7,23 @@
 -- The app only sends cover_url when a brand fills it in, but the edit form
 -- would fail for anyone who does until this column exists.
 --
--- Additive only. Safe to re-run.
+-- Additive column + idempotent backfill. Safe to re-run.
 
 alter table campaigns add column if not exists cover_url text;
+
+-- One-off backfill (idempotent): campaigns the payout-close cron paused for
+-- hitting their budget cap before it also zeroed days_left. Same rule as the
+-- cron: lifetime sum of payouts.estimated_amount >= budget_cap. Afterwards
+-- they read as ended ("Closed") on clipper cards, like time-expired ones.
+update campaigns c
+set days_left = 0
+where c.status = 'paused'
+  and c.days_left > 0
+  and c.budget_cap is not null
+  and c.budget_cap > 0
+  and (
+    select coalesce(sum(p.estimated_amount), 0)
+    from payouts p
+    join payout_cycles pc on pc.id = p.cycle_id
+    where pc.campaign_id = c.id
+  ) >= c.budget_cap;

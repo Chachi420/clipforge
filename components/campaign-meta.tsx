@@ -72,3 +72,8 @@ export function requirementLines(c: Campaign): string[] {
   lines.push(`Paid by ${PAYOUT_METHOD_LABELS[c.payoutMethod] ?? c.payoutMethod}`);
   return lines;
 }
+
+/** The card button for a slug (CampaignGrid morphs it, the overlay refocuses it). */
+export function cardEl(slug: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-campaign-card="${CSS.escape(slug)}"]`);
+}
