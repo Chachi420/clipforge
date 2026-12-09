@@ -11,7 +11,7 @@ can post clips** (checked in the app and in the database).
 |---|---|
 | Discord → site | Slash commands and buttons call the **same server actions** as the website, acting as the linked user (`lib/actor.ts`), so the same rules and row-level security apply. Endpoint: `/api/discord/interactions` (runs on Vercel, no extra server). |
 | Site → Discord | Every website notification is also sent as a **DM**. New review items (clips, accounts, campaigns, brand requests, top-ups, payouts) are posted to **#admin-review** with Approve/Reject buttons. Approved campaigns are announced in **#campaigns** with a Join button. Approved clips are posted to **#clip-feed**. Roles stay in sync: Clipper, Verified Clipper and Brand. |
-| Login | Discord is the main sign-in for clippers (Google and Microsoft still work). Brands can use Google or Discord. A Discord sign-in automatically adds clippers to the server. Google users link Discord in **Settings → Discord**. |
+| Login | Discord is the main sign-in for clippers (Google still works). Brands can use Google or Discord. A Discord sign-in automatically adds clippers to the server. Google users link Discord in **Settings → Discord**. |
 
 ### Commands
 `/link` `/campaigns` `/join` `/submit` `/clips` `/earnings` `/accounts list|connect`

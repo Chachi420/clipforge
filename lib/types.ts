@@ -147,6 +147,8 @@ export interface SocialAccount {
   verifiedAt: string | null;
 }
 
+// "azure" (Microsoft) is no longer offered at sign-in; kept so existing
+// accounts still show a label.
 export type AuthProvider = "google" | "azure" | "discord";
 
 export const AUTH_PROVIDER_LABELS: Record<AuthProvider, string> = {

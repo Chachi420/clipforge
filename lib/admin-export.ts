@@ -11,6 +11,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Sheet } from "write-excel-file/node";
+import { AUTH_PROVIDER_LABELS } from "./types";
 
 type Row = Record<string, any>;
 
@@ -122,7 +123,7 @@ export function buildExportSheets(data: ExportData): Sheet<any>[] {
       p.email ?? "",
       p.status ?? "",
       d(p.joined_at),
-      label({ google: "Google", azure: "Microsoft" }, p.provider),
+      label(AUTH_PROVIDER_LABELS, p.provider),
       yesNo(p.public_profile),
       accts.length,
       accts.filter((a) => a.verified).length,

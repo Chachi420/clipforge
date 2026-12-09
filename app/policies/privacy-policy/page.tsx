@@ -16,7 +16,7 @@ export default function PrivacyPolicyPage() {
       <h2 className={h2Cls}>What we collect</h2>
       <p className={pCls}>To run the marketplace, we collect:</p>
       <ul className={listCls}>
-        <li>Account info: your name, email address, and profile details from Google or Microsoft OAuth sign-in.</li>
+        <li>Account info: your name, email address, and profile details from Discord or Google sign-in.</li>
         <li>Connected social accounts: the handles you link, and the follower counts we check during verification.</li>
         <li>Clip URLs you submit, and the view metrics we read or count for those clips.</li>
         <li>Payout details you provide so we can send earnings (e.g. your chosen payout method).</li>
