@@ -6,6 +6,7 @@ import { MoneyFlowDiagram } from "@/components/infographics";
 import { EarningsCalculator } from "@/app/clip/calculator";
 import { ClipWall } from "@/components/showcase";
 import ClipShowcase from "@/components/ClipShowcase";
+import { DiscordCta } from "@/components/DiscordCta";
 import type { ShowcaseClip } from "@/lib/showcase";
 
 /* ------------------------------------------------------------------ */
@@ -391,7 +392,7 @@ export function HomeFinalCta() {
         <Reveal as="h2" className="display mx-auto max-w-4xl text-[clamp(2.5rem,7vw,5.5rem)] leading-[1.0] text-white">
           Your clips. Your views. Your money.
         </Reveal>
-        <Reveal delay={120} className="mt-10">
+        <Reveal delay={120} className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <Link
             href="/login"
             className="group glass-btn-primary min-h-[56px] px-9 py-4 text-base"
@@ -403,6 +404,7 @@ export function HomeFinalCta() {
               className="transition-transform duration-micro group-hover:translate-x-0.5"
             />
           </Link>
+          <DiscordCta className="glass-btn min-h-[56px] px-9 py-4 text-base" />
         </Reveal>
       </div>
     </section>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DiscordCta } from "@/components/DiscordCta";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -149,6 +150,10 @@ export default function MobileMenu({
             >
               {signInLabel}
             </Link>
+            <DiscordCta
+              label="Join our Discord"
+              className="mt-2 min-h-[44px] text-base font-semibold text-ink-soft hover:text-ink"
+            />
 
             <div className="mt-auto pb-8 pt-6">
               <Link

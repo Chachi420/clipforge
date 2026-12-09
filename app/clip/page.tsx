@@ -6,6 +6,7 @@ import { Faq, MarketingFooter } from "@/components/marketing";
 import { Reveal } from "@/components/motion";
 import { CycleTimeline } from "@/components/infographics";
 import { ClipWall } from "@/components/showcase";
+import { DiscordCta } from "@/components/DiscordCta";
 import { ExplainerVideo } from "./explainer-video";
 import { StartWhereYouAre, TwoWaysToEarn } from "./earn-ways";
 import { PinnedSection } from "./pinned-section";
@@ -37,7 +38,7 @@ const STEPS = [
   {
     n: "02",
     title: "Connect your accounts",
-    body: "Link the TikTok, Reels, Shorts, or X accounts you post from. Each one is verified once, with a code in your bio.",
+    body: "Link the TikTok, Reels, Shorts, or X accounts you post from (each is verified once, with a code in your bio), then link Discord and join the Wondeed server. It's required before you post, and it's where new campaigns drop first.",
   },
   {
     n: "03",
@@ -57,6 +58,7 @@ const FAQ_ITEMS = [
   { q: "When do I get paid?", a: "Monthly. When the cycle closes on the 1st, your verified views are converted to earnings, an admin reviews them, and the payout goes to your UPI, PayPal, or crypto wallet. The minimum payout is $10; anything below that rolls over to the next month." },
   { q: "What counts as a verified view?", a: "Views pulled directly from the platform, filtered through viewbot detection and spot-checked by manual review. Fake views don't count, so they never dilute what genuine clippers earn." },
   { q: "Can I do both banner promotion and content clipping?", a: "Yes. If a campaign offers both formats, you can run both on the same page or on different pages." },
+  { q: "Do I need to join the Discord?", a: "Yes. You need to link your Discord account and join the Wondeed server before you can post clips. It's also where new campaigns are announced and where you can ask the team and other clippers for help." },
   { q: "Do I need to mark banner posts as ads?", a: "Yes. Banner promotions are paid brand placements, so use your platform's paid partnership or ad label. It keeps your page safe and the brand happy." },
 ];
 
@@ -82,7 +84,7 @@ export default function ClipLanding() {
             Clip brand campaigns or run a brand&apos;s banner on your own videos, and earn on
             every verified view.
           </Reveal>
-          <Reveal immediate delay={240} className="mt-10">
+          <Reveal immediate delay={240} className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
             <Link
               href="/login"
               className="group glass-btn-primary min-h-[52px] px-9 py-4 text-base"
@@ -94,6 +96,7 @@ export default function ClipLanding() {
                 className="transition-transform duration-micro group-hover:translate-x-0.5"
               />
             </Link>
+            <DiscordCta />
           </Reveal>
           <Reveal immediate delay={300} as="ul" className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
             {TRUST_ROW.map((t) => (
@@ -196,7 +199,7 @@ export default function ClipLanding() {
             <Reveal as="p" delay={60} className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-white/70">
               Free to join. Paid on views. Start today with the page you have, or the one you make tonight.
             </Reveal>
-            <Reveal delay={120} className="mt-10">
+            <Reveal delay={120} className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
               <Link
                 href="/login"
                 className="group glass-btn-primary glass-light min-h-[52px] px-9 py-4 text-base"
@@ -208,6 +211,7 @@ export default function ClipLanding() {
                   className="transition-transform duration-micro group-hover:translate-x-0.5"
                 />
               </Link>
+              <DiscordCta className="glass-btn on-dark min-h-[52px] px-7 py-4 text-base text-white" />
             </Reveal>
           </div>
         </section>

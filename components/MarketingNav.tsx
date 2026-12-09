@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { DiscordLogo } from "@/components/DiscordLogo";
+import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { useLiquidLens } from "@/components/glass/LiquidLens";
@@ -94,6 +96,16 @@ export default function MarketingNav({
 
         <div className="flex items-center gap-2 lg:gap-3">
           <ThemeToggle />
+          <a
+            href={DISCORD_INVITE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Join the Wondeed Discord"
+            title="Join our Discord"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-ink/[0.07] hover:text-ink dark:hover:bg-white/10"
+          >
+            <DiscordLogo size={20} />
+          </a>
           <Link
             href={signInHref}
             className="hidden rounded-full px-3.5 py-2 text-sm font-semibold text-ink-soft transition-colors hover:bg-ink/[0.07] hover:text-ink dark:hover:bg-white/10 lg:block"

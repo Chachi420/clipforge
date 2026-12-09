@@ -5,8 +5,9 @@ import { Badge, Button, Card } from "@/components/ui";
 import { DiscordLogo } from "@/components/DiscordLogo";
 import { createClient } from "@/lib/supabase/client";
 import { recheckDiscordMembership } from "@/lib/actions";
+import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 
-const INVITE = process.env.NEXT_PUBLIC_DISCORD_INVITE_URL || "";
+const INVITE = DISCORD_INVITE_URL;
 
 /**
  * Discord link status + actions. Clippers must link Discord and be in the

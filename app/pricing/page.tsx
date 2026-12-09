@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DiscordCta } from "@/components/DiscordCta";
 import { ArrowRight, Coins, Percent, Wallet } from "lucide-react";
 import MarketingNav from "@/components/MarketingNav";
 import { MarketingFooter } from "@/components/marketing";
@@ -156,6 +157,7 @@ export default function PricingPage() {
               <Link href="/login" className="glass-btn-primary inline-flex min-h-[48px] items-center px-7 text-sm">
                 Start clipping
               </Link>
+              <DiscordCta className="glass-btn min-h-[48px] px-7 text-sm" iconSize={16} />
             </div>
           </div>
         </section>
