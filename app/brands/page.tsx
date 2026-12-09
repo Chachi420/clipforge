@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight, BarChart3, Check, Gauge, HandCoins, Users } from "lucide-react";
+import { BarChart3, Check, Gauge, HandCoins, Users } from "lucide-react";
 import MarketingNav from "@/components/MarketingNav";
-import CallbackForm from "@/components/CallbackForm";
+import { BOOK_CALL_URL, BookCallCta } from "@/components/BookCallCta";
 import { Faq, MarketingFooter } from "@/components/marketing";
 import { Reveal } from "@/components/motion";
 import { ClipWall } from "@/components/showcase";
@@ -82,12 +81,7 @@ const TRUST_ROW = ["Pay per verified view", "Hard budget caps", "Cancel anytime"
 export default function BrandsLanding() {
   return (
     <div className="min-h-screen text-ink">
-      <MarketingNav
-        ctaHref="/brand/request"
-        ctaLabel="Start a campaign"
-        signInHref="/brand/login"
-        signInLabel="Brand sign in"
-      />
+      <MarketingNav bookCallHref={BOOK_CALL_URL} />
 
       <main>
         {/* Hero — real clips drifting behind the headline (same wall as home) */}
@@ -103,18 +97,8 @@ export default function BrandsLanding() {
           <Reveal immediate as="p" delay={160} className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-ink-soft">
             Tell us the goal. We run the campaign. You pay only for verified views.
           </Reveal>
-          <Reveal immediate delay={240} className="mt-10">
-            <Link
-              href="/brand/request"
-              className="group glass-btn-primary min-h-[52px] px-9 py-4 text-base"
-            >
-              Start a campaign{" "}
-              <ArrowRight
-                size={18}
-                aria-hidden
-                className="transition-transform duration-micro group-hover:translate-x-0.5"
-              />
-            </Link>
+          <Reveal immediate delay={240} className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+            <BookCallCta className="glass-btn-primary min-h-[52px] px-9 py-4 text-base" />
           </Reveal>
           <Reveal immediate delay={300} as="ul" className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
             {TRUST_ROW.map((t) => (
@@ -135,6 +119,9 @@ export default function BrandsLanding() {
               </Reveal>
               <Reveal as="h2" delay={80} id="brand-steps" className="display mt-4 text-[clamp(2rem,5vw,3.5rem)]">
                 You brief. We run it. You track.
+              </Reveal>
+              <Reveal delay={160} className="mt-8">
+                <BookCallCta className="glass-btn-primary min-h-[48px] px-7 py-3 text-sm" iconSize={16} />
               </Reveal>
             </div>
             <ol className="grid gap-4">
@@ -219,6 +206,10 @@ export default function BrandsLanding() {
               </ul>
             </Reveal>
           </div>
+          <Reveal delay={260} className="mt-10 flex flex-col items-center gap-4 text-center sm:flex-row sm:justify-center">
+            <p className="text-ink-soft">See what a views-based campaign looks like for your brand.</p>
+            <BookCallCta className="glass-btn-primary min-h-[48px] px-7 py-3 text-sm" iconSize={16} />
+          </Reveal>
         </section>
 
         {/* FAQ */}
@@ -231,10 +222,20 @@ export default function BrandsLanding() {
           </Reveal>
         </section>
 
-        {/* Talk to us — phone callback (India B2B motion) */}
-        <section aria-labelledby="brand-callback" className="mx-auto max-w-2xl px-6 py-10 md:py-16">
-          <Reveal>
-            <CallbackForm />
+        {/* Talk to us — FAQ follow-up: book an intro call (Calendly) */}
+        <section aria-labelledby="brand-talk" className="mx-auto max-w-3xl px-6 py-10 md:py-16">
+          <Reveal className="rounded-card border border-line/10 bg-surface px-6 py-10 text-center md:px-12 md:py-14">
+            <p className="micro-label">Talk to us</p>
+            <h2 id="brand-talk" className="display mx-auto mt-4 max-w-xl text-[clamp(1.75rem,4vw,2.75rem)]">
+              Still have questions?
+            </h2>
+            <p className="mx-auto mt-4 max-w-md leading-relaxed text-ink-soft">
+              Book an intro call and the team will walk you through rates, budgets and what a
+              campaign could look like for your brand.
+            </p>
+            <div className="mt-8 flex justify-center">
+              <BookCallCta className="glass-btn-primary min-h-[52px] px-8 py-4 text-base" />
+            </div>
           </Reveal>
         </section>
 
@@ -245,21 +246,11 @@ export default function BrandsLanding() {
               Buy reach, not promises.
             </Reveal>
             <Reveal as="p" delay={100} className="mx-auto mt-6 max-w-xl leading-relaxed text-white/60">
-              Brief your campaign in minutes, watch verified views roll in on a
-              live dashboard, and never spend more than your cap.
+              Book an intro call, plan the campaign with the team, then watch
+              verified views roll in on a live dashboard without spending more than your cap.
             </Reveal>
             <Reveal delay={180} className="mt-10">
-              <Link
-                href="/brand/request"
-                className="group glass-btn-primary glass-light min-h-[52px] px-9 py-4 text-base"
-              >
-                Start a campaign{" "}
-                <ArrowRight
-                  size={18}
-                  aria-hidden
-                  className="transition-transform duration-micro group-hover:translate-x-0.5"
-                />
-              </Link>
+              <BookCallCta className="glass-btn-primary glass-light min-h-[52px] px-9 py-4 text-base" />
             </Reveal>
           </div>
         </section>

@@ -90,7 +90,12 @@ export async function middleware(request: NextRequest) {
   // Brand login is deliberately left alone: a logged-in non-brand user who
   // explicitly chose "sign in as a brand" gets an explanation + account
   // switcher on the page instead of a confusing silent redirect.
-  if (user && pathname === "/login") {
+  // Before sending a signed-in user away from /login, ask Auth whether the
+  // session is still alive: getClaims() only proves the token is signed by us,
+  // so a revoked session (deleted user, signed out elsewhere) would bounce
+  // /login -> /dashboard (layout getUser() fails) -> /login until the token
+  // expires. Only signed-in visits to /login pay this round trip.
+  if (user && pathname === "/login" && (await supabase.auth.getUser()).data.user) {
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
