@@ -1,5 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Don't advertise the framework in an x-powered-by header.
+  poweredByHeader: false,
+  experimental: {
+    // TODO(human): staleTimes — how long the browser may reuse an
+    // already-visited dynamic page (seconds) before asking the server again.
+  },
   async headers() {
     return [
       {

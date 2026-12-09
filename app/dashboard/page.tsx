@@ -39,6 +39,19 @@ export default async function DashboardHome() {
     }
   }
 
+  // The per-user reads don't depend on campaigns: start them now so they
+  // run alongside the campaigns → funded-brands chain instead of after it.
+  const userDataPromise: Promise<[PayoutCycle[], Clip[], SocialAccount[], PaymentMethodRow[]]> = userId
+    ? Promise.all([
+        getUserPayouts(userId),
+        getUserClips(userId),
+        getUserSocialAccounts(userId),
+        getUserPaymentMethods(userId),
+      ])
+    : Promise.resolve([[], [], [], []]);
+  // Don't leave a rejection unhandled if the campaigns chain throws first.
+  userDataPromise.catch(() => {});
+
   const campaigns = await getCampaigns(userId);
   const joinedActive = campaigns.filter((c) => c.isJoined && c.status === "active");
   const newCampaigns = campaigns.filter((c) => !c.isJoined && c.status === "active");
@@ -46,18 +59,7 @@ export default async function DashboardHome() {
     campaigns.map((c) => c.brandId).filter((b): b is string => Boolean(b))
   );
 
-  let payouts: PayoutCycle[] = [];
-  let clips: Clip[] = [];
-  let accounts: SocialAccount[] = [];
-  let methods: PaymentMethodRow[] = [];
-  if (userId) {
-    [payouts, clips, accounts, methods] = await Promise.all([
-      getUserPayouts(userId),
-      getUserClips(userId),
-      getUserSocialAccounts(userId),
-      getUserPaymentMethods(userId),
-    ]);
-  }
+  const [payouts, clips, accounts, methods] = await userDataPromise;
 
   const liveCycles = payouts.filter((p) => p.status === "live");
   const cycleEarnings = liveCycles.reduce((sum, p) => sum + p.estimatedAmount, 0);

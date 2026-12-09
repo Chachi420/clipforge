@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardChrome";
-import { createClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/auth";
 import { getProfile, isLive } from "@/lib/db";
 import { getUserRole } from "@/lib/brand-db";
 import { profile as mockProfile } from "@/lib/mock";
@@ -8,11 +8,14 @@ import DiscordConnectCard from "@/components/DiscordConnectCard";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   let profile = mockProfile;
-  let needsDiscord = false;
   if (isLive()) {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    // Cached: the page's own getSessionUser() call reuses this result.
+    const user = await getSessionUser();
     if (!user) redirect("/login");
+    // Role check and profile load are independent: start both at once.
+    const profilePromise = getProfile(user.id);
+    // If the role check redirects first, don't leave a rejection unhandled.
+    profilePromise.catch(() => {});
     // One role per account: brand-role users belong on the brand side.
     try {
       const role = await Promise.race([
@@ -26,8 +29,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       if (e instanceof Error && e.message.includes("NEXT_REDIRECT")) throw e;
       // Role check failed — let the page load; don't block on infra hiccups.
     }
-    const p = await getProfile(user.id);
-    needsDiscord = !p?.discordId || !p?.discordInGuild;
+    const p = await profilePromise;
     if (p) {
       profile = p;
     } else {
@@ -45,6 +47,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       };
     }
   }
+  // Show the Discord banner until the account is linked AND in the server;
+  // once both are done it disappears. Same rule in demo mode.
+  const needsDiscord = !profile.discordId || !profile.discordInGuild;
   return (
     <DashboardShell
       profile={{
@@ -53,7 +58,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       }}
     >
       {needsDiscord && (
-        <div className="px-4 pt-4 sm:px-8">
+        <div className="p-4 sm:px-8 sm:py-6">
           <DiscordConnectCard
             compact
             linked={Boolean(profile.discordId)}

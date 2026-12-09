@@ -1,6 +1,7 @@
 // Data-access layer. Uses Supabase when configured, otherwise the demo
 // dataset in lib/mock.ts. Every function returns the same shape either way,
 // so pages never care which backend is active.
+import { cache } from "react";
 import * as mock from "./mock";
 import type {
   AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, PaymentMethodRow,
@@ -198,21 +199,26 @@ export async function getClipActivity(userId: string): Promise<ClipActivity> {
 
 // ---------- profile ----------
 
-export async function getProfile(userId: string): Promise<ClipperProfile | null> {
+/** Cached per request: the dashboard layout and home page both need it. */
+export const getProfile = cache(async (userId: string): Promise<ClipperProfile | null> => {
   if (!useSupabase) return mock.profile;
   const supabase = await sb();
-  const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
+  // Three independent reads: run them together, not one after another.
+  const [{ data, error }, { count, error: countError }, activity] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", userId).single(),
+    supabase.from("clips").select("id", { count: "exact", head: true }).eq("user_id", userId),
+    getClipActivity(userId),
+  ]);
   if (error) console.error("[db] getProfile failed:", userId, error.message);
   if (!data) return null;
-  const profile = toProfile(data);
-  const { count, error: countError } = await supabase.from("clips").select("id", { count: "exact", head: true }).eq("user_id", userId);
   if (countError) console.error("[db] getProfile clip count failed:", userId, countError.message);
-  profile.clipsSubmitted = count ?? 0;
-  const activity = await getClipActivity(userId);
-  profile.activeDays = activity.activeDays;
-  profile.avgClipsPerDay = activity.avgClipsPerDay;
-  return profile;
-}
+  return {
+    ...toProfile(data),
+    clipsSubmitted: count ?? 0,
+    activeDays: activity.activeDays,
+    avgClipsPerDay: activity.avgClipsPerDay,
+  };
+});
 
 // ---------- clips ----------
 
