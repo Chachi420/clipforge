@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import Header from "@/components/Header";
-import CampaignCard from "@/components/CampaignCard";
+import CampaignGrid from "@/components/CampaignGrid";
 import { Button, Dialog, EmptyState } from "@/components/ui";
 import { CAMPAIGN_RULES, HOW_IT_WORKS } from "@/lib/content";
 import type { Campaign } from "@/lib/types";
@@ -58,9 +58,7 @@ export default function CampaignsExplorer({ initial }: { initial: Campaign[] }) 
 
         {/* Campaign grid */}
         {initial.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {initial.map((c) => <CampaignCard key={c.id} campaign={c} />)}
-          </div>
+          <CampaignGrid campaigns={initial} />
         ) : (
           <EmptyState
             title="No campaigns yet"

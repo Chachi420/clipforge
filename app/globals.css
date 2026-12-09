@@ -1087,3 +1087,15 @@ html.js .reveal.in {
   transform: scaleX(1);
   transform-origin: left;
 }
+
+/* Campaign card → overlay morph (components/CampaignGrid.tsx). Reduced
+   motion skips the transition in JS, so no override is needed here. */
+::view-transition-group(campaign-card) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(campaign-card),
+::view-transition-new(campaign-card) {
+  height: 100%;
+  object-fit: cover;
+}
