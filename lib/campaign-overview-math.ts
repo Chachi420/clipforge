@@ -20,6 +20,8 @@ export type CampaignOverview = {
   clipCount: number;
   totalViews: number;
   paidOut: number;
+  /** Everything clippers have earned so far, paid or still pending. */
+  totalEarned: number;
   topEarners: TopEarner[];
 };
 
@@ -31,11 +33,13 @@ const amountOf = (r: PayoutRow) => num(r.final_amount ?? r.estimated_amount);
 export function summarisePayouts(
   rows: PayoutRow[],
   top = 3
-): { paidOut: number; topEarners: TopEarner[] } {
+): { paidOut: number; totalEarned: number; topEarners: TopEarner[] } {
   let paidOut = 0;
+  let totalEarned = 0;
   const byUser = new Map<string, { amount: number; views: number }>();
   for (const r of rows) {
     const amount = amountOf(r);
+    totalEarned += amount;
     if (r.status === "paid") paidOut += amount;
     const prev = byUser.get(r.user_id) ?? { amount: 0, views: 0 };
     byUser.set(r.user_id, { amount: prev.amount + amount, views: prev.views + num(r.total_views) });
@@ -45,5 +49,5 @@ export function summarisePayouts(
     .sort((a, b) => b.amount - a.amount)
     .slice(0, top)
     .map((u, i) => ({ rank: i + 1, views: u.views, amount: roundCents(u.amount) }));
-  return { paidOut: roundCents(paidOut), topEarners };
+  return { paidOut: roundCents(paidOut), totalEarned: roundCents(totalEarned), topEarners };
 }

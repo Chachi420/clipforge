@@ -134,7 +134,7 @@ export const payoutCycles: PayoutCycle[] = [
   { id: "pc_live", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 15, periodStart: "2026-09-02", periodEnd: "2026-10-01", snapshotAt: null, status: "live", estimatedAmount: 96.4, totalViews: 321800, totalClips: 64 },
   { id: "pc_14", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 14, periodStart: "2026-08-04", periodEnd: "2026-09-01", snapshotAt: "2026-09-01", status: "awaiting_mark_paid", estimatedAmount: 180, totalViews: 877500, totalClips: 212 },
   { id: "pc_2", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 2, periodStart: "2026-07-03", periodEnd: "2026-08-06", snapshotAt: "2026-08-06", status: "awaiting_mark_paid", estimatedAmount: 283, totalViews: 1410000, totalClips: 388 },
-  { id: "pc_1", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 1, periodStart: "2026-06-05", periodEnd: "2026-07-06", snapshotAt: "2026-07-06", status: "awaiting_mark_paid", estimatedAmount: 112, totalViews: 402000, totalClips: 156 },
+  { id: "pc_1", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 1, periodStart: "2026-06-05", periodEnd: "2026-07-06", snapshotAt: "2026-07-06", status: "paid", estimatedAmount: 112, totalViews: 402000, totalClips: 156 },
 ];
 
 export const paymentMethods: PaymentMethodRow[] = [

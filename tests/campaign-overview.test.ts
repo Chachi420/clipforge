@@ -45,6 +45,16 @@ describe("summarisePayouts", () => {
     assert.equal(paidOut, 7);
   });
 
+  it("totalEarned counts every payout, paid or not", () => {
+    const { totalEarned, paidOut } = summarisePayouts([
+      row("a", 9, { status: "paid", final_amount: 7 }),
+      row("b", 9),
+      row("c", 0),
+    ]);
+    assert.equal(totalEarned, 16);
+    assert.equal(paidOut, 7);
+  });
+
   it("drops zero earners and caps at 3", () => {
     const { topEarners } = summarisePayouts([
       row("a", 4), row("b", 3), row("c", 2), row("d", 1), row("z", 0),
@@ -69,6 +79,6 @@ describe("summarisePayouts", () => {
   });
 
   it("empty input gives zero and no earners", () => {
-    assert.deepEqual(summarisePayouts([]), { paidOut: 0, topEarners: [] });
+    assert.deepEqual(summarisePayouts([]), { paidOut: 0, totalEarned: 0, topEarners: [] });
   });
 });

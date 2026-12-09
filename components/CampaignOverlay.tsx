@@ -131,25 +131,33 @@ function PaidOut({ campaign, stats, ended }: { campaign: Campaign; stats: Stats;
     return <div className="h-20 animate-pulse rounded-card bg-ink/[0.06]" aria-busy="true" aria-label="Loading stats" />;
   }
   if (!stats) return <p className="text-sm text-ink-faint">Stats unavailable right now.</p>;
+  // Budget cap when the brand set one, else what clippers have earned so far.
   const cap = campaign.budgetCap && campaign.budgetCap > 0 ? campaign.budgetCap : null;
+  const target = cap ?? stats.totalEarned;
+  const pct = target > 0 ? (stats.paidOut / target) * 100 : 0;
+  // Never claim "fully paid" when nothing was paid ($0 of $0).
+  const fullyPaid = stats.paidOut > 0 && stats.paidOut >= target;
+  const soFar = ended ? "" : " so far";
+  const paidDetail = cap
+    ? `of ${formatMoney(cap)} budget paid to clippers${soFar}`
+    : target > 0
+      ? `paid of ${formatMoney(target)} earned by clippers${soFar}`
+      : `paid to clippers${soFar}`;
   return (
     <section className="space-y-3" aria-label="Campaign stats">
-      {cap && (
-        <div>
-          <ProgressBar pct={(stats.paidOut / cap) * 100} />
-          <div className="tnum mt-1.5 flex justify-between text-sm">
-            <span className="text-ink">
-              <span className="font-bold">{formatMoney(stats.paidOut)}</span>{" "}
-              <span className="text-ink-faint">of {formatMoney(cap)} paid to clippers</span>
-            </span>
-            {ended && stats.paidOut >= cap && <span className="font-semibold text-ink">Fully paid out</span>}
-          </div>
+      <div>
+        <ProgressBar pct={pct} />
+        <div className="tnum mt-1.5 flex flex-wrap justify-between gap-x-3 text-sm">
+          <span className="text-ink">
+            <span className="font-bold">{formatMoney(stats.paidOut)}</span>{" "}
+            <span className="text-ink-faint">{paidDetail}</span>
+          </span>
+          {fullyPaid && <span className="font-semibold text-ink">Fully paid out</span>}
         </div>
-      )}
+      </div>
       <div className="flex flex-wrap gap-1.5">
         <span className={chipCls}><Users size={12} aria-hidden /> {formatCompact(stats.clipCount)} clips</span>
         <span className={chipCls}><Eye size={12} aria-hidden /> {formatCompact(stats.totalViews)} views</span>
-        {!cap && stats.paidOut > 0 && <span className={chipCls}>{formatMoney(stats.paidOut)} paid out</span>}
       </div>
       <PlatformChips platforms={campaign.platforms} />
     </section>

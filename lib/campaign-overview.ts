@@ -20,11 +20,19 @@ export async function getCampaignOverview(slug: string): Promise<CampaignOvervie
     const c = mock.campaigns.find((m) => m.slug === slug);
     if (!c) return null;
     const clips = mock.clips.filter((k) => k.campaignId === c.id);
+    const rows: PayoutRow[] = mock.payoutCycles
+      .filter((p) => p.campaignId === c.id)
+      .map((p) => ({
+        user_id: mock.profile.id,
+        status: p.status === "paid" ? "paid" : "pending",
+        estimated_amount: p.estimatedAmount,
+        final_amount: null,
+        total_views: p.totalViews,
+      }));
     return {
       clipCount: clips.length,
       totalViews: clips.reduce((s, k) => s + k.views, 0),
-      paidOut: 0,
-      topEarners: [],
+      ...summarisePayouts(rows),
     };
   }
 

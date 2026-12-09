@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdminCampaignDetail } from "@/lib/admin-actions";
 import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
+import CampaignCover from "@/components/CampaignCover";
+import { safeHref } from "@/lib/safe-url";
 import CampaignDetailActions from "@/components/admin/CampaignDetailActions";
 import { Badge, Card } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
@@ -45,6 +47,21 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
       </div>
 
       <CampaignDetailActions campaignId={campaign.id} campaignName={campaign.name} status={campaign.status} />
+
+      {campaign.coverUrl && (
+        // Brand-supplied image shown to every clipper: check it before approving.
+        <Card className="space-y-3 p-5">
+          <div className="micro-label">Cover image (shown on the clipper card)</div>
+          <div className="aspect-[16/10] w-full max-w-md overflow-hidden rounded-card border border-line/10">
+            <CampaignCover campaign={campaign} />
+          </div>
+          {safeHref(campaign.coverUrl) && (
+            <a href={safeHref(campaign.coverUrl)} target="_blank" rel="noopener noreferrer" className="block break-all text-xs text-ink-soft underline underline-offset-2">
+              {campaign.coverUrl}
+            </a>
+          )}
+        </Card>
+      )}
 
       <CampaignBriefDisplay campaign={campaign} />
 
