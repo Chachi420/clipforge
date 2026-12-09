@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 
 // YouTube video ID of the explainer (the part after `v=` in the URL).
 // Until it's set, production hides the section and dev shows a placeholder.
-const EXPLAINER_VIDEO_ID = "";
+const EXPLAINER_VIDEO_ID = "Xf65uWHueGA";
 const SHOW_VIDEO = EXPLAINER_VIDEO_ID !== "" || process.env.NODE_ENV !== "production";
 
 const STEPS = [
