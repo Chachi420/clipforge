@@ -156,7 +156,6 @@ export default function MobileMenu({
             )}
             {!bookCallHref && (
               <DiscordCta
-                label="Join our Discord"
                 className="mt-2 min-h-[44px] text-base font-semibold text-ink-soft hover:text-ink"
               />
             )}

@@ -25,9 +25,7 @@ export const metadata: Metadata = {
 };
 
 // YouTube video ID of the explainer (the part after `v=` in the URL).
-// Until it's set, production hides the section and dev shows a placeholder.
 const EXPLAINER_VIDEO_ID = "Xf65uWHueGA";
-const SHOW_VIDEO = EXPLAINER_VIDEO_ID !== "" || process.env.NODE_ENV !== "production";
 
 const STEPS = [
   {
@@ -109,8 +107,7 @@ export default function ClipLanding() {
         </section>
 
         {/* Explainer video — straight after the promise, while attention is highest */}
-        {SHOW_VIDEO && (
-          <section aria-labelledby="clip-video" className="mx-auto max-w-5xl px-6 py-12 text-center md:py-16">
+        <section aria-labelledby="clip-video" className="mx-auto max-w-5xl px-6 py-12 text-center md:py-16">
             <Reveal as="p" className="micro-label">
               Watch first
             </Reveal>
@@ -124,7 +121,6 @@ export default function ClipLanding() {
               <ExplainerVideo videoId={EXPLAINER_VIDEO_ID} title="How Wondeed works for clippers" />
             </Reveal>
           </section>
-        )}
 
         <TwoWaysToEarn />
         <StartWhereYouAre />

@@ -7,8 +7,6 @@ import { createClient } from "@/lib/supabase/client";
 import { recheckDiscordMembership } from "@/lib/actions";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 
-const INVITE = DISCORD_INVITE_URL;
-
 /**
  * Discord link status + actions. Clippers must link Discord and be in the
  * Wondeed server before they can post clips.
@@ -88,8 +86,8 @@ export default function DiscordConnectCard({
               {busy === "link" ? "Redirecting…" : "Link Discord"}
             </Button>
           )}
-          {linked && !inGuild && INVITE && (
-            <a href={INVITE} target="_blank" rel="noreferrer" className="glass-btn-primary inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold">
+          {linked && !inGuild && (
+            <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer" className="glass-btn-primary inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold">
               Join server
             </a>
           )}
@@ -98,8 +96,8 @@ export default function DiscordConnectCard({
               {busy === "check" ? "Checking…" : "I've joined"}
             </Button>
           )}
-          {ready && INVITE && (
-            <a href={INVITE} target="_blank" rel="noreferrer" className="glass-btn inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold">
+          {ready && (
+            <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer" className="glass-btn inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold">
               Open server
             </a>
           )}

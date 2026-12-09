@@ -78,9 +78,9 @@ export default function MarketingNav({
   bookCallHref?: string;
 }) {
   const pathname = usePathname();
-  const onBrands = pathname.startsWith("/brands");
-  const effCtaHref = ctaHref ?? (onBrands ? "/brand/request" : "/login");
-  const effCtaLabel = ctaLabel ?? (onBrands ? "Start a campaign" : "Start clipping");
+  // /brands passes bookCallHref instead; every other page defaults to the clipper CTA.
+  const effCtaHref = ctaHref ?? "/login";
+  const effCtaLabel = ctaLabel ?? "Start clipping";
 
   return (
     // Floating Liquid Glass pill: page content scrolls underneath it.
@@ -101,6 +101,7 @@ export default function MarketingNav({
         <div className="flex items-center justify-self-end gap-2 lg:gap-3">
           <ThemeToggle />
           {!bookCallHref && (
+            <>
             <a
               href={DISCORD_INVITE_URL}
               target="_blank"
@@ -111,14 +112,13 @@ export default function MarketingNav({
             >
               <DiscordLogo size={20} />
             </a>
-          )}
-          {!bookCallHref && (
             <Link
               href={signInHref}
               className="hidden rounded-full px-3.5 py-2 text-sm font-semibold text-ink-soft transition-colors hover:bg-ink/[0.07] hover:text-ink dark:hover:bg-white/10 lg:block"
             >
               {signInLabel}
             </Link>
+            </>
           )}
           {bookCallHref ? (
             <a
