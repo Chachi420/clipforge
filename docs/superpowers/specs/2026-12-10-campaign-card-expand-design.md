@@ -87,9 +87,10 @@ User picked 1, plus "optimise for mobile".
   that build `Campaign`), mock data gets a couple of covers.
 - Cover is set as a link (same pattern as `logo_url`) in the brand forms
   `components/brand/CampaignBriefForm.tsx` (create) and
-  `app/brand/campaigns/[slug]/CampaignSettingsForm.tsx` (edit), and in the
-  admin campaign editor; validated with the existing
-  `cleanOptionalUrl` helper (https only).
+  `app/brand/campaigns/[slug]/CampaignSettingsForm.tsx` (edit); validated
+  with the existing `cleanOptionalUrl` helper (http/https only). There is no
+  admin campaign editor (admin can only change rate and take rate), so the
+  admin side only reads the field.
 - Fallback when no cover: known brand mark on its tile colour
   (`lib/brand-logos.ts`), else `iconUrl` centred on a dark gradient, else the
   brand initial (like `BrandMark`).
@@ -172,11 +173,13 @@ User picked 1, plus "optimise for mobile".
   1. Ended → none (or quiet "Campaign ended").
   2. Joined → "Open campaign" → `/dashboard/campaigns/[slug]`.
   3. Private → "Apply for access" → today's invite-only explanation.
-  4. Discord not linked / not in server → "Connect Discord" → small dialog
-     with `DiscordConnectCard`.
-  5. Otherwise → "Join campaign" → existing `joinCampaign()`; on success the
-     button becomes "Open campaign". Eligibility errors shown inline (reuse
-     `missingMessage` logic from `CampaignDetail`).
+  4. Otherwise → "Join campaign" → `joinCampaign()` from `lib/eligibility.ts`;
+     on success the button becomes "Open campaign". Eligibility errors shown
+     inline (reuse `missingMessage` logic from `CampaignDetail`).
+  - Discord (decided 2026-12-10: join first). Joining never waits on
+    Discord, matching the server. If a joined clipper has no Discord link or
+    isn't in the server, show a small note under the button with
+    `DiscordConnectCard` ("Link Discord to post clips").
 - Close: × button, backdrop click, Escape, browser back. Focus moves into
   the overlay on open (close button) and returns to the card on close.
   `role="dialog"`, `aria-modal`, labelled by the campaign name.
@@ -195,6 +198,56 @@ User picked 1, plus "optimise for mobile".
 - The profile's Discord state is needed for the button: pass
   `discordLinked`/`inGuild` from the page (server) into `CampaignsExplorer`
   and the dashboard home grid.
+
+## Verified bindings (checked 2026-12-10)
+
+Every place `cover_url` must be wired, so brand creation, brand editing and
+the clipper card stay in sync:
+
+| Layer | File | Change |
+|---|---|---|
+| DB | `supabase/migrations/025_campaign_cover.sql` | `add column if not exists cover_url text`. 025 is free on all branches. |
+| Type | `lib/types.ts` `Campaign` | `coverUrl?: string \| null` (`BrandCampaign` extends it) |
+| Clipper read | `lib/db.ts` `toCampaign` | `coverUrl: row.cover_url ?? null` |
+| Brand read | `lib/brand-db.ts` `toBrandCampaign` | same |
+| Admin read | `lib/admin-actions.ts` `getAdminCampaignDetail` | same (inline copy of `toCampaign`) |
+| Brand create | `lib/brand-actions.ts` `CampaignBriefInput` + `createCampaignBrief` insert | `coverUrl?: string \| null` → `cleanOptionalUrl(..., "Cover image link")` |
+| Brand edit | `lib/brand-actions.ts` `CampaignSettingsPatch` + `updateCampaignSettings` | same, only when `patch.coverUrl !== undefined` |
+| Forms | `CampaignBriefForm.tsx`, `CampaignSettingsForm.tsx` | input next to the name; pass through like `sourceMaterialUrl` |
+| Demo | `lib/mock.ts` | covers on a couple of campaigns |
+| Render | card/overlay `<img src>` | through `safeHref()` (`lib/safe-url.ts`) |
+
+Already safe, no change: all campaign reads use `select("*")`
+(`lib/db.ts:110,124`, `lib/brand-db.ts:165,184`, admin detail), so the
+column arrives as soon as it exists.
+
+**Deploy order (important).** The live DB is behind its migrations. If
+`createCampaignBrief` sends `cover_url` before 025 is run, Postgres rejects
+the insert and **no brand can create a campaign**. Either run 025 in the SQL
+editor before the deploy goes live, or only put `cover_url` into the
+insert/update object when a value was given (do both).
+
+Other facts checked:
+
+- Paid out = `payouts.status = 'paid'`, amount `coalesce(final_amount,
+  estimated_amount)`: same rule as `lib/admin-export.ts:119`; both mark-paid
+  paths (`lib/admin-actions.ts:177`, `app/api/admin/action/route.ts:445`) set
+  `final_amount`.
+- `payouts` has no `campaign_id`; go through `payout_cycles.campaign_id`
+  (RLS limits cycles to participants, so use the service client).
+- Service client: `createServiceClient()` returns `null` without env; treat
+  null as demo mode / "stats unavailable", never throw in the overlay.
+- Join: the UI uses `joinCampaign` from `lib/eligibility.ts` (the one in
+  `lib/actions.ts` just forwards to it). Joining does **not** require Discord;
+  Discord is checked when posting clips (`lib/actions.ts:86`,
+  `ensureCanPost`). Button step 4 is therefore a UI nudge, not a server rule.
+- Ended: the cron sets `days_left = 0` and pauses. A brand can still
+  `resumeCampaign` with `days_left = 0` (status active, 0 days); with
+  "ended = daysLeft <= 0" that card shows Closed, which is the wanted result.
+  Raising days in settings (min 1) reopens it.
+- Not in scope but read `icon_url` and could use the cover later: the public
+  showcase (`lib/showcase.ts`) and the Discord announce embed
+  (`lib/discord/notify.ts`).
 
 ## Left to the builder
 
