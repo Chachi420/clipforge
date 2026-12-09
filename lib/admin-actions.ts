@@ -919,6 +919,22 @@ export interface AdminClipper {
   pendingPayout: number;
 }
 
+/** `.in(column, ids)` puts every id in the URL; ~100 uuids is ~3.8 KB, safely
+ *  under the gateway's URL limit (all 320+ clippers in one request got a 414). */
+const IN_FILTER_BATCH = 100;
+
+async function selectInBatches<T>(
+  ids: string[],
+  query: (batch: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+): Promise<T[]> {
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += IN_FILTER_BATCH) batches.push(ids.slice(i, i + IN_FILTER_BATCH));
+  const results = await Promise.all(batches.map(query));
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
+  return results.flatMap((r) => r.data ?? []);
+}
+
 export async function getAdminClippers(): Promise<AdminClipper[]> {
   await requireAdmin();
   const db = adminDb();
@@ -930,17 +946,21 @@ export async function getAdminClippers(): Promise<AdminClipper[]> {
   if (error) throw new Error(error.message);
   const ids = (profiles ?? []).map((p: any) => p.id);
   const [clips, accounts, payouts] = await Promise.all([
-    db.from("clips").select("user_id").in("user_id", ids),
-    db.from("social_accounts").select("user_id").in("user_id", ids).eq("verified", true),
-    db.from("payouts").select("user_id, estimated_amount, final_amount, status").in("user_id", ids),
+    selectInBatches(ids, (batch) => db.from("clips").select("user_id").in("user_id", batch)),
+    selectInBatches(ids, (batch) =>
+      db.from("social_accounts").select("user_id").in("user_id", batch).eq("verified", true)
+    ),
+    selectInBatches(ids, (batch) =>
+      db.from("payouts").select("user_id, estimated_amount, final_amount, status").in("user_id", batch)
+    ),
   ]);
   const clipCount: Record<string, number> = {};
-  for (const c of (clips.data ?? []) as any[]) clipCount[c.user_id] = (clipCount[c.user_id] ?? 0) + 1;
+  for (const c of clips as any[]) clipCount[c.user_id] = (clipCount[c.user_id] ?? 0) + 1;
   const acctCount: Record<string, number> = {};
-  for (const a of (accounts.data ?? []) as any[]) acctCount[a.user_id] = (acctCount[a.user_id] ?? 0) + 1;
+  for (const a of accounts as any[]) acctCount[a.user_id] = (acctCount[a.user_id] ?? 0) + 1;
   const earned: Record<string, number> = {};
   const pending: Record<string, number> = {};
-  for (const p of (payouts.data ?? []) as any[]) {
+  for (const p of payouts as any[]) {
     const amt = Number(p.final_amount ?? p.estimated_amount ?? 0);
     earned[p.user_id] = (earned[p.user_id] ?? 0) + amt;
     if (p.status === "pending") pending[p.user_id] = (pending[p.user_id] ?? 0) + amt;
