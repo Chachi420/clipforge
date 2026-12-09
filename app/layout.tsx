@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://wondeed.com"),
   title: "Wondeed — The Pay-Per-View Clipping Marketplace",
   description:
-    "Brands run pay-per-view clipping campaigns; clippers post clips and earn per verified view. Real rates up front, hard budget caps, 1,000+ followers to verify.",
+    "Brands run pay-per-view clipping campaigns; clippers post clips and earn per verified view. Real rates up front, hard budget caps, no minimum followers to verify.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "Wondeed — The Pay-Per-View Clipping Marketplace",

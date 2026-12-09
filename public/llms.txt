@@ -1,14 +1,14 @@
-# ClipForge
+# Wondeed
 
-ClipForge is a pay-per-view clipping marketplace at https://clipforge-pied-rho.vercel.app.
+Wondeed is a pay-per-view clipping marketplace at https://www.wondeed.com.
 
 ## What it is
 
-Brands run clipping campaigns: they set a budget cap and a per-view rate, fund their balance up front (prepay only), and clippers post short clips about the brand. Clippers earn money for every verified view their clips get. ClipForge keeps a standard 20% cut on brand spend. There are no subscriptions, setup fees, or seat charges.
+Brands run clipping campaigns: they set a budget cap and a per-view rate, fund their balance up front (prepay only), and clippers post short clips about the brand. Clippers earn money for every verified view their clips get. Wondeed's platform fee is agreed per campaign (standard rate 20% of brand spend). There are no subscriptions, setup fees, or seat charges.
 
 ## For clippers
 
-- Connect social accounts (YouTube, TikTok, Instagram, X) and verify ownership with a unique code placed in the account bio. Accounts need at least 1,000 followers.
+- Connect social accounts (YouTube, TikTok, Instagram, X) and verify ownership with a unique code placed in the account bio. There is no minimum follower count to verify an account; individual campaigns may set their own eligibility rules, such as minimum followers or average views.
 - Browse live campaigns, submit clip links from verified accounts.
 - Every clip is reviewed by an admin before view tracking starts.
 - Views are verified: YouTube via the YouTube Data API, Instagram via a view-tracking integration. Spike detection flags unnatural view patterns for manual review.
