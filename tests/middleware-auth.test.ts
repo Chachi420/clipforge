@@ -9,9 +9,13 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { registerHooks } from "node:module";
+import * as nodeModule from "node:module";
 
 // Next has no "exports" map, so plain Node ESM can't resolve "next/server".
+// registerHooks (Node 22.15+) is newer than the installed @types/node 20, and
+// next build typechecks tests/, so type it here instead of importing it.
+type ResolveHook = (spec: string, ctx: unknown, next: (spec: string, ctx: unknown) => unknown) => unknown;
+const { registerHooks } = nodeModule as unknown as { registerHooks(hooks: { resolve: ResolveHook }): void };
 registerHooks({
   resolve: (spec, ctx, next) => next(spec === "next/server" ? "next/server.js" : spec, ctx),
 });

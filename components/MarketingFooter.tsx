@@ -2,7 +2,7 @@ import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 
-const COLUMNS: { heading: string; external?: boolean; links: { href: string; label: string }[] }[] = [
+const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] = [
   {
     heading: "Product",
     links: [
@@ -41,7 +41,6 @@ const COLUMNS: { heading: string; external?: boolean; links: { href: string; lab
   },
   {
     heading: "Ask AI",
-    external: true,
     links: [
       { href: "https://chatgpt.com/?q=What+is+Wondeed+clipping+marketplace", label: "ChatGPT" },
       { href: "https://claude.ai/new?q=What+is+Wondeed+clipping+marketplace", label: "Claude" },
@@ -68,7 +67,7 @@ export default function MarketingFooter() {
               <ul className="mt-4 space-y-0 sm:space-y-3">
                 {col.links.map((l) => (
                   <li key={l.href}>
-                    {col.external || l.href.startsWith("http") ? (
+                    {l.href.startsWith("http") ? (
                       <a
                         href={l.href}
                         target="_blank"

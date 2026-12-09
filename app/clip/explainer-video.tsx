@@ -18,12 +18,7 @@ export function ExplainerVideo({ videoId, title }: ExplainerVideoProps) {
 
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-card border border-line/10 bg-black shadow-[0_30px_60px_-20px_rgba(11,14,19,0.35)]">
-      {!videoId ? (
-        // Dev-only placeholder: the page hides this section in production until an ID is set.
-        <p className="absolute inset-0 flex items-center justify-center px-6 text-sm text-white/60">
-          Video placeholder: set EXPLAINER_VIDEO_ID in app/clip/page.tsx
-        </p>
-      ) : playing ? (
+      {playing ? (
         <iframe
           src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`}
           title={title}
