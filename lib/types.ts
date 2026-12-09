@@ -11,6 +11,8 @@ export interface Campaign {
   slug: string;
   name: string;
   iconUrl: string;
+  /** Brand-set cover image link (migration 025). Render via safeHref(). */
+  coverUrl?: string | null;
   status: CampaignStatus;
   type: CampaignType;
   category: string;

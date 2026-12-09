@@ -51,7 +51,7 @@ export const campaigns: Campaign[] = [
     rules: "Quality standards apply. English-speaking audience required (50%+).",
   },
   {
-    id: "c_brawl", slug: "bounty-brawl", name: "Bounty Brawl",
+    id: "c_brawl", slug: "bounty-brawl", name: "Bounty Brawl", coverUrl: "/clips/gaming-squad.jpg",
     iconUrl: "", status: "active", type: "bounty", category: "Gaming",
     platforms: ["tiktok", "youtube"], payoutMethod: "usdt_eth",
     ratePer100k: 60, bountyPot: 30, minViewsPerPost: 1000, minViewsTotal: 10000,
@@ -78,12 +78,12 @@ export const campaigns: Campaign[] = [
     id: "c_adin", slug: "adin-ross", name: "Adin Ross",
     iconUrl: "", status: "paused", type: "per_view", category: "TV & Streaming",
     platforms: ["tiktok", "instagram", "youtube"], payoutMethod: "paypal",
-    ratePer100k: 100, minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 30,
+    ratePer100k: 100, minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 0,
     startDate: "2026-07-15", durationMode: "deadline", payoutMode: "payrate",
     rules: "Campaign paused.",
   },
   {
-    id: "c_pod", slug: "mic-drop-pod", name: "Mic Drop Podcast",
+    id: "c_pod", slug: "mic-drop-pod", name: "Mic Drop Podcast", coverUrl: "/clips/podcast-host.jpg",
     iconUrl: "", status: "active", type: "per_view", category: "Podcasts",
     platforms: ["tiktok", "youtube"], payoutMethod: "paypal",
     ratePer100k: 80, minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 52,
@@ -91,7 +91,7 @@ export const campaigns: Campaign[] = [
     rules: "Clip the best 20–60 seconds. Add your own hook and captions.",
   },
   {
-    id: "c_music", slug: "neon-records", name: "Neon Records",
+    id: "c_music", slug: "neon-records", name: "Neon Records", coverUrl: "/clips/dj-stage.jpg",
     iconUrl: "", status: "active", type: "bounty", category: "Music",
     platforms: ["tiktok", "instagram"], payoutMethod: "usdc_eth",
     ratePer100k: 120, bountyPot: 500, minViewsPerPost: 1000, minViewsTotal: 10000,

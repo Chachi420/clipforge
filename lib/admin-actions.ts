@@ -1296,6 +1296,7 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
   const r: any = data;
   const campaign: Campaign = {
     id: r.id, slug: r.slug, name: r.name, iconUrl: r.icon_url ?? "",
+    coverUrl: r.cover_url ?? null,
     status: r.status, type: r.type, category: r.category,
     platforms: r.platforms, payoutMethod: r.payout_method,
     ratePer100k: Number(r.rate_per_100k),

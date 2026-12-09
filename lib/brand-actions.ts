@@ -102,6 +102,7 @@ function slugify(name: string): string {
 
 export interface CampaignBriefInput {
   name: string;
+  coverUrl?: string | null;
   category: string;
   type: "per_view" | "bounty";
   platforms: Platform[];
@@ -137,6 +138,10 @@ export async function createCampaignBrief(input: CampaignBriefInput) {
   if (name.length < 3) throw new Error("Give the campaign a name (3+ characters).");
   if (!(input.ratePer100k > 0)) throw new Error("Set a rate per 100k views.");
   if (input.platforms.length === 0) throw new Error("Pick at least one platform.");
+
+  // Validate before any DB work; the key is only sent when set, so a live DB
+  // that hasn't run migration 025 still accepts briefs without a cover.
+  const coverUrl = cleanOptionalUrl(input.coverUrl, "Cover image link");
 
   const base = slugify(name);
   let slug = base;
@@ -179,6 +184,7 @@ export async function createCampaignBrief(input: CampaignBriefInput) {
       source_material_url: cleanOptionalUrl(input.sourceMaterialUrl, "Source material link"),
       min_clips_expected: Math.max(1, Math.floor(input.minClipsExpected ?? 1)),
       requires_preapproval: input.requiresPreapproval ?? false,
+      ...(coverUrl ? { cover_url: coverUrl } : {}),
     })
     .select("id, slug")
     .single();
@@ -237,6 +243,7 @@ export async function createCampaignBrief(input: CampaignBriefInput) {
 
 export interface CampaignSettingsPatch {
   name?: string;
+  coverUrl?: string | null;
   ratePer100k?: number;
   budgetCap?: number | null;
   minViewsPerPost?: number;
@@ -270,6 +277,8 @@ export async function updateCampaignSettings(campaignId: string, patch: Campaign
     if (n.length < 3) throw new Error("Name must be 3+ characters.");
     update.name = n;
   }
+  if (patch.coverUrl !== undefined)
+    update.cover_url = cleanOptionalUrl(patch.coverUrl, "Cover image link");
   if (patch.ratePer100k !== undefined) {
     if (!(patch.ratePer100k > 0)) throw new Error("Rate must be positive.");
     update.rate_per_100k = patch.ratePer100k;

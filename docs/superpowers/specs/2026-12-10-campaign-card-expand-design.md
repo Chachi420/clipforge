@@ -177,9 +177,10 @@ User picked 1, plus "optimise for mobile".
      on success the button becomes "Open campaign". Eligibility errors shown
      inline (reuse `missingMessage` logic from `CampaignDetail`).
   - Discord (decided 2026-12-10: join first). Joining never waits on
-    Discord, matching the server. If a joined clipper has no Discord link or
-    isn't in the server, show a small note under the button with
-    `DiscordConnectCard` ("Link Discord to post clips").
+    Discord, matching the server. No Discord UI in the overlay: the
+    dashboard layout already shows `DiscordConnectCard` on every dashboard
+    page until the clipper is linked and in the server
+    (`app/dashboard/layout.tsx`). So no Discord props need plumbing.
 - Close: × button, backdrop click, Escape, browser back. Focus moves into
   the overlay on open (close button) and returns to the card on close.
   `role="dialog"`, `aria-modal`, labelled by the campaign name.
@@ -195,9 +196,6 @@ User picked 1, plus "optimise for mobile".
   morph (plain fade via CSS).
 - Deep link: `/dashboard/campaigns?campaign=<slug>` opens the overlay on
   load if the slug is in the list.
-- The profile's Discord state is needed for the button: pass
-  `discordLinked`/`inGuild` from the page (server) into `CampaignsExplorer`
-  and the dashboard home grid.
 
 ## Verified bindings (checked 2026-12-10)
 

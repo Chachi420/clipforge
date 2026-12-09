@@ -5,6 +5,7 @@ import { Button, Card, Field, inputCls } from "@/components/ui";
 import { createCampaignBrief, type CampaignBriefInput } from "@/lib/brand-actions";
 import { PLATFORM_LABELS, PAYOUT_METHOD_LABELS, type Platform, type PayoutMethod } from "@/lib/types";
 import EligibilitySection, { emptyEligibility, type EligibilityState } from "./EligibilitySection";
+import CoverUrlField from "./CoverUrlField";
 import ContentRequirementsSection, { emptyContentRequirements, type ContentRequirementsState } from "./ContentRequirementsSection";
 
 const CATEGORIES = ["Music", "Lifestyle", "Tech", "Education", "Other"] as const;
@@ -20,6 +21,7 @@ const PAYOUT_METHODS: PayoutMethod[] = ["paypal", "usdt_eth", "usdc_eth", "upi"]
 export default function CampaignBriefForm() {
   const router = useRouter();
   const [name, setName] = useState("");
+  const [coverUrl, setCoverUrl] = useState("");
   const [category, setCategory] = useState<string>("Music");
   const [type, setType] = useState<CampaignBriefInput["type"]>("per_view");
   const [platforms, setPlatforms] = useState<Platform[]>(["tiktok"]);
@@ -63,6 +65,7 @@ export default function CampaignBriefForm() {
     try {
       const { slug } = await createCampaignBrief({
         name: n,
+        coverUrl: coverUrl.trim() || null,
         category,
         type,
         platforms,
@@ -113,6 +116,7 @@ export default function CampaignBriefForm() {
               placeholder="e.g. Summer Drop — new single"
             />
           </Field>
+          <CoverUrlField value={coverUrl} onChange={setCoverUrl} />
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Field label="Category">
