@@ -5,6 +5,7 @@ import { Card, Button, Field, inputCls } from "@/components/ui";
 import { updateBrandProfile } from "@/lib/brand-actions";
 import { deleteAccountAction } from "@/lib/actions";
 import type { Brand } from "@/lib/types";
+import { call } from "@/lib/action-result";
 
 export default function BrandSettingsForm({ brand }: { brand: Brand }) {
   const [name, setName] = useState(brand.name);
@@ -23,7 +24,7 @@ export default function BrandSettingsForm({ brand }: { brand: Brand }) {
     setError(null);
     setSuccess(null);
     try {
-      await updateBrandProfile({ name, logoUrl, contactEmail });
+      await call(updateBrandProfile({ name, logoUrl, contactEmail }));
       setSuccess("Brand profile saved.");
       router.refresh();
     } catch (e: any) {
@@ -106,7 +107,7 @@ export default function BrandSettingsForm({ brand }: { brand: Brand }) {
               action={async () => {
                 setDeleting(true);
                 try {
-                  await deleteAccountAction();
+                  await call(deleteAccountAction());
                 } catch (e: any) {
                   // redirect() throws NEXT_REDIRECT on success — don't show as error
                   if (!e?.message?.includes("NEXT_REDIRECT")) {

@@ -7,6 +7,7 @@ import { Badge, Button, Card, Dialog, EmptyState, Field, PlatformDot } from "@/c
 import { reviewClip, reviewClipsBulk, type AdminClip } from "@/lib/admin-actions";
 import { PLATFORM_LABELS } from "@/lib/types";
 import { formatCompact } from "@/lib/format";
+import { call } from "@/lib/action-result";
 
 const STATUS_TONE: Record<string, "green" | "amber" | "red" | "blue" | undefined> = {
   tracking: "green",
@@ -78,7 +79,7 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
     setBusy(id);
     setError(null);
     try {
-      await reviewClip(id, action, n);
+      await call(reviewClip(id, action, n));
       setSelected((prev) => {
         const next = new Set(prev);
         next.delete(id);
@@ -100,7 +101,7 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
     setBulkBusy(true);
     setError(null);
     try {
-      const { handled, skipped } = await reviewClipsBulk(ids, action, n);
+      const { handled, skipped } = await call(reviewClipsBulk(ids, action, n));
       setSelected(new Set());
       if (skipped > 0) {
         setError(

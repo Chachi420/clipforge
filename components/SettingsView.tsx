@@ -6,6 +6,7 @@ import { Badge, Button, Card, inputCls } from "@/components/ui";
 import { deleteAccountAction, signOutAction, updateProfile } from "@/lib/actions";
 import { AUTH_PROVIDER_LABELS, type ClipperProfile } from "@/lib/types";
 import DiscordConnectCard from "@/components/DiscordConnectCard";
+import { call } from "@/lib/action-result";
 
 function Heatmap({ data }: { data: number[] }) {
   // data[0] = 363 days ago … data[363] = today. Render 52 week columns.
@@ -46,11 +47,11 @@ export default function SettingsView({ profile, activity }: { profile: ClipperPr
     setSaving(true);
     setError(null);
     try {
-      await updateProfile({
+      await call(updateProfile({
         displayName,
         bio,
         publicProfile: next?.publicProfile ?? publicProfile,
-      });
+      }));
       setEditing(false);
       router.refresh();
     } catch (e: any) {
@@ -225,7 +226,7 @@ export default function SettingsView({ profile, activity }: { profile: ClipperPr
                   action={async () => {
                     setDeleting(true);
                     try {
-                      await deleteAccountAction();
+                      await call(deleteAccountAction());
                     } catch (e: any) {
                       // redirect() throws NEXT_REDIRECT on success — don't show as error
                       if (!e?.message?.includes("NEXT_REDIRECT")) {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, inputCls } from "@/components/ui";
 import { requestBrandAccess } from "@/lib/brand-actions";
+import { call } from "@/lib/action-result";
 
 const BUDGETS = [
   { v: "under_1k", label: "Under $1,000 / month" },
@@ -25,14 +26,14 @@ export default function RequestForm({ defaultEmail }: { defaultEmail: string }) 
     setSaving(true);
     const fd = new FormData(e.currentTarget);
     try {
-      await requestBrandAccess({
+      await call(requestBrandAccess({
         companyName: String(fd.get("company") ?? ""),
         contactName: String(fd.get("name") ?? ""),
         email: String(fd.get("email") ?? ""),
         website: String(fd.get("website") ?? ""),
         budgetRange: String(fd.get("budget") ?? ""),
         message: String(fd.get("message") ?? ""),
-      });
+      }));
       router.refresh();
     } catch (e: any) {
       setErr(e?.message ?? "Something went wrong.");

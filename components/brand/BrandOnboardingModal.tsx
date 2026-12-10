@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Field } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import { completeBrandOnboarding } from "@/lib/brand-actions";
+import { call } from "@/lib/action-result";
 
 /**
  * First-login modal for brands: captures the brand (company) name and the
@@ -34,7 +35,7 @@ export default function BrandOnboardingModal() {
     setBusy(true);
     setError(null);
     try {
-      await completeBrandOnboarding(brandName.trim(), userName.trim());
+      await call(completeBrandOnboarding(brandName.trim(), userName.trim()));
     } catch (e: any) {
       setError(e?.message ?? "Something went wrong. Please try again.");
       setBusy(false);

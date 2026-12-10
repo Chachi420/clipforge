@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
 import { getAdminClipperDetail, setClipperStatus } from "@/lib/admin-actions";
 import { formatMoney, formatCompact } from "@/lib/format";
+import { call } from "@/lib/action-result";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export default async function AdminClipperDetailPage({
           <form
             action={async () => {
               "use server";
-              await setClipperStatus(id, c.status === "suspended" ? "active" : "suspended");
+              await call(setClipperStatus(id, c.status === "suspended" ? "active" : "suspended"));
             }}
           >
             <button

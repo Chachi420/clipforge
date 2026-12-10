@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Button, Field, inputCls } from "@/components/ui";
 import { requestTopup } from "@/lib/brand-actions";
+import { call } from "@/lib/action-result";
 
 /** Brand asks the admin to record a top-up after paying off-platform. */
 export default function TopupRequestForm() {
@@ -19,7 +20,7 @@ export default function TopupRequestForm() {
     if (amt > 100000) return setError("Top-up requests are capped at $100,000.");
     setSubmitting(true);
     try {
-      await requestTopup({ amount: amt, reference });
+      await call(requestTopup({ amount: amt, reference }));
       setSent(true);
     } catch (e: any) {
       setError(e.message ?? "Could not send the request — try again.");

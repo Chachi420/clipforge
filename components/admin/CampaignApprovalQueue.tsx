@@ -6,6 +6,7 @@ import { Badge, Button, Card, Dialog, EmptyState, Field, PlatformDot } from "@/c
 import { approveCampaign, rejectCampaign, type PendingCampaign } from "@/lib/admin-actions";
 import { PLATFORM_LABELS } from "@/lib/types";
 import { formatMoney } from "@/lib/format";
+import { call } from "@/lib/action-result";
 
 const TYPE_LABELS: Record<string, string> = {
   per_view: "Pay per view",
@@ -24,7 +25,7 @@ export default function CampaignApprovalQueue({ initial }: { initial: PendingCam
     setBusy(id);
     setError(null);
     try {
-      await approveCampaign(id);
+      await call(approveCampaign(id));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Approval failed.");
@@ -37,7 +38,7 @@ export default function CampaignApprovalQueue({ initial }: { initial: PendingCam
     setBusy(id);
     setError(null);
     try {
-      await rejectCampaign(id, r);
+      await call(rejectCampaign(id, r));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Rejection failed.");

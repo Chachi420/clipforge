@@ -6,6 +6,7 @@ import Header from "@/components/Header";
 import { Button, Card, Dialog, EmptyState, Field, inputCls } from "@/components/ui";
 import { createTeam } from "@/lib/actions";
 import type { Team } from "@/lib/types";
+import { call } from "@/lib/action-result";
 
 export default function TeamsView({ initial }: { initial: Team[] }) {
   const [showCreate, setShowCreate] = useState(false);
@@ -19,7 +20,7 @@ export default function TeamsView({ initial }: { initial: Team[] }) {
     setSaving(true);
     setError(null);
     try {
-      await createTeam(name);
+      await call(createTeam(name));
       setShowCreate(false);
       setName("");
       router.refresh();

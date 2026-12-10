@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button, Card, EmptyState, Field, inputCls } from "@/components/ui";
 import { getAllBrands, getRecentTopups, recordTopup } from "@/lib/admin-actions";
 import { formatMoney } from "@/lib/format";
+import { call } from "@/lib/action-result";
 
 type Brands = Awaited<ReturnType<typeof getAllBrands>>;
 type Topups = Awaited<ReturnType<typeof getRecentTopups>>;
@@ -38,12 +39,12 @@ export default function TopupRecorder({ brands, initial }: { brands: Brands; ini
     setError(null);
     setSuccess(null);
     try {
-      await recordTopup({
+      await call(recordTopup({
         brandId,
         amount: amt,
         method: method || undefined,
         reference: reference || undefined,
-      });
+      }));
       const brandName = brands.find((b) => b.id === brandId)?.name ?? "brand";
       setSuccess(`Recorded ${formatMoney(amt)} top-up for ${brandName}.`);
       setAmount("");

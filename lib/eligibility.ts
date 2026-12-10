@@ -1,5 +1,7 @@
 "use server";
 
+
+import { attempt } from "./action-result";
 import { requireBrand } from "./brand-actions";
 import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
@@ -35,7 +37,7 @@ export async function getCampaignRateTiers(campaignId: string): Promise<RateTier
  * UI contract: inviteClipper(campaignId, clipperId) — clipperId may be a
  * user id, username, or email; implementations should resolve it.
  */
-export async function inviteClipper(
+async function inviteClipper__impl(
   campaignId: string,
   clipperId: string
 ): Promise<{ ok: boolean; message: string }> {
@@ -109,7 +111,7 @@ export async function inviteClipper(
 }
 
 /** Revoke a pending invite. */
-export async function revokeInvite(inviteId: string): Promise<void> {
+async function revokeInvite__impl(inviteId: string): Promise<void> {
   const { supabase, brandId } = await requireBrand();
   // Ensure the invite belongs to a campaign owned by this brand.
   const { data: invite } = await supabase
@@ -236,7 +238,7 @@ async function checkEligibility(
  * Join a campaign. Enforces eligibility — throws a human-readable error
  * when the clipper doesn't qualify. Safe to call repeatedly (upsert).
  */
-export async function joinCampaign(campaignId: string): Promise<void> {
+async function joinCampaign__impl(campaignId: string): Promise<void> {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Please sign in to join this campaign.");
@@ -309,3 +311,19 @@ async function getRateMultiplier(
 
 
 /* ------------------------------------------------------------------ */
+
+// ── Client-facing wrappers ──────────────────────────────────
+// Failures come back as data (see lib/action-result.ts) so the real
+// message survives production builds. Callers: `await call(action(...))`.
+
+export async function inviteClipper(...args: Parameters<typeof inviteClipper__impl>) {
+  return attempt(() => inviteClipper__impl(...args));
+}
+
+export async function revokeInvite(...args: Parameters<typeof revokeInvite__impl>) {
+  return attempt(() => revokeInvite__impl(...args));
+}
+
+export async function joinCampaign(...args: Parameters<typeof joinCampaign__impl>) {
+  return attempt(() => joinCampaign__impl(...args));
+}

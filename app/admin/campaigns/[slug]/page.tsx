@@ -24,7 +24,7 @@ const TYPE_LABELS: Record<string, string> = {
 export default async function CampaignAdminDetailPage({ params }: { params: { slug: string } }) {
   const detail = await getAdminCampaignDetail(params.slug);
   if (!detail) notFound();
-  const { campaign, bounties, brandName, clipCount } = detail;
+  const { campaign, bounties, brandName, clipCount, brandBalance } = detail;
 
   return (
     <div className="space-y-6 px-4 py-6 sm:px-8 sm:py-8">
@@ -44,7 +44,13 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
         <p className="mt-1 font-mono text-xs text-ink-faint">{campaign.id}</p>
       </div>
 
-      <CampaignDetailActions campaignId={campaign.id} campaignName={campaign.name} status={campaign.status} />
+      <CampaignDetailActions
+        campaignId={campaign.id}
+        campaignName={campaign.name}
+        status={campaign.status}
+        brandName={brandName}
+        brandBalance={brandBalance}
+      />
 
       <CampaignBriefDisplay campaign={campaign} />
 

@@ -7,6 +7,7 @@ import { Badge, Button, Card, Dialog, EmptyState, Field, PlatformDot } from "@/c
 import { approveCampaign, rejectCampaign, updateCampaignRate, updateCampaignTakeRate, type AdminCampaign } from "@/lib/admin-actions";
 import { PLATFORM_LABELS } from "@/lib/types";
 import { formatMoney } from "@/lib/format";
+import { call } from "@/lib/action-result";
 
 const STATUS_TONE: Record<string, "green" | "amber" | "red" | "blue" | undefined> = {
   active: "green",
@@ -36,7 +37,7 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
     setBusy(id);
     setError(null);
     try {
-      await approveCampaign(id);
+      await call(approveCampaign(id));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Approval failed.");
@@ -49,7 +50,7 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
     setBusy(id);
     setError(null);
     try {
-      await rejectCampaign(id, r);
+      await call(rejectCampaign(id, r));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Rejection failed.");
@@ -69,7 +70,7 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
     setBusy(id);
     setError(null);
     try {
-      await updateCampaignTakeRate(id, take);
+      await call(updateCampaignTakeRate(id, take));
       setEditingTake(null);
       router.refresh();
     } catch (e: any) {
@@ -88,7 +89,7 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
     setBusy(id);
     setError(null);
     try {
-      await updateCampaignRate(id, rate);
+      await call(updateCampaignRate(id, rate));
       setEditingRate(null);
       router.refresh();
     } catch (e: any) {

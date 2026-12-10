@@ -1,5 +1,7 @@
 "use server";
 
+
+import { attempt } from "./action-result";
 // Server actions behind the "AI agents" pages (clipper dashboard, brand
 // dashboard, admin panel). The session decides whose keys these are and which
 // role a new key may have; writes go through the service role, always scoped
@@ -74,7 +76,7 @@ export async function listApiKeys(role: KeyRole = "clipper"): Promise<ApiKeyRow[
 }
 
 /** Creates a key and returns the plain value. It is never retrievable again. */
-export async function createApiKey(name: string, role: KeyRole = "clipper"): Promise<{ key: string; row: ApiKeyRow }> {
+async function createApiKey__impl(name: string, role: KeyRole = "clipper"): Promise<{ key: string; row: ApiKeyRow }> {
   role = assertRole(role);
   const userId = await sessionFor(role);
   const clean = String(name ?? "").trim().slice(0, 60) || "My agent";
@@ -104,7 +106,7 @@ export async function createApiKey(name: string, role: KeyRole = "clipper"): Pro
 }
 
 /** Revoking needs only a session: anyone may revoke their own keys. */
-export async function revokeApiKey(id: string): Promise<void> {
+async function revokeApiKey__impl(id: string): Promise<void> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     throw new Error("Demo mode: connect Supabase to enable API keys.");
   }
@@ -118,4 +120,16 @@ export async function revokeApiKey(id: string): Promise<void> {
     .eq("user_id", user.id);
   if (error) throw new Error("Could not revoke the key.");
   for (const p of Object.values(PAGE)) revalidatePath(p);
+}
+
+// ── Client-facing wrappers ──────────────────────────────────
+// Failures come back as data (see lib/action-result.ts) so the real
+// message survives production builds. Callers: `await call(action(...))`.
+
+export async function createApiKey(...args: Parameters<typeof createApiKey__impl>) {
+  return attempt(() => createApiKey__impl(...args));
+}
+
+export async function revokeApiKey(...args: Parameters<typeof revokeApiKey__impl>) {
+  return attempt(() => revokeApiKey__impl(...args));
 }

@@ -7,6 +7,7 @@ import { Badge, Button, Card, Dialog, EmptyState, Field, PlatformDot, inputCls }
 import { connectSocialAccount, removeSocialAccount, verifySocialAccount } from "@/lib/actions";
 import type { VerifyResult } from "@/lib/actions";
 import { PLATFORM_LABELS, type Platform, type SocialAccount } from "@/lib/types";
+import { call } from "@/lib/action-result";
 
 const PLATFORMS: Platform[] = ["instagram", "youtube"];
 
@@ -59,7 +60,7 @@ function AccountCard({ account }: { account: SocialAccount }) {
     if (!confirm("Remove this account? Its clips will stop counting toward payouts.")) return;
     setRemoveError(null);
     try {
-      await removeSocialAccount(account.id);
+      await call(removeSocialAccount(account.id));
       router.refresh();
     } catch (e: any) {
       setRemoveError(e.message ?? "Could not remove.");
@@ -70,7 +71,7 @@ function AccountCard({ account }: { account: SocialAccount }) {
     setVerifying(true);
     setResult(null);
     try {
-      const r = await verifySocialAccount(account.id);
+      const r = await call(verifySocialAccount(account.id));
       if (!r.ok && r.waiting) {
         // Server gate: the code hasn't been out for 3 minutes yet. Count
         // down, then retry automatically — the clipper just waits.
@@ -185,7 +186,7 @@ export default function AccountsView({ initial }: { initial: SocialAccount[] }) 
     setSaving(true);
     setError(null);
     try {
-      await connectSocialAccount(platform, handle);
+      await call(connectSocialAccount(platform, handle));
       setShowAdd(false);
       setHandle("");
       router.refresh();

@@ -1,5 +1,7 @@
 "use server";
 
+
+import { attempt } from "./action-result";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
@@ -78,7 +80,7 @@ function verificationDb() {
  *  user's verified accounts for that platform, and every clip waits in
  *  `pending_review` until an admin approves it (Wondeed model: approval
  *  for everything). Returns { inserted } or throws. */
-export async function uploadClips(campaignId: string, urls: string[]) {
+async function uploadClips__impl(campaignId: string, urls: string[]) {
   const { supabase, userId } = await authed();
   const clean = Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean))).slice(0, 25);
   if (clean.length === 0) throw new Error("No URLs provided.");
@@ -346,7 +348,7 @@ export async function joinCampaign(campaignId: string) {
   return eligibleJoin(campaignId);
 }
 
-export async function addPaymentMethod(type: PayoutMethod, identifier: string) {
+async function addPaymentMethod__impl(type: PayoutMethod, identifier: string) {
   const { supabase, userId } = await authed();
   const id = identifier.trim();
   if (!id) throw new Error("Enter your payment identifier.");
@@ -370,14 +372,14 @@ export async function addPaymentMethod(type: PayoutMethod, identifier: string) {
   revalidatePath("/dashboard/payments");
 }
 
-export async function deletePaymentMethod(id: string) {
+async function deletePaymentMethod__impl(id: string) {
   const { supabase, userId } = await authed();
   const { error } = await supabase.from("payment_methods").delete().eq("id", id).eq("user_id", userId);
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/payments");
 }
 
-export async function setDefaultPaymentMethod(id: string) {
+async function setDefaultPaymentMethod__impl(id: string) {
   const { supabase, userId } = await authed();
   await supabase.from("payment_methods").update({ is_default: false }).eq("user_id", userId);
   const { error } = await supabase.from("payment_methods").update({ is_default: true }).eq("id", id).eq("user_id", userId);
@@ -385,7 +387,7 @@ export async function setDefaultPaymentMethod(id: string) {
   revalidatePath("/dashboard/payments");
 }
 
-export async function connectSocialAccount(platform: Platform, handle: string) {
+async function connectSocialAccount__impl(platform: Platform, handle: string) {
   const { supabase, userId } = await authed();
   const h = handle.trim().replace(/^@/, "");
   if (!h) throw new Error("Enter your handle.");
@@ -449,7 +451,7 @@ export type VerifyResult =
  * for 3+ minutes (code must be in bio). TikTok / X have no automated
  * bio source, so those stay pending for manual review.
  */
-export async function verifySocialAccount(id: string): Promise<VerifyResult> {
+async function verifySocialAccount__impl(id: string): Promise<VerifyResult> {
   const { supabase, userId } = await authed();
   const { data: acct } = await supabase
     .from("social_accounts")
@@ -548,14 +550,14 @@ async function verifyInstagramAccount(
   return { ok: true };
 }
 
-export async function removeSocialAccount(id: string) {
+async function removeSocialAccount__impl(id: string) {
   const { supabase, userId } = await authed();
   const { error } = await supabase.from("social_accounts").delete().eq("id", id).eq("user_id", userId);
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/accounts");
 }
 
-export async function updateProfile(input: { displayName: string; bio: string; publicProfile: boolean }) {
+async function updateProfile__impl(input: { displayName: string; bio: string; publicProfile: boolean }) {
   const { supabase, userId } = await authed();
   const { error } = await supabase.from("profiles").update({
     display_name: input.displayName.trim() || "Clipper",
@@ -566,7 +568,7 @@ export async function updateProfile(input: { displayName: string; bio: string; p
   revalidatePath("/dashboard", "layout");
 }
 
-export async function createTeam(name: string) {
+async function createTeam__impl(name: string) {
   const { supabase, userId } = await authed();
   const n = name.trim();
   if (!n) throw new Error("Enter a team name.");
@@ -579,7 +581,7 @@ export async function createTeam(name: string) {
   return { referralCode: code };
 }
 
-export async function deleteClip(id: string) {
+async function deleteClip__impl(id: string) {
   const { supabase, userId } = await authed();
   // Only clips that never earned anything can be deleted: awaiting review or
   // rejected. Deleting a tracking/tracked clip would orphan payout data.
@@ -600,7 +602,7 @@ export async function deleteClip(id: string) {
 }
 
 /** Re-check whether the signed-in clipper is in the Wondeed Discord server. */
-export async function recheckDiscordMembership() {
+async function recheckDiscordMembership__impl() {
   const { userId } = await authed();
   const { refreshGuildMembership } = await import("./discord/link");
   const status = await refreshGuildMembership(userId);
@@ -620,7 +622,7 @@ export async function signOutAction() {
  * ON DELETE CASCADE from auth.users, so profile/brands/campaigns/clips
  * rows are removed automatically.
  */
-export async function deleteAccountAction() {
+async function deleteAccountAction__impl() {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -640,7 +642,7 @@ export async function deleteAccountAction() {
  * Phone-callback request from the /brands page (public, no auth).
  * Indian 10-digit mobile validation; stored for sales follow-up.
  */
-export async function requestCallback(input: {
+async function requestCallback__impl(input: {
   name: string;
   phone: string;
   company?: string;
@@ -663,4 +665,60 @@ export async function requestCallback(input: {
     status: "new",
   });
   if (error) throw new Error("Could not submit your request. Please try again.");
+}
+
+// ── Client-facing wrappers ──────────────────────────────────
+// Failures come back as data (see lib/action-result.ts) so the real
+// message survives production builds. Callers: `await call(action(...))`.
+
+export async function uploadClips(...args: Parameters<typeof uploadClips__impl>) {
+  return attempt(() => uploadClips__impl(...args));
+}
+
+export async function addPaymentMethod(...args: Parameters<typeof addPaymentMethod__impl>) {
+  return attempt(() => addPaymentMethod__impl(...args));
+}
+
+export async function deletePaymentMethod(...args: Parameters<typeof deletePaymentMethod__impl>) {
+  return attempt(() => deletePaymentMethod__impl(...args));
+}
+
+export async function setDefaultPaymentMethod(...args: Parameters<typeof setDefaultPaymentMethod__impl>) {
+  return attempt(() => setDefaultPaymentMethod__impl(...args));
+}
+
+export async function connectSocialAccount(...args: Parameters<typeof connectSocialAccount__impl>) {
+  return attempt(() => connectSocialAccount__impl(...args));
+}
+
+export async function verifySocialAccount(...args: Parameters<typeof verifySocialAccount__impl>) {
+  return attempt(() => verifySocialAccount__impl(...args));
+}
+
+export async function removeSocialAccount(...args: Parameters<typeof removeSocialAccount__impl>) {
+  return attempt(() => removeSocialAccount__impl(...args));
+}
+
+export async function updateProfile(...args: Parameters<typeof updateProfile__impl>) {
+  return attempt(() => updateProfile__impl(...args));
+}
+
+export async function createTeam(...args: Parameters<typeof createTeam__impl>) {
+  return attempt(() => createTeam__impl(...args));
+}
+
+export async function deleteClip(...args: Parameters<typeof deleteClip__impl>) {
+  return attempt(() => deleteClip__impl(...args));
+}
+
+export async function recheckDiscordMembership(...args: Parameters<typeof recheckDiscordMembership__impl>) {
+  return attempt(() => recheckDiscordMembership__impl(...args));
+}
+
+export async function deleteAccountAction(...args: Parameters<typeof deleteAccountAction__impl>) {
+  return attempt(() => deleteAccountAction__impl(...args));
+}
+
+export async function requestCallback(...args: Parameters<typeof requestCallback__impl>) {
+  return attempt(() => requestCallback__impl(...args));
 }

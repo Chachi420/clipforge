@@ -7,6 +7,7 @@ import { Button, Card, EmptyState, Field, ProgressBar, inputCls } from "@/compon
 import { createBounty, deleteBounty, toggleBounty } from "@/lib/brand-actions";
 import { formatCompact, formatMoney } from "@/lib/format";
 import type { Bounty } from "@/lib/types";
+import { call } from "@/lib/action-result";
 
 export default function BountyManager({
   campaignId,
@@ -34,12 +35,12 @@ export default function BountyManager({
     setBusy(true);
     setError("");
     try {
-      await createBounty(campaignId, {
+      await call(createBounty(campaignId, {
         name,
         ratePer100k: Number(ratePer100k),
         requirements: requirements || undefined,
         budgetCap: budgetCap ? Number(budgetCap) : null,
-      });
+      }));
       setName("");
       setRatePer100k("");
       setRequirements("");
@@ -55,7 +56,7 @@ export default function BountyManager({
 
   async function handleToggle(b: Bounty) {
     try {
-      await toggleBounty(b.id, !b.isActive);
+      await call(toggleBounty(b.id, !b.isActive));
       setBounties((prev) => prev.map((x) => (x.id === b.id ? { ...x, isActive: !x.isActive } : x)));
       refresh();
     } catch (err) {
@@ -66,7 +67,7 @@ export default function BountyManager({
   async function handleDelete(b: Bounty) {
     if (!confirm(`Delete bounty "${b.name}"? Clips already tied to it stay, but the bounty will be gone.`)) return;
     try {
-      await deleteBounty(b.id);
+      await call(deleteBounty(b.id));
       setBounties((prev) => prev.filter((x) => x.id !== b.id));
       refresh();
     } catch (err) {

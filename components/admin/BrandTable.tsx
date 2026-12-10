@@ -5,6 +5,7 @@ import { Ban, RotateCcw, Search } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState, Field } from "@/components/ui";
 import { setBrandStatus, type AdminBrand } from "@/lib/admin-actions";
 import { formatMoney } from "@/lib/format";
+import { call } from "@/lib/action-result";
 
 export default function BrandTable({ initial }: { initial: AdminBrand[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export default function BrandTable({ initial }: { initial: AdminBrand[] }) {
     setBusy(id);
     setError(null);
     try {
-      await setBrandStatus(id, status, r);
+      await call(setBrandStatus(id, status, r));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Action failed.");

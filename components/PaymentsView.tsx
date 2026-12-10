@@ -7,6 +7,7 @@ import { Badge, Button, Card, Dialog, EmptyState, Field, NightCard, Stat, inputC
 import { addPaymentMethod, deletePaymentMethod, setDefaultPaymentMethod } from "@/lib/actions";
 import { PAYOUT_METHOD_LABELS, type PaymentMethodRow, type PayoutCycle, type PayoutMethod } from "@/lib/types";
 import { formatMoney } from "@/lib/format";
+import { call } from "@/lib/action-result";
 
 const STATUS_LABEL: Record<PayoutCycle["status"], string> = {
   live: "Live", pending_review: "Pending", awaiting_mark_paid: "Awaiting admin Mark Paid", paid: "Paid",
@@ -58,7 +59,7 @@ export default function PaymentsView({
     setSaving(true);
     setError(null);
     try {
-      await addPaymentMethod(mType, mId);
+      await call(addPaymentMethod(mType, mId));
       setShowAdd(false);
       setMId("");
       router.refresh();
@@ -72,7 +73,7 @@ export default function PaymentsView({
   async function handleDelete(id: string) {
     if (!confirm("Remove this payment method?")) return;
     try {
-      await deletePaymentMethod(id);
+      await call(deletePaymentMethod(id));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Could not remove.");
@@ -81,7 +82,7 @@ export default function PaymentsView({
 
   async function handleDefault(id: string) {
     try {
-      await setDefaultPaymentMethod(id);
+      await call(setDefaultPaymentMethod(id));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Could not update.");

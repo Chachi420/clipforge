@@ -1,5 +1,7 @@
 "use server";
 
+
+import { attempt } from "./action-result";
 import { announceCampaign, announceClipApproved } from "./discord/notify";
 import { adminDb } from "./admin-db";
 import { insertNotificationInternal, logAdminActionInternal } from "./admin-internal";
@@ -54,7 +56,7 @@ export async function getPendingVerifications(): Promise<PendingVerification[]> 
 }
 
 /** Approve a pending account: marks it verified with the given follower count. */
-export async function approveAccount(id: string, followerCount: number) {
+async function approveAccount__impl(id: string, followerCount: number) {
   await requireAdmin();
   const db = adminDb();
   const { data: acct } = await db
@@ -91,7 +93,7 @@ export async function approveAccount(id: string, followerCount: number) {
 }
 
 /** Reject a pending account: removes it (user can re-add). */
-export async function rejectAccount(id: string) {
+async function rejectAccount__impl(id: string) {
   await requireAdmin();
   const db = adminDb();
   const { data: acct } = await db
@@ -163,7 +165,7 @@ export async function getPendingPayouts(): Promise<PendingPayout[]> {
 }
 
 /** Mark a payout as paid: status='paid', final_amount=estimated_amount. Notifies the clipper. */
-export async function markPayoutPaid(id: string) {
+async function markPayoutPaid__impl(id: string) {
   await requireAdmin();
   const db = adminDb();
   const { data: row, error: readError } = await db
@@ -261,7 +263,7 @@ async function getBrandBalance(
 
 /** Approve a pending campaign brief → status='active'.
  *  Balance gate: a campaign can't go live if its brand has $0 available. */
-export async function approveCampaign(id: string) {
+async function approveCampaign__impl(id: string) {
   const user = await requireAdmin();
   const db = adminDb();
   const { data: camp } = await db
@@ -269,18 +271,30 @@ export async function approveCampaign(id: string) {
     .select("id, brand_id, status, name")
     .eq("id", id)
     .eq("status", "pending")
-    .single();
-  if (!camp) throw new Error("Pending campaign not found.");
+    .maybeSingle();
+  if (!camp) throw new Error("This campaign is no longer pending (it may already have been approved or rejected). Refresh the page.");
   const { balance } = await getBrandBalance(db, (camp as any).brand_id);
   if (balance <= 0) {
-    throw new Error("Cannot approve: brand balance is $0. Ask the brand to top up first.");
+    throw new Error(
+      `Cannot approve yet: this brand's balance is ${balance < 0 ? "-" : ""}$${Math.abs(balance).toFixed(2)}. Record their payment in Admin → Billing first, then approve.`
+    );
   }
-  const { error } = await db
-    .from("campaigns")
-    .update({ status: "active", reviewed_by: user.id, reviewed_at: new Date().toISOString() })
-    .eq("id", id)
-    .eq("status", "pending");
-  if (error) throw new Error(error.message);
+  const approve = (patch: Record<string, unknown>) =>
+    db.from("campaigns").update(patch).eq("id", id).eq("status", "pending").select("id");
+  let { data: updated, error } = await approve({
+    status: "active",
+    reviewed_by: user.id,
+    reviewed_at: new Date().toISOString(),
+  });
+  // A live database whose migrations lag the code may lack the review
+  // columns (009): going live matters more than recording the reviewer.
+  if (error && /reviewed_(by|at)/.test(error.message)) {
+    ({ data: updated, error } = await approve({ status: "active" }));
+  }
+  if (error) throw new Error(`Could not approve the campaign: ${error.message}`);
+  if (!updated || updated.length === 0) {
+    throw new Error("This campaign is no longer pending (it may already have been approved). Refresh the page.");
+  }
   await logAdminActionInternal({
     actor: PANEL_ACTOR,
     action: "campaign.approve",
@@ -309,7 +323,7 @@ export async function approveCampaign(id: string) {
 
 /** Reject a pending campaign brief. Rejection deletes the brief so the brand
  *  can submit a corrected one; the reason is surfaced via notification. */
-export async function rejectCampaign(id: string, reason: string) {
+async function rejectCampaign__impl(id: string, reason: string) {
   await requireAdmin();
   const db = adminDb();
   const { data: row } = await db
@@ -358,7 +372,7 @@ export interface BrandTopupRow {
 }
 
 /** Record a manual top-up for a brand (v1: admin records after receiving funds). */
-export async function recordTopup(input: {
+async function recordTopup__impl(input: {
   brandId: string;
   amount: number;
   method?: string;
@@ -516,7 +530,7 @@ export async function getPendingBrandRequests(): Promise<PendingBrandRequest[]> 
 }
 
 /** Approve a brand request: sets profiles.role='brand' and creates the brands row. */
-export async function approveBrandRequest(id: string) {
+async function approveBrandRequest__impl(id: string) {
   await requireAdmin();
   const db = adminDb();
   const { data: row } = await db
@@ -568,7 +582,7 @@ export async function approveBrandRequest(id: string) {
   revalidatePath("/admin");
 }
 
-export async function rejectBrandRequest(id: string) {
+async function rejectBrandRequest__impl(id: string) {
   await requireAdmin();
   const db = adminDb();
   const { data: row } = await db
@@ -734,7 +748,7 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
  * earnings until reviewed). unflag: flagged → tracking. Every decision
  * notifies the clipper.
  */
-export async function reviewClip(
+async function reviewClip__impl(
   id: string,
   action: "approve" | "reject" | "flag" | "unflag",
   note?: string
@@ -846,7 +860,7 @@ export async function reviewClip(
  * pending_review are touched; anything already handled is skipped and
  * reported. One shared note is attached to rejections (the clipper sees it).
  */
-export async function reviewClipsBulk(
+async function reviewClipsBulk__impl(
   ids: string[],
   action: "approve" | "reject",
   note?: string
@@ -1040,7 +1054,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
 
 /** Suspend or reactivate a clipper. Suspended clippers cannot upload new
  *  clips; already-approved clips keep tracking until individually flagged. */
-export async function setClipperStatus(id: string, status: "active" | "suspended") {
+async function setClipperStatus__impl(id: string, status: "active" | "suspended") {
   await requireAdmin();
   const db = adminDb();
   const { data: profile } = await db.from("profiles").select("display_name").eq("id", id).single();
@@ -1119,7 +1133,7 @@ export async function getAdminBrands(): Promise<AdminBrand[]> {
 /** Suspend or reactivate a brand. Suspending also pauses its live campaigns
  *  so no new clips come in; reactivating leaves campaigns paused for the
  *  admin to re-activate individually. */
-export async function setBrandStatus(id: string, status: "active" | "suspended", reason?: string) {
+async function setBrandStatus__impl(id: string, status: "active" | "suspended", reason?: string) {
   await requireAdmin();
   const db = adminDb();
   const { data: brand } = await db.from("brands").select("id, owner_id, name").eq("id", id).single();
@@ -1184,7 +1198,7 @@ export async function getAdminUsers(): Promise<AdminUser[]> {
 }
 
 /** Change a user's role. Admins cannot change their own role (lockout guard). */
-export async function updateUserRole(id: string, role: string) {
+async function updateUserRole__impl(id: string, role: string) {
   const user = await requireAdmin();
   if (!["clipper", "brand"].includes(role)) throw new Error("Invalid role.");
   if (id === user.id) throw new Error("You cannot change your own role.");
@@ -1281,6 +1295,8 @@ export interface AdminCampaignDetail {
   bounties: Bounty[];
   brandName: string;
   clipCount: number;
+  /** Brand wallet (top-ups minus payouts). Approval needs balance > 0. */
+  brandBalance: number | null;
 }
 
 /** Full campaign record for the admin detail view. Service-role read, so
@@ -1332,8 +1348,17 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
     if ((brand as any)?.name) brandName = (brand as any).name;
   }
   const { data: clips } = await db.from("clips").select("id").eq("campaign_id", campaign.id);
+  let brandBalance: number | null = null;
+  if (campaign.brandId) {
+    try {
+      brandBalance = (await getBrandBalance(db, campaign.brandId)).balance;
+    } catch {
+      /* balance is informational here; approveCampaign re-checks it */
+    }
+  }
   return {
     campaign,
+    brandBalance,
     bounties: (bountyRows ?? []).map((row: any): Bounty => ({
       id: row.id, campaignId: row.campaign_id, name: row.name,
       ratePer100k: Number(row.rate_per_100k), requirements: row.requirements,
@@ -1347,7 +1372,7 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
 }
 
 /** Change the pay rate on a live/paused/pending campaign (Wondeed's CPM editor). */
-export async function updateCampaignRate(id: string, ratePer100k: number) {
+async function updateCampaignRate__impl(id: string, ratePer100k: number) {
   await requireAdmin();
   const rate = Number(ratePer100k);
   if (!(rate >= 0)) throw new Error("Rate must be zero or positive.");
@@ -1373,7 +1398,7 @@ export async function updateCampaignRate(id: string, ratePer100k: number) {
 }
 
 /** Change the platform take on a campaign (per-client negotiated cut, 0-1). */
-export async function updateCampaignTakeRate(id: string, takeRate: number) {
+async function updateCampaignTakeRate__impl(id: string, takeRate: number) {
   await requireAdmin();
   const take = Number(takeRate);
   if (!(take >= 0 && take < 1)) throw new Error("Take must be between 0% and 99%.");
@@ -1396,4 +1421,68 @@ export async function updateCampaignTakeRate(id: string, takeRate: number) {
   revalidatePath("/admin/campaigns");
   revalidatePath("/admin");
   revalidatePath("/brand", "layout");
+}
+
+// ── Client-facing wrappers ──────────────────────────────────
+// Failures come back as data (see lib/action-result.ts) so the real
+// message survives production builds. Callers: `await call(action(...))`.
+
+export async function approveAccount(...args: Parameters<typeof approveAccount__impl>) {
+  return attempt(() => approveAccount__impl(...args));
+}
+
+export async function rejectAccount(...args: Parameters<typeof rejectAccount__impl>) {
+  return attempt(() => rejectAccount__impl(...args));
+}
+
+export async function markPayoutPaid(...args: Parameters<typeof markPayoutPaid__impl>) {
+  return attempt(() => markPayoutPaid__impl(...args));
+}
+
+export async function approveCampaign(...args: Parameters<typeof approveCampaign__impl>) {
+  return attempt(() => approveCampaign__impl(...args));
+}
+
+export async function rejectCampaign(...args: Parameters<typeof rejectCampaign__impl>) {
+  return attempt(() => rejectCampaign__impl(...args));
+}
+
+export async function recordTopup(...args: Parameters<typeof recordTopup__impl>) {
+  return attempt(() => recordTopup__impl(...args));
+}
+
+export async function approveBrandRequest(...args: Parameters<typeof approveBrandRequest__impl>) {
+  return attempt(() => approveBrandRequest__impl(...args));
+}
+
+export async function rejectBrandRequest(...args: Parameters<typeof rejectBrandRequest__impl>) {
+  return attempt(() => rejectBrandRequest__impl(...args));
+}
+
+export async function reviewClip(...args: Parameters<typeof reviewClip__impl>) {
+  return attempt(() => reviewClip__impl(...args));
+}
+
+export async function reviewClipsBulk(...args: Parameters<typeof reviewClipsBulk__impl>) {
+  return attempt(() => reviewClipsBulk__impl(...args));
+}
+
+export async function setClipperStatus(...args: Parameters<typeof setClipperStatus__impl>) {
+  return attempt(() => setClipperStatus__impl(...args));
+}
+
+export async function setBrandStatus(...args: Parameters<typeof setBrandStatus__impl>) {
+  return attempt(() => setBrandStatus__impl(...args));
+}
+
+export async function updateUserRole(...args: Parameters<typeof updateUserRole__impl>) {
+  return attempt(() => updateUserRole__impl(...args));
+}
+
+export async function updateCampaignRate(...args: Parameters<typeof updateCampaignRate__impl>) {
+  return attempt(() => updateCampaignRate__impl(...args));
+}
+
+export async function updateCampaignTakeRate(...args: Parameters<typeof updateCampaignTakeRate__impl>) {
+  return attempt(() => updateCampaignTakeRate__impl(...args));
 }

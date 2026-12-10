@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Phone } from "lucide-react";
 import { Button, Card, Field, inputCls } from "@/components/ui";
 import { requestCallback } from "@/lib/actions";
+import { call } from "@/lib/action-result";
 
 /**
  * Phone-callback sales form for the /brands page.
@@ -23,7 +24,7 @@ export default function CallbackForm() {
     setSaving(true);
     setError(null);
     try {
-      await requestCallback({ name, phone, company, message });
+      await call(requestCallback({ name, phone, company, message }));
       setDone(true);
     } catch (err: any) {
       setError(err.message ?? "Could not submit. Please try again.");
