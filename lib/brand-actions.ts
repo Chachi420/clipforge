@@ -384,6 +384,17 @@ async function accruedPayouts(campaignId: string): Promise<number> {
   return Number(data ?? 0);
 }
 
+/** Everything the brand has been charged or owes, against what it has paid in. */
+async function outOfFunds(brandId: string): Promise<boolean> {
+  const db = adminDb();
+  const { data: spent, error } = await db.rpc("brand_committed", { p_brand: brandId });
+  if (error) throw new Error(error.message);
+  const { data: topups, error: topupsError } = await db.from("brand_topups").select("amount").eq("brand_id", brandId);
+  if (topupsError) throw new Error(topupsError.message);
+  const funded = (topups ?? []).reduce((s: number, t: any) => s + Number(t.amount ?? 0), 0);
+  return Number(spent ?? 0) > 0 && Number(spent ?? 0) >= funded;
+}
+
 async function resumeCampaign__impl(campaignId: string) {
   const { supabase, brandId } = await requireBrand();
   const id = await ownCampaign(supabase, brandId, campaignId);
@@ -398,12 +409,14 @@ async function resumeCampaign__impl(campaignId: string) {
   if (Number((row as any).days_left ?? 0) <= 0) {
     throw new Error("This campaign has ended. Add days in Settings (and raise the budget cap if it ran out), then resume.");
   }
-  // Same rule as the payout-close cron: lifetime accrued payouts vs the cap.
-  // Without this, a capped-out campaign resumed with new days but the old cap
-  // would keep accruing until the next monthly close.
+  // Same rules as lib/campaign-limits: without them, a campaign resumed with
+  // new days but the old cap or no funds would earn until the next daily check.
   const cap = Number((row as any).budget_cap ?? 0);
   if (cap > 0 && (await accruedPayouts(id)) >= cap) {
     throw new Error("This campaign has reached its budget cap. Raise the cap in Settings, then resume.");
+  }
+  if (await outOfFunds(brandId)) {
+    throw new Error("Your account's funds are used up. Add funds, then resume the campaign.");
   }
   const { error } = await supabase
     .from("campaigns")

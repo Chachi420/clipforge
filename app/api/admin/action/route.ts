@@ -433,12 +433,16 @@ async function doMarkPaid(
   if ((row as any).status !== "pending")
     return { ok: true, message: `Already handled — this payout is “${(row as any).status}”.` };
   const amount = Number((row as any).estimated_amount ?? 0);
-  const { error } = await db
+  const { data: marked, error } = await db
     .from("payouts")
     .update({ status: "paid", final_amount: amount })
     .eq("id", id)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .select("id");
   if (error) return { ok: false, message: `Database error: ${error.message}` };
+  if (!marked || marked.length === 0) {
+    return { ok: false, message: "Not marked: this payout was already paid or rejected. Check the payouts page." };
+  }
   await logAdminAction({
     actor: EMAIL_ACTOR,
     action: "payout.mark_paid",

@@ -1,4 +1,3 @@
-import { enforceLimits } from "@/lib/campaign-limits";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { extractYouTubeVideoId, fetchVideoStats } from "@/lib/youtube";
@@ -226,15 +225,6 @@ export async function GET(request: NextRequest) {
     result.postedAtFlagged = bf.flagged;
     result.errors.push(...bf.errors);
     for (const message of bf.errors) console.error(`scan-clips: backfill: ${message}`);
-  }
-
-  // Once the new views are in: total what each campaign owes and pause any
-  // that has reached its budget cap or its brand's funds.
-  try {
-    await enforceLimits(supabase, null);
-  } catch (e: any) {
-    result.errors.push(`limit check failed: ${e?.message ?? "unknown error"}`);
-    console.error("scan-clips: limit check failed:", e);
   }
 
   return NextResponse.json(result);

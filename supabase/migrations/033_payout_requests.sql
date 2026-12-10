@@ -128,6 +128,10 @@ begin
       as c(id uuid, "campaignId" uuid, expected bigint, paid_views bigint, payout numeric)
     where c."campaignId" = line."campaignId";
 
+    -- It is a payout now, not unrequested money: don't count it twice.
+    update campaign_unpaid set amount = greatest(amount - line.amount, 0), updated_at = now()
+    where campaign_id = line."campaignId";
+
     return next new_payout;
   end loop;
 end;
@@ -145,6 +149,21 @@ declare
   removed int;
 begin
   perform 1 from profiles where id = p_user for update;
+  -- Lock the waiting rows too: marking one paid does not touch the profile,
+  -- and a payout must never be both paid and handed back.
+  perform 1 from payouts where user_id = p_user and status = 'pending' for update;
+
+  -- Handed-back money is owed again (views on flagged clips are not).
+  insert into campaign_unpaid as u (campaign_id, amount)
+  select c.campaign_id, sum(i.amount)
+  from payout_items i
+  join payouts p on p.id = i.payout_id
+  join payout_cycles c on c.id = p.cycle_id
+  join clips k on k.id = i.clip_id
+  where p.user_id = p_user and p.status = 'pending' and k.tracking_status <> 'flagged'
+  group by c.campaign_id
+  on conflict (campaign_id)
+    do update set amount = u.amount + excluded.amount, updated_at = now();
 
   update clips k set
     payout = greatest(coalesce(k.payout, 0) - i.amount, 0),

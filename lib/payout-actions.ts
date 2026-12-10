@@ -69,7 +69,8 @@ async function requestPayout__impl(): Promise<{ amount: number }> {
 
   // The request is saved. Neither of these may turn it into an error.
   try {
-    await enforceLimits(db, owed.lines.map((l) => l.campaignId));
+    const { errors } = await enforceLimits(db, owed.lines.map((l) => l.campaignId));
+    for (const message of errors) console.error("[payout] limit check:", message);
   } catch (e) {
     console.error("[payout] limit check failed:", user.id, e);
   }

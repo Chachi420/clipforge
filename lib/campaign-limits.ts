@@ -3,9 +3,10 @@
  *
  * Money owed but not yet requested counts, so a campaign is paused as soon as
  * it has earned its limit, not when clippers get round to asking. Pausing ends
- * the campaign, which stops further views counting. Runs after the daily view
- * scan and after each payout request, so a campaign can overshoot by at most
- * the views gained between two scans.
+ * the campaign, which stops further views counting. Runs daily after the view
+ * scan (app/api/cron/enforce-limits) and after each payout request, so a
+ * campaign can overshoot by at most the views gained between two scans.
+ * One campaign failing never stops the others being checked.
  */
 import { insertNotificationInternal } from "@/lib/admin-internal";
 import { formatMoney } from "@/lib/format";
@@ -20,7 +21,18 @@ function check<T>(what: string, res: { data: T; error: { message: string } | nul
 }
 
 /** @param campaignIds null: every campaign past admin review. */
-export async function enforceLimits(db: Db, campaignIds: string[] | null): Promise<string[]> {
+export async function enforceLimits(
+  db: Db,
+  campaignIds: string[] | null
+): Promise<{ paused: string[]; errors: string[] }> {
+  const errors: string[] = [];
+  const attempt = async (id: string, step: () => Promise<void>) => {
+    try {
+      await step();
+    } catch (e: any) {
+      errors.push(`campaign ${id}: ${e?.message ?? "unknown error"}`);
+    }
+  };
   const campaigns = await readAllById<any>(async (afterId, limit) => {
     let query = db
       .from("campaigns")
@@ -35,24 +47,28 @@ export async function enforceLimits(db: Db, campaignIds: string[] | null): Promi
 
   // All totals first: a brand's total spans several campaigns.
   for (const c of campaigns) {
-    const amount = await loadCampaignUnpaid(db, c.id);
-    check(
-      "unpaid total write",
-      await db.from("campaign_unpaid").upsert({ campaign_id: c.id, amount, updated_at: new Date().toISOString() })
-    );
+    await attempt(c.id, async () => {
+      const amount = await loadCampaignUnpaid(db, c.id);
+      check(
+        "unpaid total write",
+        await db.from("campaign_unpaid").upsert({ campaign_id: c.id, amount, updated_at: new Date().toISOString() })
+      );
+    });
   }
 
   const paused: string[] = [];
   for (const c of campaigns) {
     if (c.status !== "active") continue;
-    const reason = await limitReached(db, c);
-    if (!reason) continue;
-    // days_left 0 marks it ended, so clipper cards show "Closed".
-    check("pause", await db.from("campaigns").update({ status: "paused", days_left: 0 }).eq("id", c.id));
-    paused.push(c.id);
-    await tellBrand(db, c, reason);
+    await attempt(c.id, async () => {
+      const reason = await limitReached(db, c);
+      if (!reason) return;
+      // days_left 0 marks it ended, so clipper cards show "Closed".
+      check("pause", await db.from("campaigns").update({ status: "paused", days_left: 0 }).eq("id", c.id));
+      paused.push(c.id);
+      await tellBrand(db, c, reason);
+    });
   }
-  return paused;
+  return { paused, errors };
 }
 
 async function limitReached(db: Db, campaign: any): Promise<string | null> {

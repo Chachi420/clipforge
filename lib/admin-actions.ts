@@ -1651,6 +1651,8 @@ async function rejectPayoutRequest__impl(payoutId: string) {
   const userId = (row as any).user_id as string;
   const { data: removed, error } = await db.rpc("reject_payout_request", { p_user: userId });
   if (error) throw new Error(error.message);
+  // Marked paid in the meantime: nothing was handed back, so say so.
+  if (!removed) throw new Error("This request is no longer waiting. Refresh the page.");
   await logAdminActionInternal({
     actor: PANEL_ACTOR,
     action: "payout.reject",
