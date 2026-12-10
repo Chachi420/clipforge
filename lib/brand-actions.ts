@@ -151,7 +151,7 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
   if (input.platforms.length === 0) throw new Error("Pick at least one platform.");
 
   // Validate before any DB work; the key is only sent when set, so a live DB
-  // that hasn't run migration 026 still accepts briefs without a cover.
+  // that hasn't run migration 025 still accepts briefs without a cover.
   const coverUrl = cleanOptionalUrl(input.coverUrl, "Cover image link");
   const resourceLinks = cleanResourceLinks(input.resourceLinks);
 
