@@ -4,7 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getProfile, isLive } from "@/lib/db";
 import { getUserRole } from "@/lib/brand-db";
 import { profile as mockProfile } from "@/lib/mock";
-import DiscordConnectCard from "@/components/DiscordConnectCard";
+import DiscordBanner from "@/components/DiscordBanner";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   let profile = mockProfile;
@@ -58,14 +58,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
       }}
     >
       {needsDiscord && (
-        <div className="p-4 sm:px-8 sm:py-6">
-          <DiscordConnectCard
-            compact
-            linked={Boolean(profile.discordId)}
-            inGuild={Boolean(profile.discordInGuild)}
-            username={profile.discordUsername ?? null}
-          />
-        </div>
+        <DiscordBanner
+          linked={Boolean(profile.discordId)}
+          inGuild={Boolean(profile.discordInGuild)}
+          username={profile.discordUsername ?? null}
+        />
       )}
       {children}
     </DashboardShell>
