@@ -15,6 +15,7 @@
  * replaying an old link is harmless: it just reports "already handled".
  */
 import { NextRequest } from "next/server";
+import { isPostTaken, POST_TAKEN_MESSAGE } from "@/lib/duplicate-post";
 import { ADMIN_EMAIL } from "@/lib/admin";
 import {
   verifyAdminAction,
@@ -135,6 +136,7 @@ async function doClip(
     .from("clips")
     .update({ tracking_status: next, reviewed_by: reviewer, reviewed_at: now })
     .eq("id", id);
+  if (isPostTaken(error)) return { ok: false, message: POST_TAKEN_MESSAGE };
   if (error) return { ok: false, message: `Database error: ${error.message}` };
   const campaignName = (clip as any).campaigns?.name ?? "the campaign";
   await logAdminAction({
