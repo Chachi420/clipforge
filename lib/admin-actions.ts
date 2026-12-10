@@ -2,6 +2,7 @@
 
 
 import { attempt } from "./action-result";
+import { isPostTaken, POST_TAKEN_MESSAGE } from "@/lib/duplicate-post";
 import { parseResourceLinks } from "./resource-links";
 import { FEEDBACK_STATUS_LABELS, type AdminFeedbackItem, type FeedbackStatus } from "./feedback";
 import { announceCampaign, announceClipApproved } from "./discord/notify";
@@ -846,6 +847,7 @@ async function reviewClip__impl(
       .from("clips")
       .update({ tracking_status: "tracking", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote })
       .eq("id", id);
+    if (isPostTaken(error)) throw new Error(POST_TAKEN_MESSAGE);
     if (error) throw new Error(error.message);
     await logAdminActionInternal({
       actor: PANEL_ACTOR,
@@ -912,6 +914,7 @@ async function reviewClip__impl(
       .from("clips")
       .update({ tracking_status: "tracking", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote })
       .eq("id", id);
+    if (isPostTaken(error)) throw new Error(POST_TAKEN_MESSAGE);
     if (error) throw new Error(error.message);
     await logAdminActionInternal({
       actor: PANEL_ACTOR,
@@ -963,6 +966,12 @@ async function reviewClipsBulk__impl(
     .from("clips")
     .update({ tracking_status: next, reviewed_by: reviewer, reviewed_at: now, review_note: cleanNote })
     .in("id", eligible.map((c) => c.id));
+  // The update is one statement, so a taken post means nothing was approved.
+  if (isPostTaken(error)) {
+    throw new Error(
+      "One of the selected clips is a post already counted on another clip, so none were approved. Approve them one at a time to find it."
+    );
+  }
   if (error) throw new Error(error.message);
   // One audit row per bulk run (not per clip — keeps the log readable).
   await logAdminActionInternal({
