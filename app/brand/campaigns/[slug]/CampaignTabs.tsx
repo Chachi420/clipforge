@@ -61,7 +61,7 @@ export default function CampaignTabs({
         ))}
       </div>
 
-      {tab === "Brief" && <CampaignBriefDisplay campaign={campaign} />}
+      {tab === "Brief" && <CampaignBriefDisplay campaign={campaign} twoColumn />}
       {tab === "Clips" && <ClipsTab clips={clips} />}
       {tab === "Clippers" && <ClippersTab clippers={clippers} />}
       {tab === "Bounties" && <BountyManager campaignId={campaign.id} initial={bounties} />}

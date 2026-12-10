@@ -1,5 +1,5 @@
-import { safeHref } from "@/lib/safe-url";
-import { ExternalLink } from "lucide-react";
+import CampaignResources from "@/components/CampaignResources";
+import { allCampaignLinks } from "@/lib/resource-links";
 import { Badge, Card, PlatformDot } from "@/components/ui";
 import {
   PLATFORM_LABELS,
@@ -30,7 +30,17 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  * (Brief tab) and clipper campaign detail (for joined campaigns).
  * Groups: payout → content → requirements → rules. Skips empty sections.
  */
-export default function CampaignBriefDisplay({ campaign }: { campaign: Campaign }) {
+export default function CampaignBriefDisplay({
+  campaign,
+  showResources = true,
+  twoColumn = false,
+}: {
+  campaign: Campaign;
+  /** Render the brand's resource links at the top (off where a page shows them elsewhere). */
+  showResources?: boolean;
+  /** Lay sections out in two columns on wide screens (full-width pages). */
+  twoColumn?: boolean;
+}) {
   const hasDuration =
     campaign.minDurationSec != null || campaign.maxDurationSec != null;
   const durationLabel =
@@ -47,8 +57,12 @@ export default function CampaignBriefDisplay({ campaign }: { campaign: Campaign 
   const hashtags = (campaign.requiredHashtags ?? []).filter(Boolean);
   const tags = (campaign.requiredTags ?? []).filter(Boolean);
 
+  const hasLinks = allCampaignLinks(campaign).length > 0;
+
   return (
-    <div className="space-y-5">
+    <div className={twoColumn ? "grid items-start gap-5 lg:grid-cols-2" : "space-y-5"}>
+      {showResources && hasLinks && <CampaignResources campaign={campaign} className={twoColumn ? "lg:col-span-2" : ""} />}
+
       {/* Payout */}
       <Card className="p-6">
         <h3 className="text-sm font-semibold text-ink">Payout</h3>
@@ -98,18 +112,6 @@ export default function CampaignBriefDisplay({ campaign }: { campaign: Campaign 
           <Row label="Clips expected">
             {campaign.minClipsExpected ?? 1} clip{(campaign.minClipsExpected ?? 1) === 1 ? "" : "s"} minimum
           </Row>
-          {campaign.sourceMaterialUrl && (
-            <Row label="Source material">
-              <a
-                href={safeHref(campaign.sourceMaterialUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink"
-              >
-                Open source files <ExternalLink size={13} />
-              </a>
-            </Row>
-          )}
           {campaign.requiresPreapproval && (
             <Row label="Approval">
               <Badge tone="amber">Brand reviews each clip before it goes live</Badge>
@@ -168,7 +170,7 @@ export default function CampaignBriefDisplay({ campaign }: { campaign: Campaign 
 
       {/* Rules */}
       {campaign.rules?.trim() && (
-        <Card className="p-6">
+        <Card className={`p-6 ${twoColumn ? "lg:col-span-2" : ""}`}>
           <h3 className="text-sm font-semibold text-ink">Rules & guidelines</h3>
           <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink-soft">
             {campaign.rules}

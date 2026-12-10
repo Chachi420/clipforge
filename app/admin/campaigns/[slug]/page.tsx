@@ -72,7 +72,7 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
         </Card>
       )}
 
-      <CampaignBriefDisplay campaign={campaign} />
+      <CampaignBriefDisplay campaign={campaign} twoColumn />
 
       <section className="space-y-3">
         <h2 className="display text-xl">Bounties ({bounties.length})</h2>

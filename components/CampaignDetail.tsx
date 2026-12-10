@@ -10,6 +10,7 @@ import { joinCampaign, type EligibilityCheck } from "@/lib/eligibility";
 import { CAMPAIGN_STATUS_LABELS, PAYOUT_METHOD_LABELS, type Bounty, type Campaign, type Clip, type PayoutCycle } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
 import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
+import CampaignResources from "@/components/CampaignResources";
 import { call } from "@/lib/action-result";
 
 /** "Need 5K followers — your biggest verified account has 2.1K…" */
@@ -161,114 +162,135 @@ export default function CampaignDetail({
           </NightCard>
         )}
 
-        {/* Bounties */}
-        <Card className="p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-bold text-ink">Campaign bounties</h3>
-              <p className="text-sm text-ink-faint">Special incentive rates with qualification requirements.</p>
-            </div>
-            <input value={bountyQuery} onChange={(e) => setBountyQuery(e.target.value)}
-              placeholder="Search bounties…" aria-label="Search bounties" className={`${inputCls} max-w-xs`} />
-          </div>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {shownBounties.map((b) => (
-              <div key={b.id} className="rounded-card border border-line/10 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-ink">{b.name}</span>
-                  <Badge tone={b.isActive ? "success" : "default"}>{b.isActive ? "Active" : "Ended"}</Badge>
-                </div>
-                <div className="tnum mt-1 text-sm font-semibold text-ink">${b.ratePer100k}/100K</div>
-                {b.requirements && <div className="mt-2 text-xs text-ink-faint">Requires: {b.requirements}</div>}
-                <div className="tnum mt-3 text-xs text-ink-faint">
-                  {formatCompact(b.clipCount)} clips · {formatCompact(b.totalViews)} views
-                </div>
-                {b.budgetCap && (
-                  <div className="mt-2">
-                    <ProgressBar pct={b.budgetUsedPct} />
-                    <div className="tnum mt-1 text-xs sm:text-[11px] text-ink-faint">{b.budgetUsedPct}% of budget used</div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          {shownBounties.length === 0 && <p className="py-8 text-center text-sm text-ink-faint">No bounties match.</p>}
-        </Card>
-
-        {/* Campaign info + details */}
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card className="p-6">
-            <h3 className="mb-4 font-bold text-ink">Campaign info</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <Stat label="Rate per 100K" value={`$${campaign.ratePer100k}`} sub="per 100K verified views" />
-              <Stat label="Active bounties" value={`${bounties.filter((b) => b.isActive).length}`} />
-              <Stat label="Start date" value={campaign.startDate} />
-              <Stat label="Min views" value={formatCompact(campaign.minViewsTotal)} sub={`${formatCompact(campaign.minViewsPerPost)} per post`} />
-            </div>
+        {/* Key numbers — one compact strip instead of a tall card */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Card className="p-4">
+            <Stat label="Rate per 100K" value={formatMoney(campaign.ratePer100k)} sub="per 100K verified views" />
           </Card>
-          <Card className="p-6">
-            <h3 className="mb-4 font-bold text-ink">Campaign details</h3>
-            {joined ? (
-              <CampaignBriefDisplay campaign={campaign} />
-            ) : (
-              <div className="space-y-3">
-                <p className="text-sm text-ink-soft">
-                  The full brief — content guidelines, do&apos;s and don&apos;ts, and payout terms — unlocks when you join.
-                </p>
-                <div className="space-y-2" aria-hidden>
-                  <div className="h-3 w-full rounded bg-ink/5" />
-                  <div className="h-3 w-11/12 rounded bg-ink/5" />
-                  <div className="h-3 w-4/5 rounded bg-ink/5" />
-                </div>
-                {campaign.status === "active" && (
-                  <Button variant="outline" onClick={handleJoin} disabled={joining || (eligibility != null && !eligibility.eligible)}>
-                    {joining ? "Joining…" : "Join to reveal the brief"}
-                  </Button>
-                )}
-              </div>
-            )}
+          <Card className="p-4">
+            <Stat
+              label="Budget"
+              value={campaign.budgetCap != null ? formatMoney(campaign.budgetCap) : "Open"}
+              sub={campaign.budgetCap != null ? "campaign budget cap" : "no cap set"}
+            />
+          </Card>
+          <Card className="p-4">
+            <Stat
+              label="Min views"
+              value={formatCompact(campaign.minViewsPerPost)}
+              sub={campaign.minViewsTotal > 0 ? `per post · ${formatCompact(campaign.minViewsTotal)} total` : "per post"}
+            />
+          </Card>
+          <Card className="p-4">
+            <Stat label="Started" value={campaign.startDate} sub={`${campaign.daysLeft} days left`} />
           </Card>
         </div>
 
-        {/* Payouts with pending/paid toggles + per-cycle breakdown */}
-        <Card className="p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-bold text-ink">Your payouts</h3>
-              <p className="text-sm text-ink-faint">Track earnings, pending cycles, and history for this campaign.</p>
-            </div>
-            <div className="flex gap-2" role="group" aria-label="Filter cycles by status">
-              {(["pending", "paid"] as const).map((t) => (
-                <button key={t} type="button" onClick={() => setCycleTab(t)} aria-pressed={cycleTab === t}
-                  className={`rounded-full px-3.5 py-2 text-sm font-medium capitalize transition-colors duration-micro ${cycleTab === t ? "bg-ink text-paper" : "bg-ink/5 text-ink-soft hover:bg-ink/10"}`}>
-                  {t} <span className="tnum">{t === "pending" ? pendingCycles.length : paidCycles.length}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="space-y-3">
-            {(cycleTab === "pending" ? pendingCycles : paidCycles).map((c) => (
-              <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line/10 p-4">
-                <div>
-                  <div className="font-semibold text-ink">{campaign.name} #{c.cycleNumber}</div>
-                  <div className="tnum text-xs text-ink-faint">
-                    {c.periodStart} → {c.periodEnd}
-                    {c.snapshotAt ? ` · Snapshotted ${c.snapshotAt}` : ""}
+        <div className="grid items-start gap-6 lg:grid-cols-3">
+          {/* Main column: the brief, then bounties */}
+          <div className="min-w-0 space-y-6 lg:col-span-2">
+            <section>
+              <h3 className="display mb-3 text-lg">Campaign brief</h3>
+              {joined ? (
+                <CampaignBriefDisplay campaign={campaign} showResources={false} />
+              ) : (
+                <Card className="space-y-3 p-6">
+                  <p className="text-sm text-ink-soft">
+                    The full brief — content guidelines, do&apos;s and don&apos;ts, and payout terms — unlocks when you join.
+                  </p>
+                  <div className="space-y-2" aria-hidden>
+                    <div className="h-3 w-full rounded bg-ink/5" />
+                    <div className="h-3 w-11/12 rounded bg-ink/5" />
+                    <div className="h-3 w-4/5 rounded bg-ink/5" />
                   </div>
+                  {campaign.status === "active" && (
+                    <Button variant="outline" onClick={handleJoin} disabled={joining || (eligibility != null && !eligibility.eligible)}>
+                      {joining ? "Joining…" : "Join to reveal the brief"}
+                    </Button>
+                  )}
+                </Card>
+              )}
+            </section>
+
+            {/* Bounties — only when the campaign has any */}
+            {bounties.length > 0 && (
+              <Card className="p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-ink">Campaign bounties</h3>
+                    <p className="text-sm text-ink-faint">Special incentive rates with qualification requirements.</p>
+                  </div>
+                  {bounties.length > 3 && (
+                    <input value={bountyQuery} onChange={(e) => setBountyQuery(e.target.value)}
+                      placeholder="Search bounties…" aria-label="Search bounties" className={`${inputCls} max-w-xs`} />
+                  )}
                 </div>
-                <div className="flex items-center gap-3">
-                  <Badge tone={c.status === "paid" ? "success" : "warning"}>
-                    {c.status === "paid" ? "Paid" : "Awaiting admin review"}
-                  </Badge>
-                  <span className="tnum font-bold text-ink">{formatMoney(c.estimatedAmount)}</span>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {shownBounties.map((b) => (
+                    <div key={b.id} className="rounded-card border border-line/10 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-ink">{b.name}</span>
+                        <Badge tone={b.isActive ? "success" : "default"}>{b.isActive ? "Active" : "Ended"}</Badge>
+                      </div>
+                      <div className="tnum mt-1 text-sm font-semibold text-ink">${b.ratePer100k}/100K</div>
+                      {b.requirements && <div className="mt-2 text-xs text-ink-faint">Requires: {b.requirements}</div>}
+                      <div className="tnum mt-3 text-xs text-ink-faint">
+                        {formatCompact(b.clipCount)} clips · {formatCompact(b.totalViews)} views
+                      </div>
+                      {b.budgetCap && (
+                        <div className="mt-2">
+                          <ProgressBar pct={b.budgetUsedPct} />
+                          <div className="tnum mt-1 text-xs sm:text-[11px] text-ink-faint">{b.budgetUsedPct}% of budget used</div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              </div>
-            ))}
-            {(cycleTab === "pending" ? pendingCycles : paidCycles).length === 0 && (
-              <p className="py-6 text-center text-sm text-ink-faint">Nothing here yet.</p>
+                {shownBounties.length === 0 && <p className="py-8 text-center text-sm text-ink-faint">No bounties match.</p>}
+              </Card>
             )}
           </div>
-        </Card>
+
+          {/* Side column: brand files + your money, kept in view while reading */}
+          <aside className="space-y-6 lg:sticky lg:top-28">
+            <CampaignResources campaign={campaign} locked={!joined} />
+
+            <Card className="p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-bold text-ink">Your payouts</h3>
+                <div className="flex gap-1.5" role="group" aria-label="Filter cycles by status">
+                  {(["pending", "paid"] as const).map((t) => (
+                    <button key={t} type="button" onClick={() => setCycleTab(t)} aria-pressed={cycleTab === t}
+                      className={`rounded-full px-3 py-1.5 text-xs font-medium capitalize transition-colors duration-micro ${cycleTab === t ? "bg-ink text-paper" : "bg-ink/5 text-ink-soft hover:bg-ink/10"}`}>
+                      {t} <span className="tnum">{t === "pending" ? pendingCycles.length : paidCycles.length}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-2">
+                {(cycleTab === "pending" ? pendingCycles : paidCycles).map((c) => (
+                  <div key={c.id} className="rounded-lg border border-line/10 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-ink">Cycle #{c.cycleNumber}</span>
+                      <span className="tnum font-bold text-ink">{formatMoney(c.estimatedAmount)}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                      <span className="tnum text-xs text-ink-faint">{c.periodStart} → {c.periodEnd}</span>
+                      <Badge tone={c.status === "paid" ? "success" : "warning"}>
+                        {c.status === "paid" ? "Paid" : "In review"}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+                {(cycleTab === "pending" ? pendingCycles : paidCycles).length === 0 && (
+                  <p className="py-4 text-center text-sm text-ink-faint">
+                    {cycleTab === "pending" ? "No pending cycles yet." : "No paid cycles yet."}
+                  </p>
+                )}
+              </div>
+            </Card>
+          </aside>
+        </div>
 
         {/* Your clips */}
         <div>

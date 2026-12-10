@@ -32,6 +32,11 @@ export const campaigns: Campaign[] = [
     accountLimit: 5,
     rules: "Botting and fake engagement is not allowed, in any capacity. Keep posts public until payment is received. No duplicate posts of the same content on the same account. Staff decisions are final.",
     isJoined: true,
+    sourceMaterialUrl: "https://drive.google.com/drive/folders/demo-kick-vods",
+    resourceLinks: [
+      { label: "Brand kit & logos", url: "https://www.dropbox.com/sh/demo-kick-brand-kit" },
+      { label: "Example edits", url: "https://www.youtube.com/playlist?list=demo-kick" },
+    ],
   },
   {
     id: "c_clix", slug: "clix-and-lacy", name: "Clix & Lacy",

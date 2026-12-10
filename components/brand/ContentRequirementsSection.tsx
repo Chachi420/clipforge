@@ -2,6 +2,8 @@
 
 import { Field } from "@/components/ui";
 import { PROMO_FORMATS } from "@/lib/content-options";
+import type { ResourceLink } from "@/lib/types";
+import ResourceLinksEditor from "./ResourceLinksEditor";
 
 export { PROMO_FORMATS };
 
@@ -19,6 +21,7 @@ export interface ContentRequirementsState {
   requiredHashtags: string;
   requiredTags: string;
   sourceMaterialUrl: string;
+  resourceLinks: ResourceLink[];
   minClipsExpected: string;
   requiresPreapproval: boolean;
 }
@@ -31,6 +34,7 @@ export const emptyContentRequirements: ContentRequirementsState = {
   requiredHashtags: "",
   requiredTags: "",
   sourceMaterialUrl: "",
+  resourceLinks: [],
   minClipsExpected: "1",
   requiresPreapproval: false,
 };
@@ -167,15 +171,25 @@ export default function ContentRequirementsSection({
             </Field>
           </div>
 
-          <Field label="Source material (optional)">
+          <Field label="Main source folder (optional)">
             <input
               type="url"
               value={value.sourceMaterialUrl}
               onChange={(e) => set({ sourceMaterialUrl: e.target.value })}
-              placeholder="Drive / YouTube / Dropbox link to content clippers should use"
+              placeholder="Drive / Dropbox / YouTube link with the content clippers should use"
               className="w-full rounded-lg border border-line/15 bg-paper px-3 py-2.5 text-base text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-ink/40"
             />
           </Field>
+
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ink-faint">
+              More resource links (optional)
+            </span>
+            <p className="mb-2 text-xs text-ink-soft">
+              Brand kit, logos, music, example edits, talking points. Clippers see these once they join.
+            </p>
+            <ResourceLinksEditor value={value.resourceLinks} onChange={(resourceLinks) => set({ resourceLinks })} />
+          </div>
 
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line/10 bg-surface p-4">
             <input

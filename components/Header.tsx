@@ -23,13 +23,16 @@ export default function Header({
   const { openMenu, menuButtonRef } = useDashboardMenu();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line/10 bg-paper">
+    // Floating Liquid Glass bar (same material as the admin and marketing
+    // navs) instead of a solid paper strip, so it sits in the theme rather
+    // than reading as a separate black/white banner.
+    <header className="pointer-events-none sticky top-0 z-30 px-3 pt-3 sm:px-5">
       {/* Phones: title row (menu · title · bell · theme) and the page action
           on its own full-width row underneath — sharing one row squeezed the
           title to a letter ("A.") and the button overlapped the subtitle.
           sm+: a single row, action next to the bell. One action element,
           reordered with CSS, so dialogs/state inside it are never doubled. */}
-      <div className="flex min-h-[64px] flex-wrap items-center gap-x-2 gap-y-2 px-4 py-2 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
+      <div className="lg-bar pointer-events-auto flex min-h-[60px] flex-wrap items-center gap-x-2 gap-y-2 rounded-[1.75rem] px-3 py-2 sm:flex-nowrap sm:gap-3 sm:rounded-full sm:py-1.5 sm:pl-6 sm:pr-2">
         <button
           ref={(el) => {
             menuButtonRef.current = el;

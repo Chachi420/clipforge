@@ -2,6 +2,7 @@
 // dataset in lib/mock.ts. Every function returns the same shape either way,
 // so pages never care which backend is active.
 import { cache } from "react";
+import { parseResourceLinks } from "./resource-links";
 import * as mock from "./mock";
 import type {
   AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, PaymentMethodRow,
@@ -42,6 +43,7 @@ export function toCampaign(row: any, joinedIds?: Set<string>): Campaign {
     requiredHashtags: row.required_hashtags ?? [],
     requiredTags: row.required_tags ?? [],
     sourceMaterialUrl: row.source_material_url ?? null,
+    resourceLinks: parseResourceLinks(row.resource_links),
     minClipsExpected: row.min_clips_expected ?? 1,
     requiresPreapproval: row.requires_preapproval ?? false,
   };

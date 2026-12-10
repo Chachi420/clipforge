@@ -2,6 +2,7 @@
 
 
 import { attempt } from "./action-result";
+import { parseResourceLinks } from "./resource-links";
 import { announceCampaign, announceClipApproved } from "./discord/notify";
 import { adminDb } from "./admin-db";
 import { insertNotificationInternal, logAdminActionInternal } from "./admin-internal";
@@ -1436,6 +1437,7 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
     requiredHashtags: r.required_hashtags ?? [],
     requiredTags: r.required_tags ?? [],
     sourceMaterialUrl: r.source_material_url ?? null,
+    resourceLinks: parseResourceLinks(r.resource_links),
     minClipsExpected: r.min_clips_expected ?? 1,
     requiresPreapproval: r.requires_preapproval ?? false,
   };

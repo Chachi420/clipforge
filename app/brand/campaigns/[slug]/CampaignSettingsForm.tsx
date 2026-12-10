@@ -45,6 +45,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
     requiredHashtags: (campaign.requiredHashtags ?? []).join(", "),
     requiredTags: (campaign.requiredTags ?? []).join(", "),
     sourceMaterialUrl: campaign.sourceMaterialUrl ?? "",
+    resourceLinks: campaign.resourceLinks ?? [],
     minClipsExpected: String(campaign.minClipsExpected ?? 1),
     requiresPreapproval: campaign.requiresPreapproval ?? false,
   });
@@ -103,6 +104,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       requiredHashtags: content.requiredHashtags.split(",").map((s) => s.trim()).filter(Boolean),
       requiredTags: content.requiredTags.split(",").map((s) => s.trim()).filter(Boolean),
       sourceMaterialUrl: content.sourceMaterialUrl.trim() || null,
+      resourceLinks: content.resourceLinks,
       minClipsExpected: Number(content.minClipsExpected) || 1,
       requiresPreapproval: content.requiresPreapproval,
     };

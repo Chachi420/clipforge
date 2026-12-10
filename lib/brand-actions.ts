@@ -10,7 +10,8 @@ import { isAdminUser, ADMIN_EMAIL } from "./admin";
 import { cleanOptionalUrl } from "./safe-url";
 import { adminDb } from "./admin-db";
 import { insertNotificationInternal } from "./admin-internal";
-import type { Platform, PayoutMethod, EligibilityType, RateTier } from "./types";
+import type { Platform, PayoutMethod, EligibilityType, RateTier, ResourceLink } from "./types";
+import { cleanResourceLinks } from "./resource-links";
 
 /**
  * Throws/redirects unless the caller is a signed-in user with
@@ -129,8 +130,16 @@ export interface CampaignBriefInput {
   requiredHashtags?: string[];
   requiredTags?: string[];
   sourceMaterialUrl?: string | null;
+  resourceLinks?: ResourceLink[];
   minClipsExpected?: number;
   requiresPreapproval?: boolean;
+}
+
+/** Turn "column resource_links does not exist" into something actionable. */
+function resourceLinksError(message: string): string {
+  return /resource_links/.test(message)
+    ? "Resource links aren't enabled on the database yet (run supabase/migrations/025_campaign_resource_links.sql). Remove the links to save for now."
+    : message;
 }
 
 /** Sales-led brief: creates the campaign as status='pending' for admin review. */
@@ -144,6 +153,7 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
   // Validate before any DB work; the key is only sent when set, so a live DB
   // that hasn't run migration 025 still accepts briefs without a cover.
   const coverUrl = cleanOptionalUrl(input.coverUrl, "Cover image link");
+  const resourceLinks = cleanResourceLinks(input.resourceLinks);
 
   const base = slugify(name);
   let slug = base;
@@ -187,10 +197,13 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
       min_clips_expected: Math.max(1, Math.floor(input.minClipsExpected ?? 1)),
       requires_preapproval: input.requiresPreapproval ?? false,
       ...(coverUrl ? { cover_url: coverUrl } : {}),
+      // Only sent when used, so briefs still submit on a database that has
+      // not run migration 025 yet.
+      ...(resourceLinks.length > 0 ? { resource_links: resourceLinks } : {}),
     })
     .select("id, slug")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(resourceLinksError(error.message));
 
   // Save rate tiers (optional).
   const campaignId = (data as any).id as string;
@@ -265,6 +278,7 @@ export interface CampaignSettingsPatch {
   requiredHashtags?: string[];
   requiredTags?: string[];
   sourceMaterialUrl?: string | null;
+  resourceLinks?: ResourceLink[];
   minClipsExpected?: number;
   requiresPreapproval?: boolean;
 }
@@ -319,13 +333,19 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
   if (patch.requiredTags !== undefined) update.required_tags = patch.requiredTags;
   if (patch.sourceMaterialUrl !== undefined)
     update.source_material_url = cleanOptionalUrl(patch.sourceMaterialUrl, "Source material link");
+  if (patch.resourceLinks !== undefined) update.resource_links = cleanResourceLinks(patch.resourceLinks);
   if (patch.minClipsExpected !== undefined)
     update.min_clips_expected = Math.max(1, Math.floor(patch.minClipsExpected));
   if (patch.requiresPreapproval !== undefined) update.requires_preapproval = patch.requiresPreapproval;
   if (Object.keys(update).length === 0 && patch.rateTiers === undefined) return;
   if (Object.keys(update).length > 0) {
-    const { error } = await supabase.from("campaigns").update(update).eq("id", id);
-    if (error) throw new Error(error.message);
+    let { error } = await supabase.from("campaigns").update(update).eq("id", id);
+    // Pre-025 database and no links to save: drop the field, keep the edit.
+    if (error && /resource_links/.test(error.message) && Array.isArray(update.resource_links) && update.resource_links.length === 0) {
+      delete update.resource_links;
+      ({ error } = Object.keys(update).length > 0 ? await supabase.from("campaigns").update(update).eq("id", id) : { error: null });
+    }
+    if (error) throw new Error(resourceLinksError(error.message));
   }
   // Replace rate tiers wholesale (simplest correct semantics for an edit form).
   if (patch.rateTiers !== undefined) {

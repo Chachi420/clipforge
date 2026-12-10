@@ -48,8 +48,16 @@ export interface Campaign {
   requiredHashtags?: string[];
   requiredTags?: string[];
   sourceMaterialUrl?: string | null;
+  /** Brand-provided links for clippers: Drive folder, brand kit, examples… */
+  resourceLinks?: ResourceLink[];
   minClipsExpected?: number;
   requiresPreapproval?: boolean;
+}
+
+/** One labelled link a brand shares with the clippers on a campaign. */
+export interface ResourceLink {
+  label: string;
+  url: string;
 }
 
 /** How a campaign gates who can join. */

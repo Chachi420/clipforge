@@ -2,6 +2,7 @@
 // configured, honest empty/demo shapes otherwise. All functions are
 // brand-scoped — callers must pass a verified brandId.
 import { isLive } from "./db";
+import { parseResourceLinks } from "./resource-links";
 import type {
   Brand, BrandCampaign, BrandKpis, BrandTopup, CampaignClipperRow, Clip,
 } from "./types";
@@ -149,6 +150,7 @@ function toBrandCampaign(row: any, agg?: CampaignAgg): BrandCampaign {
     requiredHashtags: row.required_hashtags ?? [],
     requiredTags: row.required_tags ?? [],
     sourceMaterialUrl: row.source_material_url ?? null,
+    resourceLinks: parseResourceLinks(row.resource_links),
     minClipsExpected: row.min_clips_expected ?? 1,
     requiresPreapproval: row.requires_preapproval ?? false,
     spend: agg?.spend ?? 0,
