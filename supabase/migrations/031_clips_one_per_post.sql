@@ -24,12 +24,12 @@ with parsed as (
     (tracking_status in ('tracking', 'flagged') or media_verified) as takes_post,
     case
       when platform = 'youtube' then 'youtube:' || coalesce(
-        substring(post_url from 'youtu\.be/([A-Za-z0-9_-]{11})'),
-        substring(post_url from '/(?:shorts|embed|live)/([A-Za-z0-9_-]{11})'),
+        substring(split_part(post_url, '?', 1) from 'youtu\.be/([A-Za-z0-9_-]{11})'),
+        substring(split_part(post_url, '?', 1) from '/(?:shorts|embed|live)/([A-Za-z0-9_-]{11})'),
         substring(post_url from '[?&]v=([A-Za-z0-9_-]{11})'))
       -- share links carry a token that is not the post's code
       when platform = 'instagram' and post_url !~ '/share/' then
-        'instagram:' || substring(post_url from '/(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)')
+        'instagram:' || substring(split_part(post_url, '?', 1) from '/(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)')
     end as key
   from clips
   where tracking_status <> 'not_tracking' and media_key is null
