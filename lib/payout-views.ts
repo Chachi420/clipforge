@@ -11,6 +11,8 @@
  *  - a very long id list in one read fails, so ids are sent ID_CHUNK at a time.
  */
 
+import { classifyFreshness } from "./clip-freshness.ts";
+
 export const SNAPSHOT_PAGE_SIZE = 1000;
 export const ID_CHUNK = 100;
 
@@ -43,6 +45,8 @@ export interface PayableClip {
    * relative to submission.
    */
   freshnessEnforced: boolean;
+  /** When the clip was submitted (clips.submitted_at). */
+  submittedAt: string;
 }
 
 export interface ClipPeriodViews {
@@ -86,13 +90,39 @@ export async function readInChunks<T>(
 }
 
 /**
- * Baseline rules, per clip:
+ * Reads a whole table slice ordered by id, continuing after the last id seen.
+ * Unlike offset paging, a row that appears or disappears while reading cannot
+ * make another row come back twice or get skipped.
+ */
+export async function readAllById<T extends { id: string }>(
+  readPage: (afterId: string | null, limit: number) => Promise<T[]>
+): Promise<T[]> {
+  const rows: T[] = [];
+  let afterId: string | null = null;
+  for (;;) {
+    const page: T[] = await readPage(afterId, SNAPSHOT_PAGE_SIZE);
+    rows.push(...page);
+    if (page.length < SNAPSHOT_PAGE_SIZE) return rows;
+    afterId = page[page.length - 1].id;
+  }
+}
+
+/** True when the clip's post date is within the window before its submission. */
+function isFreshSubmission(clip: PayableClip): boolean {
+  if (!clip.freshnessEnforced || !clip.postedAt) return false;
+  return classifyFreshness(new Date(clip.postedAt), new Date(clip.submittedAt)).status === "fresh";
+}
+
+/**
+ * Baseline rules, per clip. A snapshot with 0 views counts as no reading at
+ * all: a failed fetch is stored as 0, and using it as a baseline would pay
+ * every earlier view.
  *  1. a snapshot taken at or before the previous close exists -> the latest
  *     such snapshot (the normal case after the first cycle);
  *  2. otherwise the clip was submitted under the freshness rule AND its post
- *     date is known -> 0. The post is at most 24 hours older than its
- *     submission, so everything it earned counts;
- *  3. otherwise (legacy clip, or date not read yet) -> its earliest
+ *     date is within 24 hours before submission -> 0, so everything it earned
+ *     counts. A stale clip that was flagged and later unflagged fails this;
+ *  3. otherwise (legacy or stale clip, or date not read yet) -> its earliest
  *     snapshot. Views from before the clip was submitted are never paid.
  * With no previous close at all, rule 1 never applies.
  *
@@ -115,6 +145,7 @@ export async function loadPeriodViews(
     const s = seen.get(row.clip_id);
     if (!s) continue;
     const point = { at: Date.parse(row.scanned_at), views: Number(row.views ?? 0) };
+    if (point.views <= 0) continue;
     // Rows arrive newest first, so on equal timestamps the first one seen
     // wins for "latest" and "at or before close"; strict comparisons keep it.
     if (!s.latest || point.at > s.latest.at) s.latest = point;
@@ -129,7 +160,7 @@ export async function loadPeriodViews(
     const s = seen.get(clip.id)!;
     const prev = s.atOrBeforeClose
       ? s.atOrBeforeClose.views
-      : clip.postedAt && clip.freshnessEnforced
+      : isFreshSubmission(clip)
         ? 0
         : (s.earliest?.views ?? 0);
     out.set(clip.id, { now: s.latest?.views ?? 0, prev });

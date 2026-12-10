@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import {
   loadPeriodViews,
   readInChunks,
+  readAllById,
   SNAPSHOT_PAGE_SIZE,
   ID_CHUNK,
   type SnapshotRow,
@@ -55,7 +56,7 @@ describe("loadPeriodViews: baseline", () => {
       snap("a", "2026-11-05T00:00:00.000Z", 900),
       snap("a", "2026-11-20T00:00:00.000Z", 1500),
     ];
-    const out = await loadPeriodViews(fakeReader(table), [{ id: "a", postedAt: null, freshnessEnforced: false }], PREV_CLOSE);
+    const out = await loadPeriodViews(fakeReader(table), [{ id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" }], PREV_CLOSE);
     assert.deepEqual(out.get("a"), { now: 1500, prev: 400 });
   });
 
@@ -65,7 +66,7 @@ describe("loadPeriodViews: baseline", () => {
       snap("a", "2026-11-20T00:00:00.000Z", 7000),
       snap("a", "2026-11-28T00:00:00.000Z", 9000),
     ];
-    const out = await loadPeriodViews(fakeReader(table), [{ id: "a", postedAt: null, freshnessEnforced: false }], PREV_CLOSE);
+    const out = await loadPeriodViews(fakeReader(table), [{ id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" }], PREV_CLOSE);
     assert.deepEqual(out.get("a"), { now: 9000, prev: 5000 });
   });
 
@@ -76,7 +77,7 @@ describe("loadPeriodViews: baseline", () => {
     ];
     const out = await loadPeriodViews(
       fakeReader(table),
-      [{ id: "a", postedAt: "2026-11-14T04:00:00.000Z", freshnessEnforced: true }],
+      [{ id: "a", postedAt: "2026-11-14T04:00:00.000Z", freshnessEnforced: true, submittedAt: "2026-11-14T10:00:00.000Z" }],
       PREV_CLOSE
     );
     assert.deepEqual(out.get("a"), { now: 9000, prev: 0 });
@@ -92,8 +93,8 @@ describe("loadPeriodViews: baseline", () => {
     const out = await loadPeriodViews(
       fakeReader(table),
       [
-        { id: "legacy", postedAt: null, freshnessEnforced: false },
-        { id: "fresh", postedAt: "2026-11-14T08:00:00.000Z", freshnessEnforced: true },
+        { id: "legacy", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" },
+        { id: "fresh", postedAt: "2026-11-14T08:00:00.000Z", freshnessEnforced: true, submittedAt: "2026-11-14T10:00:00.000Z" },
       ],
       null
     );
@@ -108,7 +109,7 @@ describe("loadPeriodViews: baseline", () => {
     ];
     const out = await loadPeriodViews(
       fakeReader(table),
-      [{ id: "a", postedAt: "2026-10-29T00:00:00.000Z", freshnessEnforced: true }],
+      [{ id: "a", postedAt: "2026-10-29T00:00:00.000Z", freshnessEnforced: true, submittedAt: "2026-11-14T10:00:00.000Z" }],
       PREV_CLOSE
     );
     assert.deepEqual(out.get("a"), { now: 1000, prev: 250 });
@@ -121,7 +122,7 @@ describe("loadPeriodViews: baseline", () => {
     ];
     const out = await loadPeriodViews(
       fakeReader(table),
-      [{ id: "a", postedAt: "2026-09-01T00:00:00.000Z", freshnessEnforced: false }],
+      [{ id: "a", postedAt: "2026-09-01T00:00:00.000Z", freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" }],
       PREV_CLOSE
     );
     assert.deepEqual(out.get("a"), { now: 9000, prev: 5000 });
@@ -134,14 +135,56 @@ describe("loadPeriodViews: baseline", () => {
     ];
     const out = await loadPeriodViews(
       fakeReader(table),
-      [{ id: "a", postedAt: null, freshnessEnforced: true }],
+      [{ id: "a", postedAt: null, freshnessEnforced: true, submittedAt: "2026-11-14T10:00:00.000Z" }],
       PREV_CLOSE
     );
     assert.deepEqual(out.get("a"), { now: 9000, prev: 5000 });
   });
 
+  it("a stale clip (e.g. flagged, then unflagged) does not get the zero baseline", async () => {
+    const table = [
+      snap("a", "2026-11-14T10:00:00.000Z", 5000),
+      snap("a", "2026-11-28T00:00:00.000Z", 9000),
+    ];
+    const out = await loadPeriodViews(
+      fakeReader(table),
+      [{ id: "a", postedAt: "2026-11-01T00:00:00.000Z", freshnessEnforced: true, submittedAt: "2026-11-14T10:00:00.000Z" }],
+      PREV_CLOSE
+    );
+    assert.deepEqual(out.get("a"), { now: 9000, prev: 5000 });
+  });
+
+  it("a 0-view reading is ignored when picking the earliest snapshot", async () => {
+    const table = [
+      snap("a", "2026-11-14T10:00:00.000Z", 0), // failed fetch at upload
+      snap("a", "2026-11-15T00:00:00.000Z", 40000),
+      snap("a", "2026-11-28T00:00:00.000Z", 41000),
+    ];
+    const out = await loadPeriodViews(
+      fakeReader(table),
+      [{ id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" }],
+      PREV_CLOSE
+    );
+    assert.deepEqual(out.get("a"), { now: 41000, prev: 40000 });
+  });
+
+  it("a 0-view reading is ignored just before the previous close and as the latest", async () => {
+    const table = [
+      snap("a", "2026-10-20T00:00:00.000Z", 7000),
+      snap("a", "2026-10-31T00:00:00.000Z", 0),
+      snap("a", "2026-11-20T00:00:00.000Z", 9000),
+      snap("a", "2026-11-30T00:00:00.000Z", 0),
+    ];
+    const out = await loadPeriodViews(
+      fakeReader(table),
+      [{ id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-10-19T00:00:00.000Z" }],
+      PREV_CLOSE
+    );
+    assert.deepEqual(out.get("a"), { now: 9000, prev: 7000 });
+  });
+
   it("a clip with no snapshots has zero views both ends", async () => {
-    const out = await loadPeriodViews(fakeReader([]), [{ id: "a", postedAt: null, freshnessEnforced: false }], PREV_CLOSE);
+    const out = await loadPeriodViews(fakeReader([]), [{ id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" }], PREV_CLOSE);
     assert.deepEqual(out.get("a"), { now: 0, prev: 0 });
   });
 });
@@ -160,7 +203,7 @@ describe("loadPeriodViews: reads past the row cap", () => {
     // the oldest 100 of 1,500; the newest 1,000 rows start at minute 500.
     const out = await loadPeriodViews(
       fakeReader(table),
-      [{ id: "a", postedAt: null, freshnessEnforced: false }],
+      [{ id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" }],
       "2026-10-31T11:40:00.000Z"
     );
     assert.deepEqual(out.get("a"), { now: 14990, prev: 1000 });
@@ -172,7 +215,7 @@ describe("loadPeriodViews: reads past the row cap", () => {
     for (let i = 0; i < 1200; i++) {
       table.push(snap("a", new Date(start + i * 60_000).toISOString(), 5000 + i));
     }
-    const out = await loadPeriodViews(fakeReader(table), [{ id: "a", postedAt: null, freshnessEnforced: false }], PREV_CLOSE);
+    const out = await loadPeriodViews(fakeReader(table), [{ id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" }], PREV_CLOSE);
     assert.deepEqual(out.get("a"), { now: 6199, prev: 5000 });
   });
 
@@ -186,8 +229,8 @@ describe("loadPeriodViews: reads past the row cap", () => {
     const out = await loadPeriodViews(
       fakeReader(table),
       [
-        { id: "a", postedAt: null, freshnessEnforced: false },
-        { id: "b", postedAt: null, freshnessEnforced: false },
+        { id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" },
+        { id: "b", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" },
       ],
       PREV_CLOSE
     );
@@ -197,7 +240,7 @@ describe("loadPeriodViews: reads past the row cap", () => {
 
 describe("loadPeriodViews: id list chunking", () => {
   it("never sends more than ID_CHUNK ids per read and still covers every clip", async () => {
-    const clips = Array.from({ length: 250 }, (_, i) => ({ id: `c${i}`, postedAt: null, freshnessEnforced: false }));
+    const clips = Array.from({ length: 250 }, (_, i) => ({ id: `c${i}`, postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" }));
     const table = clips.flatMap((c, i) => [
       snap(c.id, "2026-11-14T10:00:00.000Z", 100 + i),
       snap(c.id, "2026-11-28T00:00:00.000Z", 200 + i),
@@ -219,8 +262,8 @@ describe("loadPeriodViews: replay", () => {
       snap("b", "2026-11-20T00:00:00.000Z", 90),
     ];
     const clips = [
-      { id: "a", postedAt: null, freshnessEnforced: false },
-      { id: "b", postedAt: "2026-11-14T08:00:00.000Z", freshnessEnforced: true },
+      { id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" },
+      { id: "b", postedAt: "2026-11-14T08:00:00.000Z", freshnessEnforced: true, submittedAt: "2026-11-14T10:00:00.000Z" },
     ];
     const first = await loadPeriodViews(fakeReader(table), clips, PREV_CLOSE);
     const second = await loadPeriodViews(fakeReader(table), clips, PREV_CLOSE);
@@ -232,7 +275,7 @@ describe("loadPeriodViews: replay", () => {
       throw new Error("snapshots fetch failed: boom");
     };
     await assert.rejects(
-      loadPeriodViews(failing, [{ id: "a", postedAt: null, freshnessEnforced: false }], PREV_CLOSE),
+      loadPeriodViews(failing, [{ id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z" }], PREV_CLOSE),
       /snapshots fetch failed/
     );
   });
@@ -285,5 +328,24 @@ describe("readInChunks", () => {
       }),
       /read failed/
     );
+  });
+});
+
+describe("readAllById", () => {
+  const id = (n: number) => `k${String(n).padStart(6, "0")}`;
+
+  it("returns each row once even when a row is inserted behind the cursor mid-read", async () => {
+    const table = Array.from({ length: 2500 }, (_, i) => ({ id: id(i + 10) }));
+    let reads = 0;
+    const rows = await readAllById(async (afterId, limit) => {
+      const page = table
+        .filter((r) => afterId === null || r.id > afterId)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .slice(0, limit);
+      if (++reads === 1) table.push({ id: id(0) }); // e.g. an older clip approved
+      return page;
+    });
+    assert.equal(rows.length, 2500);
+    assert.equal(new Set(rows.map((r) => r.id)).size, 2500);
   });
 });

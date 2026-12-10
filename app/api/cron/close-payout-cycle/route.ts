@@ -13,16 +13,17 @@ import { formatMoney } from "@/lib/format";
 import {
   loadPeriodViews,
   readInChunks,
-  SNAPSHOT_PAGE_SIZE,
+  readAllById,
   type SnapshotPageReader,
   type SnapshotRow,
 } from "@/lib/payout-views";
+import { loadPayoutMethods } from "@/lib/payout-methods";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 // Postgres "undefined_table", and PostgREST's "not in the schema cache".
 const MISSING_TABLE_CODES = new Set(["42P01", "PGRST205"]);
-export const maxDuration = 300;
 
 /**
  * GET /api/cron/close-payout-cycle — monthly payout cycle closer.
@@ -47,8 +48,9 @@ export const maxDuration = 300;
  *     the latest snapshot and viewsPrev is the latest snapshot with
  *     scanned_at <= prevCloseAt. When no snapshot predates the previous
  *     close (including the first close ever): 0 for a clip submitted under
- *     the freshness rule whose post date is known, else the clip's earliest
- *     snapshot (see lib/payout-views.ts). The
+ *     the freshness rule whose post date is within 24 hours of submission,
+ *     else the clip's earliest snapshot. 0-view snapshots are treated as no
+ *     reading (see lib/payout-views.ts). The
  *     max(0,·) clamp means bot-cleanup view drops never create negative
  *     payouts — the clip simply earns 0 for the cycle.
  *     Earnings = (period-delta views / 100,000) * campaign.rate_per_100k,
@@ -126,6 +128,8 @@ interface CloseResult {
   closed: number;
   bootstrapped: number;
   skipped: number;
+  /** Campaigns whose close threw; any makes the response a 500. */
+  failed: number;
   payoutsCreated: number;
   totalEstimated: number;
   campaigns: CampaignSummary[];
@@ -173,6 +177,7 @@ export async function GET(request: NextRequest) {
     closed: 0,
     bootstrapped: 0,
     skipped: 0,
+    failed: 0,
     payoutsCreated: 0,
     totalEstimated: 0,
     campaigns: [],
@@ -284,27 +289,29 @@ export async function GET(request: NextRequest) {
         .maybeSingle();
       const prevCloseAt: string | null = prevCycle?.snapshot_at ?? null;
 
-      // Paged: one read returns at most SNAPSHOT_PAGE_SIZE rows. posted_at
+      // Read by id cursor: one read returns at most SNAPSHOT_PAGE_SIZE rows,
+      // and a clip approved mid-read must not make another repeat. posted_at
       // (migration 029) may not exist yet: Postgres says so with 42703, and
       // every clip is then treated as legacy (never pays pre-submission views).
-      const fetchTrackingClips = async (columns: string): Promise<any[]> => {
-        const rows: any[] = [];
-        for (let from = 0; ; from += SNAPSHOT_PAGE_SIZE) {
-          const { data, error } = await supabase
+      const fetchTrackingClips = (columns: string): Promise<any[]> =>
+        readAllById<any>(async (afterId, limit) => {
+          let query = supabase
             .from("clips")
             .select(columns)
             .eq("campaign_id", campaign.id)
             .eq("tracking_status", "tracking")
             .order("id")
-            .range(from, from + SNAPSHOT_PAGE_SIZE - 1);
+            .limit(limit);
+          if (afterId) query = query.gt("id", afterId);
+          const { data, error } = await query;
           if (error) throw Object.assign(new Error(error.message), { code: error.code });
-          rows.push(...(data ?? []));
-          if ((data ?? []).length < SNAPSHOT_PAGE_SIZE) return rows;
-        }
-      };
+          return data ?? [];
+        });
       let clips: any[];
       try {
-        clips = await fetchTrackingClips("id, user_id, bounty_id, posted_at, freshness_enforced");
+        clips = await fetchTrackingClips(
+          "id, user_id, bounty_id, posted_at, freshness_enforced, submitted_at"
+        );
       } catch (e: any) {
         if (e?.code !== "42703") throw new Error(`clips fetch failed: ${e?.message}`);
         result.errors.push(
@@ -346,6 +353,7 @@ export async function GET(request: NextRequest) {
           id: c.id as string,
           postedAt: (c.posted_at ?? null) as string | null,
           freshnessEnforced: c.freshness_enforced === true,
+          submittedAt: (c.submitted_at ?? "") as string,
         })),
         prevCloseAt
       );
@@ -461,32 +469,9 @@ export async function GET(request: NextRequest) {
       }
 
       // P1-10: payment method snapshot — default method per clipper, else
-      // the most recent one (created_at desc → first row wins).
+      // the most recent one (lib/payout-methods, one bounded read each).
       const userIds = [...new Set(payoutCandidates.map((r) => r.userId))];
-      const methodByUser = new Map<string, { method: string; address: string }>();
-      if (userIds.length > 0) {
-        const methods = await readInChunks<any>(userIds, async (chunk, from, to) => {
-          const { data, error } = await supabase
-            .from("payment_methods")
-            .select("user_id, type, identifier, is_default")
-            .in("user_id", chunk)
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: false })
-            .range(from, to);
-          if (error) throw new Error(`payment methods fetch failed: ${error.message}`);
-          return data ?? [];
-        });
-        const byUser = new Map<string, any[]>();
-        for (const m of methods) {
-          const arr = byUser.get(m.user_id) ?? [];
-          arr.push(m);
-          byUser.set(m.user_id, arr);
-        }
-        for (const [uid, arr] of byUser) {
-          const best = arr.find((m) => m.is_default) ?? arr[0];
-          methodByUser.set(uid, { method: best.type, address: best.identifier });
-        }
-      }
+      const methodByUser = await loadPayoutMethods(supabase, userIds);
 
       // Payout-minimum carryover balances. Tolerates the table's absence
       // (migration 010 not yet run) → treated as zero carry.
@@ -760,8 +745,11 @@ export async function GET(request: NextRequest) {
       summary.reason = e?.message ?? "unknown error";
       result.errors.push(`campaign "${campaign.name}": ${summary.reason}`);
       result.campaigns.push(summary);
+      result.failed += 1;
+      console.error(`close-payout-cycle: campaign ${campaign.id} failed: ${summary.reason}`);
     }
   }
 
-  return NextResponse.json(result);
+  // A failed campaign must show up as a failed cron run, not only in the body.
+  return NextResponse.json(result, { status: result.failed > 0 ? 500 : 200 });
 }
