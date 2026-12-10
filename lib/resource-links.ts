@@ -1,7 +1,7 @@
 /**
  * Campaign resource links: labelled URLs a brand shares with its clippers
  * (Drive folder with the raw footage, brand kit, example edits…). Stored as
- * a jsonb array in campaigns.resource_links (migration 025).
+ * a jsonb array in campaigns.resource_links (migration 026).
  *
  * Plain module (no "use server"): used by the row mappers, the brand server
  * actions and the client UI alike.

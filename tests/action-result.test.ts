@@ -40,7 +40,7 @@ describe("attempt / call", () => {
 
 // Every action wrapped with attempt() in these modules must be awaited via call().
 const ROOT = path.resolve(import.meta.dirname, "..");
-const ACTION_MODULES = ["lib/admin-actions.ts", "lib/brand-actions.ts", "lib/eligibility.ts", "lib/actions.ts", "lib/api-key-actions.ts"];
+const ACTION_MODULES = ["lib/admin-actions.ts", "lib/brand-actions.ts", "lib/eligibility.ts", "lib/actions.ts", "lib/api-key-actions.ts", "lib/feedback-actions.ts"];
 
 function wrappedNames(): Set<string> {
   const names = new Set<string>();

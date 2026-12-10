@@ -10,6 +10,7 @@ import {
   Film,
   Home,
   LogOut,
+  MessageSquarePlus,
   Settings,
   Users,
 } from "lucide-react";
@@ -23,6 +24,7 @@ const NAV = [
   { href: "/dashboard/teams", label: "Teams", icon: Users },
   { href: "/dashboard/accounts", label: "Accounts", icon: AtSign },
   { href: "/dashboard/agents", label: "AI agents", icon: Bot },
+  { href: "/dashboard/feedback", label: "Feedback", icon: MessageSquarePlus },
 ];
 
 // Next prefetches every <Link> in the viewport, and each prefetch is a

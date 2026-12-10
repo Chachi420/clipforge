@@ -138,7 +138,7 @@ export interface CampaignBriefInput {
 /** Turn "column resource_links does not exist" into something actionable. */
 function resourceLinksError(message: string): string {
   return /resource_links/.test(message)
-    ? "Resource links aren't enabled on the database yet (run supabase/migrations/025_campaign_resource_links.sql). Remove the links to save for now."
+    ? "Resource links aren't enabled on the database yet (run supabase/migrations/026_campaign_resource_links.sql). Remove the links to save for now."
     : message;
 }
 
@@ -151,7 +151,7 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
   if (input.platforms.length === 0) throw new Error("Pick at least one platform.");
 
   // Validate before any DB work; the key is only sent when set, so a live DB
-  // that hasn't run migration 025 still accepts briefs without a cover.
+  // that hasn't run migration 026 still accepts briefs without a cover.
   const coverUrl = cleanOptionalUrl(input.coverUrl, "Cover image link");
   const resourceLinks = cleanResourceLinks(input.resourceLinks);
 
@@ -198,7 +198,7 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
       requires_preapproval: input.requiresPreapproval ?? false,
       ...(coverUrl ? { cover_url: coverUrl } : {}),
       // Only sent when used, so briefs still submit on a database that has
-      // not run migration 025 yet.
+      // not run migration 026 yet.
       ...(resourceLinks.length > 0 ? { resource_links: resourceLinks } : {}),
     })
     .select("id, slug")
@@ -340,7 +340,7 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
   if (Object.keys(update).length === 0 && patch.rateTiers === undefined) return;
   if (Object.keys(update).length > 0) {
     let { error } = await supabase.from("campaigns").update(update).eq("id", id);
-    // Pre-025 database and no links to save: drop the field, keep the edit.
+    // Pre-026 database and no links to save: drop the field, keep the edit.
     if (error && /resource_links/.test(error.message) && Array.isArray(update.resource_links) && update.resource_links.length === 0) {
       delete update.resource_links;
       ({ error } = Object.keys(update).length > 0 ? await supabase.from("campaigns").update(update).eq("id", id) : { error: null });

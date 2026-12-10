@@ -3,6 +3,7 @@
 
 import { attempt } from "./action-result";
 import { parseResourceLinks } from "./resource-links";
+import { FEEDBACK_STATUS_LABELS, type AdminFeedbackItem, type FeedbackStatus } from "./feedback";
 import { announceCampaign, announceClipApproved } from "./discord/notify";
 import { adminDb } from "./admin-db";
 import { insertNotificationInternal, logAdminActionInternal } from "./admin-internal";
@@ -1527,6 +1528,90 @@ async function updateCampaignTakeRate__impl(id: string, takeRate: number) {
   revalidatePath("/brand", "layout");
 }
 
+// ── Feedback ─────────────────────────────────────────────────
+
+/** Platform feedback for triage, newest first. Returns [] before migration 027. */
+export async function getAdminFeedback(statusFilter?: string): Promise<AdminFeedbackItem[]> {
+  await requireAdmin();
+  const db = adminDb();
+  let q = db
+    .from("platform_feedback")
+    .select("id, user_id, role, category, message, rating, page, status, admin_note, created_at")
+    .order("created_at", { ascending: false })
+    .limit(300);
+  if (statusFilter && statusFilter !== "all") q = q.eq("status", statusFilter);
+  const { data, error } = await q;
+  if (error) return [];
+  const rows = (data ?? []) as any[];
+  const userIds = [...new Set(rows.map((r) => r.user_id).filter(Boolean))];
+  const people: Record<string, { name: string; email: string }> = {};
+  if (userIds.length > 0) {
+    const { data: profiles } = await db.from("profiles").select("id, display_name, email").in("id", userIds);
+    for (const p of (profiles ?? []) as any[]) people[p.id] = { name: p.display_name ?? "—", email: p.email ?? "" };
+  }
+  return rows.map((r) => ({
+    id: r.id,
+    userId: r.user_id ?? null,
+    userName: (r.user_id && people[r.user_id]?.name) || "Deleted user",
+    userEmail: (r.user_id && people[r.user_id]?.email) || "",
+    role: r.role ?? "clipper",
+    category: r.category,
+    message: r.message,
+    rating: r.rating ?? null,
+    page: r.page ?? null,
+    status: r.status,
+    adminNote: r.admin_note ?? null,
+    createdAt: (r.created_at ?? "").slice(0, 16).replace("T", " "),
+  }));
+}
+
+/** Move feedback through new → planned → done / closed, with an optional
+ *  note the user sees. Planned/done/closed notify the user. */
+async function updateFeedback__impl(id: string, status: FeedbackStatus, note?: string) {
+  await requireAdmin();
+  if (!["new", "planned", "done", "closed"].includes(status)) throw new Error("Invalid status.");
+  const db = adminDb();
+  const { data: row, error: readError } = await db
+    .from("platform_feedback")
+    .select("id, user_id, message, status")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) throw new Error(readError.message);
+  if (!row) throw new Error("Feedback not found.");
+  const cleanNote = note?.trim().slice(0, 1000) || null;
+  const { error } = await db
+    .from("platform_feedback")
+    .update({ status, admin_note: cleanNote, reviewed_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+  const snippet = String((row as any).message ?? "").slice(0, 80);
+  await logAdminActionInternal({
+    actor: PANEL_ACTOR,
+    action: "feedback.status",
+    targetType: "feedback",
+    targetId: id,
+    summary: `Marked feedback “${snippet}${snippet.length >= 80 ? "…" : ""}” as ${FEEDBACK_STATUS_LABELS[status]}`,
+    metadata: { from: (row as any).status, to: status, note: cleanNote },
+  });
+  if ((row as any).user_id && status !== "new" && status !== (row as any).status) {
+    const title =
+      status === "planned"
+        ? "Your feedback is planned"
+        : status === "done"
+          ? "Your feedback shipped"
+          : "Update on your feedback";
+    await insertNotificationInternal(
+      (row as any).user_id,
+      "feedback_update",
+      title,
+      cleanNote ?? `“${snippet}${snippet.length >= 80 ? "…" : ""}” is now ${FEEDBACK_STATUS_LABELS[status].toLowerCase()}. Thanks for helping improve Wondeed.`
+    );
+  }
+  revalidatePath("/admin/feedback");
+  revalidatePath("/dashboard/feedback");
+  revalidatePath("/brand/feedback");
+}
+
 // ── Client-facing wrappers ──────────────────────────────────
 // Failures come back as data (see lib/action-result.ts) so the real
 // message survives production builds. Callers: `await call(action(...))`.
@@ -1589,4 +1674,8 @@ export async function updateCampaignRate(...args: Parameters<typeof updateCampai
 
 export async function updateCampaignTakeRate(...args: Parameters<typeof updateCampaignTakeRate__impl>) {
   return attempt(() => updateCampaignTakeRate__impl(...args));
+}
+
+export async function updateFeedback(...args: Parameters<typeof updateFeedback__impl>) {
+  return attempt(() => updateFeedback__impl(...args));
 }

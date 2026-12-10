@@ -1,4 +1,4 @@
--- 025: campaign resource links.
+-- 026: campaign resource links.
 --
 -- Brands attach labelled links for their clippers (a Drive folder with the
 -- raw footage, brand kit, example edits…). Stored as a jsonb array of
