@@ -6,6 +6,7 @@ import { Badge, Button, Card, EmptyState } from "@/components/ui";
 import { markPayoutPaid, type PendingPayout } from "@/lib/admin-actions";
 import { PAYOUT_METHOD_LABELS } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
+import { call } from "@/lib/action-result";
 
 export default function PayoutsClient({ initial }: { initial: PendingPayout[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -22,7 +23,7 @@ export default function PayoutsClient({ initial }: { initial: PendingPayout[] })
     setBusy(id);
     setError(null);
     try {
-      await markPayoutPaid(id);
+      await call(markPayoutPaid(id));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Mark paid failed.");

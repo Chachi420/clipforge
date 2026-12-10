@@ -1,9 +1,11 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import { Button, Dialog, Field } from "@/components/ui";
 import { approveCampaign, rejectCampaign } from "@/lib/admin-actions";
+import { call } from "@/lib/action-result";
 
 /** Approve / reject controls on the admin campaign detail view.
  *  Only pending briefs need a decision; every other status renders nothing. */
@@ -11,10 +13,15 @@ export default function CampaignDetailActions({
   campaignId,
   campaignName,
   status,
+  brandName,
+  brandBalance,
 }: {
   campaignId: string;
   campaignName: string;
   status: string;
+  brandName?: string;
+  /** null = unknown (balance lookup failed); approval re-checks server-side. */
+  brandBalance?: number | null;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,12 +30,13 @@ export default function CampaignDetailActions({
   const router = useRouter();
 
   if (status !== "pending") return null;
+  const unfunded = brandBalance != null && brandBalance <= 0;
 
   async function handleApprove() {
     setBusy(true);
     setError(null);
     try {
-      await approveCampaign(campaignId);
+      await call(approveCampaign(campaignId));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Approval failed.");
@@ -41,7 +49,7 @@ export default function CampaignDetailActions({
     setBusy(true);
     setError(null);
     try {
-      await rejectCampaign(campaignId, reason);
+      await call(rejectCampaign(campaignId, reason));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Rejection failed.");
@@ -62,10 +70,24 @@ export default function CampaignDetailActions({
         <Button onClick={() => setRejecting(true)} disabled={busy} variant="outline" className="!px-3 !py-1.5 text-xs !text-status-error !border-status-error/30 hover:!bg-status-error/10">
           <X size={14} /> Reject
         </Button>
-        <Button onClick={handleApprove} disabled={busy} className="!px-3 !py-1.5 text-xs">
+        <Button onClick={handleApprove} disabled={busy || unfunded} className="!px-3 !py-1.5 text-xs">
           <Check size={14} /> {busy ? "…" : "Approve"}
         </Button>
       </div>
+      {brandBalance != null && (
+        <p className={`text-sm ${unfunded ? "text-status-warning" : "text-ink-soft"}`}>
+          {brandName ?? "Brand"} balance: <span className="font-semibold">${brandBalance.toFixed(2)}</span>
+          {unfunded && (
+            <>
+              {" "}· A campaign can&apos;t go live until the brand has funds.{" "}
+              <Link href="/admin/billing" className="font-medium underline">
+                Record a top-up in Billing
+              </Link>
+              , then approve.
+            </>
+          )}
+        </p>
+      )}
       {rejecting && (
         <Dialog
           title={`Reject “${campaignName}”?`}

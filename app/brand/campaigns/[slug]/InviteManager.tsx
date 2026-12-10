@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Card, EmptyState, Field, inputCls, Badge } from "@/components/ui";
 import { inviteClipper, getCampaignInvites, revokeInvite } from "@/lib/eligibility";
 import type { CampaignInvite } from "@/lib/types";
+import { call } from "@/lib/action-result";
 
 const STATUS_TONES: Record<CampaignInvite["status"], "green" | "amber" | "default"> = {
   accepted: "green",
@@ -39,7 +40,7 @@ export default function InviteManager({ campaignId }: { campaignId: string }) {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await inviteClipper(campaignId, identifier);
+      const res = await call(inviteClipper(campaignId, identifier));
       setMessage({ tone: "ok", text: res.message });
       setIdentifier("");
       await refresh();
@@ -55,7 +56,7 @@ export default function InviteManager({ campaignId }: { campaignId: string }) {
 
   async function handleRevoke(id: string) {
     try {
-      await revokeInvite(id);
+      await call(revokeInvite(id));
       await refresh();
     } catch (err) {
       setMessage({

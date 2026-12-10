@@ -6,6 +6,7 @@ import { ProgressBar } from "./ui";
 import { PlatformChips, chipCls } from "./campaign-meta";
 import { paidProgress, type CampaignOverview } from "@/lib/campaign-overview-math";
 import { joinCampaign } from "@/lib/eligibility";
+import { call } from "@/lib/action-result";
 import { formatCompact, formatMoney } from "@/lib/format";
 import type { Campaign } from "@/lib/types";
 
@@ -83,7 +84,7 @@ function JoinButton({ campaignId, onJoined }: { campaignId: string; onJoined: ()
     setJoining(true);
     setError(null);
     try {
-      await joinCampaign(campaignId);
+      await call(joinCampaign(campaignId));
       onJoined();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not join campaign.");

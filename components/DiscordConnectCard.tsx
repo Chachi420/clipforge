@@ -6,6 +6,7 @@ import { DiscordLogo } from "@/components/DiscordLogo";
 import { createClient } from "@/lib/supabase/client";
 import { recheckDiscordMembership } from "@/lib/actions";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
+import { call } from "@/lib/action-result";
 
 /**
  * Discord link status + actions. Clippers must link Discord and be in the
@@ -51,7 +52,7 @@ export default function DiscordConnectCard({
     setBusy("check");
     setMsg(null);
     try {
-      const s = await recheckDiscordMembership();
+      const s = await call(recheckDiscordMembership());
       setMsg(s.inGuild ? "You're in the server — you can post clips." : "We can't see you in the server yet.");
       router.refresh();
     } catch (e: any) {

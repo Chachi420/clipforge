@@ -10,6 +10,7 @@ import { joinCampaign, type EligibilityCheck } from "@/lib/eligibility";
 import { CAMPAIGN_STATUS_LABELS, PAYOUT_METHOD_LABELS, type Bounty, type Campaign, type Clip, type PayoutCycle } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
 import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
+import { call } from "@/lib/action-result";
 
 /** "Need 5K followers — your biggest verified account has 2.1K…" */
 function missingMessage(e: EligibilityCheck): string {
@@ -47,7 +48,7 @@ export default function CampaignDetail({
     setJoining(true);
     setJoinError(null);
     try {
-      await joinCampaign(campaign.id);
+      await call(joinCampaign(campaign.id));
       setJoined(true);
     } catch (e: any) {
       setJoinError(e.message ?? "Could not join campaign.");

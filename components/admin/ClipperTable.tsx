@@ -6,6 +6,7 @@ import { Ban, RotateCcw, Search } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState } from "@/components/ui";
 import { setClipperStatus, type AdminClipper } from "@/lib/admin-actions";
 import { formatMoney } from "@/lib/format";
+import { call } from "@/lib/action-result";
 
 export default function ClipperTable({ initial }: { initial: AdminClipper[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export default function ClipperTable({ initial }: { initial: AdminClipper[] }) {
     setBusy(id);
     setError(null);
     try {
-      await setClipperStatus(id, status);
+      await call(setClipperStatus(id, status));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Action failed.");

@@ -29,6 +29,7 @@ import {
   Style,
 } from "./ui";
 import { PAYOUT_METHOD_LABELS, PLATFORM_LABELS, type Platform, type PayoutMethod } from "../types";
+import { call } from "../action-result";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -341,7 +342,7 @@ async function doJoin(_uid: string, campaign: string) {
   const c = await resolveCampaignId(campaign);
   if (!c) return note("Campaign not found. Use `/campaigns` to pick one.");
   const { joinCampaign } = await actions();
-  await joinCampaign(c.id);
+  await call(joinCampaign(c.id));
   return note(`✅ You joined **${c.name}**. Post clips with \`/submit\` (or on the website).`, [
     row(linkButton("Campaign details", site("/dashboard/campaigns"))),
   ]);
@@ -353,7 +354,7 @@ async function cmdSubmit(_uid: string, campaign: string, links: string) {
   const urls = links.split(/[\s,]+/).map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u));
   if (urls.length === 0) return note("Paste at least one full post link (https://…).");
   const { uploadClips } = await actions();
-  const res = await uploadClips(c.id, urls);
+  const res = await call(uploadClips(c.id, urls));
   return note(
     `✅ ${res.inserted} clip${res.inserted === 1 ? "" : "s"} submitted to **${c.name}**.` +
       (res.heldForReview > 0
@@ -443,7 +444,7 @@ async function cmdAccounts(uid: string) {
 
 async function cmdConnect(platform: string, handle: string) {
   const { connectSocialAccount } = await actions();
-  const { verificationCode } = await connectSocialAccount(platform as Platform, handle);
+  const { verificationCode } = await call(connectSocialAccount(platform as Platform, handle));
   const acctId = await findAccountId(platform, handle);
   return note(
     `Add this code to your ${PLATFORM_LABELS[platform as Platform] ?? platform} bio: **\`${verificationCode}\`**\n` +
@@ -485,7 +486,7 @@ async function cmdPayouts(uid: string) {
 
 async function cmdAddPayout(type: PayoutMethod, identifier: string) {
   const { addPaymentMethod } = await actions();
-  await addPaymentMethod(type, identifier);
+  await call(addPaymentMethod(type, identifier));
   return note(`✅ ${PAYOUT_METHOD_LABELS[type] ?? type} added. See all with \`/payout-method list\`.`);
 }
 
@@ -788,7 +789,7 @@ async function runComponent(i: Interaction, du: DiscordUser, cid: string) {
   if (parts[0] === "verify") {
     return asLinked(du, async (uid) => {
       const { verifySocialAccount } = await actions();
-      const r = await verifySocialAccount(parts[1]);
+      const r = await call(verifySocialAccount(parts[1]));
       if (r.ok) {
         await syncMemberRoles(uid).catch(() => {});
         return note("✅ Account verified — you can now post clips from it.");
@@ -801,14 +802,14 @@ async function runComponent(i: Interaction, du: DiscordUser, cid: string) {
   if (cid === "pay:default" && value) {
     return asLinked(du, async () => {
       const { setDefaultPaymentMethod } = await actions();
-      await setDefaultPaymentMethod(value);
+      await call(setDefaultPaymentMethod(value));
       return note("⭐ Default payout method updated.");
     });
   }
   if (cid === "pay:remove" && value) {
     return asLinked(du, async () => {
       const { deletePaymentMethod } = await actions();
-      await deletePaymentMethod(value);
+      await call(deletePaymentMethod(value));
       return note("Payout method removed.");
     });
   }
@@ -818,8 +819,8 @@ async function runComponent(i: Interaction, du: DiscordUser, cid: string) {
     return asLinked(du, async (uid) => {
       await requireExistingBrand(uid);
       const b = await brandActs();
-      if (parts[1] === "pause") await b.pauseCampaign(parts[2]);
-      else await b.resumeCampaign(parts[2]);
+      if (parts[1] === "pause") await call(b.pauseCampaign(parts[2]));
+      else await call(b.resumeCampaign(parts[2]));
       return withStatus(i, parts[1] === "pause" ? "⏸️ Paused" : "▶️ Resumed");
     });
   }
@@ -831,7 +832,7 @@ async function runComponent(i: Interaction, du: DiscordUser, cid: string) {
       const [, kind, act, id] = parts;
       const by = du.global_name || du.username;
       if (kind === "clip") {
-        await a.reviewClip(id, act === "approve" ? "approve" : "reject");
+        await call(a.reviewClip(id, act === "approve" ? "approve" : "reject"));
         return withStatus(i, `${act === "approve" ? "✅ Approved" : "✖️ Rejected"} by ${by}`);
       }
       if (kind === "acct") {
@@ -839,27 +840,27 @@ async function runComponent(i: Interaction, du: DiscordUser, cid: string) {
           const raw = modalValue(i, "followers").replace(/[,\s_]/g, "");
           const n = Number(raw);
           if (!Number.isFinite(n) || n < 0) throw new Error("Enter the follower count as a number.");
-          await a.approveAccount(id, n);
+          await call(a.approveAccount(id, n));
           return withStatus(i, `✅ Verified (${num(n)} followers) by ${by}`);
         }
-        await a.rejectAccount(id);
+        await call(a.rejectAccount(id));
         return withStatus(i, `✖️ Rejected by ${by}`);
       }
       if (kind === "camp") {
         if (act === "approve") {
-          await a.approveCampaign(id);
+          await call(a.approveCampaign(id));
           return withStatus(i, `✅ Live — approved by ${by}`);
         }
-        await a.rejectCampaign(id, modalValue(i, "reason"));
+        await call(a.rejectCampaign(id, modalValue(i, "reason")));
         return withStatus(i, `✖️ Rejected by ${by}`);
       }
       if (kind === "pay") {
-        await a.markPayoutPaid(id);
+        await call(a.markPayoutPaid(id));
         return withStatus(i, `💸 Marked paid by ${by}`);
       }
       if (kind === "brq") {
-        if (act === "approve") await a.approveBrandRequest(id);
-        else await a.rejectBrandRequest(id);
+        if (act === "approve") await call(a.approveBrandRequest(id));
+        else await call(a.rejectBrandRequest(id));
         return withStatus(i, `${act === "approve" ? "✅ Approved" : "✖️ Rejected"} by ${by}`);
       }
       throw new Error("Unknown admin action.");

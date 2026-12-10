@@ -7,6 +7,7 @@ import { PLATFORM_LABELS, PAYOUT_METHOD_LABELS, type Platform, type PayoutMethod
 import EligibilitySection, { emptyEligibility, type EligibilityState } from "./EligibilitySection";
 import CoverUrlField from "./CoverUrlField";
 import ContentRequirementsSection, { emptyContentRequirements, type ContentRequirementsState } from "./ContentRequirementsSection";
+import { call } from "@/lib/action-result";
 
 const CATEGORIES = ["Music", "Lifestyle", "Tech", "Education", "Other"] as const;
 const TYPES: { value: CampaignBriefInput["type"]; label: string }[] = [
@@ -63,7 +64,7 @@ export default function CampaignBriefForm() {
 
     setSubmitting(true);
     try {
-      const { slug } = await createCampaignBrief({
+      const { slug } = await call(createCampaignBrief({
         name: n,
         coverUrl: coverUrl.trim() || null,
         category,
@@ -90,7 +91,7 @@ export default function CampaignBriefForm() {
         sourceMaterialUrl: content.sourceMaterialUrl.trim() || null,
         minClipsExpected: Number(content.minClipsExpected) || 1,
         requiresPreapproval: content.requiresPreapproval,
-      });
+      }));
       router.push(`/brand/campaigns/${slug}`);
     } catch (e: any) {
       setError(e.message ?? "Failed to submit the brief.");

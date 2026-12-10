@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Badge, Button, Card, inputCls } from "@/components/ui";
 import { createApiKey, revokeApiKey, type ApiKeyRow } from "@/lib/api-key-actions";
 import type { KeyRole } from "@/lib/api-keys";
+import { call } from "@/lib/action-result";
 
 const COPY: Record<KeyRole, { server: string; body: string; placeholder: string }> = {
   clipper: {
@@ -95,7 +96,7 @@ export default function AgentAccessCard({ initialKeys, role = "clipper" }: { ini
     setBusy(true);
     setError(null);
     try {
-      const { key, row } = await createApiKey(name, role);
+      const { key, row } = await call(createApiKey(name, role));
       setKeys((k) => [row, ...k]);
       setNewKey(key);
       setName("");
@@ -110,7 +111,7 @@ export default function AgentAccessCard({ initialKeys, role = "clipper" }: { ini
     if (!confirm("Revoke this key? Any agent using it will lose access immediately.")) return;
     setError(null);
     try {
-      await revokeApiKey(id);
+      await call(revokeApiKey(id));
       setKeys((k) => k.filter((x) => x.id !== id));
     } catch (e: any) {
       setError(e.message ?? "Could not revoke the key.");

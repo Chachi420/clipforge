@@ -10,6 +10,7 @@ import {
   rejectBrandRequest,
   type PendingBrandRequest,
 } from "@/lib/admin-actions";
+import { call, type ActionResult } from "@/lib/action-result";
 
 const BUDGET_LABELS: Record<string, string> = {
   under_1k: "Under $1k/mo",
@@ -25,11 +26,11 @@ export default function BrandRequestQueue({ initial }: { initial: PendingBrandRe
   const [rejecting, setRejecting] = useState<{ id: string; company: string } | null>(null);
   const router = useRouter();
 
-  async function act(id: string, fn: (id: string) => Promise<void>) {
+  async function act(id: string, fn: (id: string) => Promise<ActionResult<void>>) {
     setBusy(id);
     setError(null);
     try {
-      await fn(id);
+      await call(fn(id));
       setItems((xs) => xs.filter((x) => x.id !== id));
       router.refresh();
     } catch (e: any) {

@@ -1,5 +1,7 @@
 "use server";
 
+
+import { attempt } from "./action-result";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
@@ -132,7 +134,7 @@ export interface CampaignBriefInput {
 }
 
 /** Sales-led brief: creates the campaign as status='pending' for admin review. */
-export async function createCampaignBrief(input: CampaignBriefInput) {
+async function createCampaignBrief__impl(input: CampaignBriefInput) {
   const { supabase, brandId } = await requireBrand();
   const name = input.name.trim();
   if (name.length < 3) throw new Error("Give the campaign a name (3+ characters).");
@@ -268,7 +270,7 @@ export interface CampaignSettingsPatch {
 }
 
 /** Brand edits settings on their own campaign (pending or live). */
-export async function updateCampaignSettings(campaignId: string, patch: CampaignSettingsPatch) {
+async function updateCampaignSettings__impl(campaignId: string, patch: CampaignSettingsPatch) {
   const { supabase, brandId } = await requireBrand();
   const id = await ownCampaign(supabase, brandId, campaignId);
   const update: Record<string, any> = {};
@@ -343,7 +345,7 @@ export async function updateCampaignSettings(campaignId: string, patch: Campaign
   revalidatePath("/brand", "layout");
 }
 
-export async function pauseCampaign(campaignId: string) {
+async function pauseCampaign__impl(campaignId: string) {
   const { supabase, brandId } = await requireBrand();
   const id = await ownCampaign(supabase, brandId, campaignId);
   const { error } = await supabase
@@ -370,7 +372,7 @@ async function accruedPayouts(campaignId: string): Promise<number> {
   return (data ?? []).reduce((s: number, p: any) => s + Number(p.estimated_amount ?? 0), 0);
 }
 
-export async function resumeCampaign(campaignId: string) {
+async function resumeCampaign__impl(campaignId: string) {
   const { supabase, brandId } = await requireBrand();
   const id = await ownCampaign(supabase, brandId, campaignId);
   // 0 days = ended (time or budget ran out). Resuming would make it "active"
@@ -412,7 +414,7 @@ export interface TopupRequestInput {
  * records it in brand_topups via a signed email link. Nothing is written to
  * brand_topups here — the ledger only changes through the admin flow.
  */
-export async function requestTopup(input: TopupRequestInput) {
+async function requestTopup__impl(input: TopupRequestInput) {
   const { brandId, brand } = await requireBrand();
   const amount = input.amount;
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -487,7 +489,7 @@ async function ownBounty(supabase: any, brandId: string, bountyId: string) {
   return bountyId;
 }
 
-export async function createBounty(
+async function createBounty__impl(
   campaignId: string,
   input: { name: string; ratePer100k: number; requirements?: string; budgetCap?: number | null }
 ) {
@@ -508,7 +510,7 @@ export async function createBounty(
   revalidatePath("/brand", "layout");
 }
 
-export async function toggleBounty(bountyId: string, isActive: boolean) {
+async function toggleBounty__impl(bountyId: string, isActive: boolean) {
   const { supabase, brandId } = await requireBrand();
   const id = await ownBounty(supabase, brandId, bountyId);
   const { error } = await supabase.from("bounties").update({ is_active: isActive }).eq("id", id);
@@ -516,7 +518,7 @@ export async function toggleBounty(bountyId: string, isActive: boolean) {
   revalidatePath("/brand", "layout");
 }
 
-export async function deleteBounty(bountyId: string) {
+async function deleteBounty__impl(bountyId: string) {
   const { supabase, brandId } = await requireBrand();
   const id = await ownBounty(supabase, brandId, bountyId);
   const { error } = await supabase.from("bounties").delete().eq("id", id);
@@ -526,7 +528,7 @@ export async function deleteBounty(bountyId: string) {
 
 // ---------- brand profile ----------
 
-export async function updateBrandProfile(input: {
+async function updateBrandProfile__impl(input: {
   name: string;
   logoUrl?: string;
   contactEmail?: string;
@@ -558,7 +560,7 @@ export interface BrandRequestInput {
 const BUDGET_RANGES = ["under_1k", "1k_5k", "5k_25k", "25k_plus"];
 
 /** Signed-in user requests brand access. One request per user (upsert). */
-export async function requestBrandAccess(input: BrandRequestInput) {
+async function requestBrandAccess__impl(input: BrandRequestInput) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/brand/login");
@@ -622,7 +624,7 @@ export async function getMyBrandRequest() {
  * own display name separately, then mark onboarding complete. The modal
  * only appears when brands.onboarding_completed is false.
  */
-export async function completeBrandOnboarding(brandName: string, userName: string) {
+async function completeBrandOnboarding__impl(brandName: string, userName: string) {
   const { supabase, brandId } = await requireBrand();
   const cleanBrand = brandName.trim();
   const cleanUser = userName.trim();
@@ -644,4 +646,52 @@ export async function completeBrandOnboarding(brandName: string, userName: strin
   if (profileError) throw new Error(profileError.message);
 
   revalidatePath("/brand");
+}
+
+// ── Client-facing wrappers ──────────────────────────────────
+// Failures come back as data (see lib/action-result.ts) so the real
+// message survives production builds. Callers: `await call(action(...))`.
+
+export async function createCampaignBrief(...args: Parameters<typeof createCampaignBrief__impl>) {
+  return attempt(() => createCampaignBrief__impl(...args));
+}
+
+export async function updateCampaignSettings(...args: Parameters<typeof updateCampaignSettings__impl>) {
+  return attempt(() => updateCampaignSettings__impl(...args));
+}
+
+export async function pauseCampaign(...args: Parameters<typeof pauseCampaign__impl>) {
+  return attempt(() => pauseCampaign__impl(...args));
+}
+
+export async function resumeCampaign(...args: Parameters<typeof resumeCampaign__impl>) {
+  return attempt(() => resumeCampaign__impl(...args));
+}
+
+export async function requestTopup(...args: Parameters<typeof requestTopup__impl>) {
+  return attempt(() => requestTopup__impl(...args));
+}
+
+export async function createBounty(...args: Parameters<typeof createBounty__impl>) {
+  return attempt(() => createBounty__impl(...args));
+}
+
+export async function toggleBounty(...args: Parameters<typeof toggleBounty__impl>) {
+  return attempt(() => toggleBounty__impl(...args));
+}
+
+export async function deleteBounty(...args: Parameters<typeof deleteBounty__impl>) {
+  return attempt(() => deleteBounty__impl(...args));
+}
+
+export async function updateBrandProfile(...args: Parameters<typeof updateBrandProfile__impl>) {
+  return attempt(() => updateBrandProfile__impl(...args));
+}
+
+export async function requestBrandAccess(...args: Parameters<typeof requestBrandAccess__impl>) {
+  return attempt(() => requestBrandAccess__impl(...args));
+}
+
+export async function completeBrandOnboarding(...args: Parameters<typeof completeBrandOnboarding__impl>) {
+  return attempt(() => completeBrandOnboarding__impl(...args));
 }

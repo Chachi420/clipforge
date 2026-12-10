@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState } from "@/components/ui";
 import { updateUserRole, type AdminUser } from "@/lib/admin-actions";
+import { call } from "@/lib/action-result";
 
 const ROLES = ["clipper", "brand"] as const;
 
@@ -26,7 +27,7 @@ export default function UserTable({ initial }: { initial: AdminUser[] }) {
     setBusy(id);
     setError(null);
     try {
-      await updateUserRole(id, role);
+      await call(updateUserRole(id, role));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Role change failed.");

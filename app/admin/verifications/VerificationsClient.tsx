@@ -5,6 +5,7 @@ import { Check, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, PlatformDot, inputCls } from "@/components/ui";
 import { approveAccount, rejectAccount, type PendingVerification } from "@/lib/admin-actions";
 import { PLATFORM_LABELS } from "@/lib/types";
+import { call } from "@/lib/action-result";
 
 export default function VerificationsClient({ initial }: { initial: PendingVerification[] }) {
   const [counts, setCounts] = useState<Record<string, string>>({});
@@ -21,7 +22,7 @@ export default function VerificationsClient({ initial }: { initial: PendingVerif
     setBusy(id);
     setError(null);
     try {
-      await approveAccount(id, Math.floor(n));
+      await call(approveAccount(id, Math.floor(n)));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Approve failed.");
@@ -35,7 +36,7 @@ export default function VerificationsClient({ initial }: { initial: PendingVerif
     setBusy(id);
     setError(null);
     try {
-      await rejectAccount(id);
+      await call(rejectAccount(id));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Reject failed.");

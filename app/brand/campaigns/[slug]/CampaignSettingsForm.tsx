@@ -15,6 +15,7 @@ import ContentRequirementsSection, {
 } from "@/components/brand/ContentRequirementsSection";
 import CoverUrlField from "@/components/brand/CoverUrlField";
 import { PLATFORM_LABELS, type BrandCampaign, type EligibilityType, type Platform } from "@/lib/types";
+import { call } from "@/lib/action-result";
 
 const PLATFORMS: Platform[] = ["instagram", "youtube"];
 
@@ -106,7 +107,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       requiresPreapproval: content.requiresPreapproval,
     };
     try {
-      await updateCampaignSettings(campaign.id, patch);
+      await call(updateCampaignSettings(campaign.id, patch));
       setMessage({ tone: "ok", text: "Settings saved." });
       router.refresh();
     } catch (err) {

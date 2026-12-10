@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui";
 import { pauseCampaign, resumeCampaign } from "@/lib/brand-actions";
 import type { CampaignStatus } from "@/lib/types";
+import { call } from "@/lib/action-result";
 
 export default function PauseResumeButton({
   campaignId,
@@ -23,8 +24,8 @@ export default function PauseResumeButton({
     setBusy(true);
     setError(null);
     try {
-      if (status === "active") await pauseCampaign(campaignId);
-      else await resumeCampaign(campaignId);
+      if (status === "active") await call(pauseCampaign(campaignId));
+      else await call(resumeCampaign(campaignId));
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Action failed.");

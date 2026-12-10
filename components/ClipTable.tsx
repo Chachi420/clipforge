@@ -7,6 +7,7 @@ import { Badge, Button, Card, Dialog, EmptyState, PlatformDot, inputCls } from "
 import { PLATFORM_LABELS, type Clip, type Platform, type TrackingStatus } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
 import { deleteClip } from "@/lib/actions";
+import { call } from "@/lib/action-result";
 
 const PAGE_SIZE = 20;
 const PLATFORMS: Platform[] = ["tiktok", "instagram", "youtube", "x"];
@@ -239,7 +240,7 @@ function ClipDetailDialog({ clip, onClose }: { clip: Clip; onClose: () => void }
     setDeleting(true);
     setDeleteError(null);
     try {
-      await deleteClip(clip.id);
+      await call(deleteClip(clip.id));
       onClose();
       router.refresh();
     } catch (e: any) {

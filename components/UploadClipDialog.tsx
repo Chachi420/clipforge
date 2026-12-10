@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Dialog, inputCls } from "./ui";
 import { uploadClips } from "@/lib/actions";
+import { call } from "@/lib/action-result";
 
 export default function UploadClipDialog({
   campaignId, campaignName, onClose,
@@ -20,7 +21,7 @@ export default function UploadClipDialog({
     setSaving(true);
     setError(null);
     try {
-      const { inserted, heldForReview } = await uploadClips(campaignId, urls);
+      const { inserted, heldForReview } = await call(uploadClips(campaignId, urls));
       setDone({ inserted, heldForReview });
     } catch (e: any) {
       setError(e.message ?? "Upload failed.");
