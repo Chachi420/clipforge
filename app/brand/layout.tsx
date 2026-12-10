@@ -28,7 +28,7 @@ export default async function BrandLayout({ children }: { children: React.ReactN
             brand={{ name: "Your brand", contactEmail: "brand@example.com", logoUrl: "" }}
           />
         </div>
-        <main className="min-w-0 flex-1 pb-28 lg:pb-0">
+        <main className="min-w-0 flex-1">
           <BrandMobileNav />
           {children}
         </main>
@@ -59,7 +59,7 @@ export default async function BrandLayout({ children }: { children: React.ReactN
       <div className="hidden lg:block">
         <BrandSidebar brand={brand} />
       </div>
-      <main className="min-w-0 flex-1 pb-28 lg:pb-0">
+      <main className="min-w-0 flex-1">
         <BrandMobileNav />
         {children}
       </main>
