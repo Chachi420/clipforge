@@ -9,7 +9,8 @@
 -- recorded and guessing "now" would pay views gathered long after they
 -- stopped. They are not closed until a date is set. The query at the end lists
 -- the ones with clips to pay; set each with
---   update campaigns set ended_at = '2026-01-31' where id = '...';
+--   update campaigns set ended_at = '2026-01-31 23:59+00' where id = '...';
+-- (a bare date means midnight at its start and would drop that day).
 --
 -- Additive. Run it BEFORE deploying the code that reads ended_at.
 -- Safe to re-run.
