@@ -53,6 +53,8 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
         status={campaign.status}
         brandName={brandName}
         brandBalance={brandBalance}
+        brandId={campaign.brandId ?? null}
+        budgetCap={campaign.budgetCap ?? null}
       />
 
       {campaign.coverUrl && (

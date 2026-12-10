@@ -3,7 +3,7 @@ import TopupRecorder from "@/components/admin/TopupRecorder";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminBillingPage() {
+export default async function AdminBillingPage({ searchParams }: { searchParams?: { brand?: string } }) {
   const [brands, topups] = await Promise.all([getAllBrands(), getRecentTopups()]);
   return (
     <div className="space-y-6 px-4 py-6 sm:px-8 sm:py-8">
@@ -14,7 +14,7 @@ export default async function AdminBillingPage() {
           automated payments in v1.
         </p>
       </div>
-      <TopupRecorder brands={brands} initial={topups} />
+      <TopupRecorder brands={brands} initial={topups} initialBrandId={searchParams?.brand ?? ""} />
     </div>
   );
 }

@@ -239,6 +239,34 @@ export async function getPendingCampaigns(): Promise<PendingCampaign[]> {
   }));
 }
 
+/** Wallet balance for many brands in three queries (same math as
+ *  getBrandBalance). Brands with no top-ups or payouts come back as 0. */
+async function getBrandBalances(
+  db: ReturnType<typeof adminDb>,
+  brandIds: string[]
+): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  if (brandIds.length === 0) return out;
+  for (const id of brandIds) out[id] = 0;
+  const { data: topups } = await db.from("brand_topups").select("brand_id, amount").in("brand_id", brandIds);
+  for (const t of (topups ?? []) as any[]) out[t.brand_id] = (out[t.brand_id] ?? 0) + Number(t.amount ?? 0);
+  const { data: cycles } = await db
+    .from("payout_cycles")
+    .select("id, campaigns!inner(brand_id)")
+    .in("campaigns.brand_id", brandIds);
+  const brandByCycle: Record<string, string> = {};
+  for (const c of (cycles ?? []) as any[]) if (c.campaigns?.brand_id) brandByCycle[c.id] = c.campaigns.brand_id;
+  const cycleIds = Object.keys(brandByCycle);
+  if (cycleIds.length > 0) {
+    const { data: payouts } = await db.from("payouts").select("cycle_id, estimated_amount").in("cycle_id", cycleIds);
+    for (const p of (payouts ?? []) as any[]) {
+      const b = brandByCycle[p.cycle_id];
+      if (b) out[b] = (out[b] ?? 0) - Number(p.estimated_amount ?? 0);
+    }
+  }
+  return out;
+}
+
 /** Brand wallet balance with the service-role client (bypasses RLS):
  *  funded = sum(brand_topups.amount); spent = sum(payouts.estimated_amount)
  *  across the brand's payout cycles. */
@@ -426,12 +454,54 @@ export async function getRecentTopups(limit = 50): Promise<BrandTopupRow[]> {
 }
 
 /** All brands (for admin selectors). */
-export async function getAllBrands(): Promise<{ id: string; name: string }[]> {
+export interface BrandOption {
+  id: string;
+  name: string;
+  /** Owner's sign-in email — what tells two same-named brands apart. */
+  ownerEmail: string;
+  contactEmail: string;
+  campaignCount: number;
+  pendingCampaigns: number;
+  balance: number;
+  createdAt: string;
+}
+
+/** All brands (for admin selectors), with enough detail to tell
+ *  same-named brands apart. */
+export async function getAllBrands(): Promise<BrandOption[]> {
   await requireAdmin();
   const db = adminDb();
-  const { data, error } = await db.from("brands").select("id, name").order("name");
+  const { data, error } = await db
+    .from("brands")
+    .select("id, name, contact_email, owner_id, created_at")
+    .order("name");
   if (error) throw new Error(error.message);
-  return (data ?? []).map((r: any) => ({ id: r.id, name: r.name }));
+  const rows = (data ?? []) as any[];
+  const ids = rows.map((r) => r.id);
+  const ownerIds = [...new Set(rows.map((r) => r.owner_id).filter(Boolean))];
+  const [owners, campaigns, balances] = await Promise.all([
+    ownerIds.length ? db.from("profiles").select("id, email").in("id", ownerIds) : Promise.resolve({ data: [] as any[] }),
+    ids.length ? db.from("campaigns").select("brand_id, status").in("brand_id", ids) : Promise.resolve({ data: [] as any[] }),
+    getBrandBalances(db, ids),
+  ]);
+  const emailByOwner: Record<string, string> = {};
+  for (const o of (owners.data ?? []) as any[]) emailByOwner[o.id] = o.email ?? "";
+  const campCount: Record<string, number> = {};
+  const pendingCount: Record<string, number> = {};
+  for (const c of (campaigns.data ?? []) as any[]) {
+    campCount[c.brand_id] = (campCount[c.brand_id] ?? 0) + 1;
+    if (c.status === "pending") pendingCount[c.brand_id] = (pendingCount[c.brand_id] ?? 0) + 1;
+  }
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    ownerEmail: emailByOwner[r.owner_id] ?? "",
+    contactEmail: r.contact_email ?? "",
+    campaignCount: campCount[r.id] ?? 0,
+    pendingCampaigns: pendingCount[r.id] ?? 0,
+    balance: balances[r.id] ?? 0,
+    createdAt: (r.created_at ?? "").slice(0, 10),
+  }));
 }
 
 export interface AdminOverview {
@@ -1251,7 +1321,10 @@ export interface AdminCampaign {
   platformTakeRate: number | null;
   budgetCap: number | null;
   platforms: string[];
+  brandId: string | null;
   brandName: string;
+  /** Brand wallet balance; approval needs it above $0. */
+  brandBalance: number | null;
   clipCount: number;
   createdAt: string;
 }
@@ -1293,6 +1366,12 @@ export async function getAdminCampaigns(statusFilter?: string): Promise<AdminCam
   const { data: clips } = await db.from("clips").select("campaign_id").in("campaign_id", ids);
   const clipCount: Record<string, number> = {};
   for (const c of (clips ?? []) as any[]) clipCount[c.campaign_id] = (clipCount[c.campaign_id] ?? 0) + 1;
+  let balances: Record<string, number> = {};
+  try {
+    balances = await getBrandBalances(db, brandIds as string[]);
+  } catch {
+    /* informational; approveCampaign re-checks the balance */
+  }
   return rows.map((r: any) => ({
     id: r.id,
     slug: r.slug,
@@ -1304,7 +1383,9 @@ export async function getAdminCampaigns(statusFilter?: string): Promise<AdminCam
     platformTakeRate: takeById[r.id] ?? null,
     budgetCap: r.budget_cap != null ? Number(r.budget_cap) : null,
     platforms: r.platforms ?? [],
+    brandId: r.brand_id ?? null,
     brandName: (r.brand_id && brandNameById[r.brand_id]) || "—",
+    brandBalance: r.brand_id && balances[r.brand_id] != null ? balances[r.brand_id] : null,
     clipCount: clipCount[r.id] ?? 0,
     createdAt: (r.created_at ?? "").slice(0, 10),
   }));

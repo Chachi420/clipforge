@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, X } from "lucide-react";
+import { Check, Wallet, X } from "lucide-react";
 import { Button, Dialog, Field } from "@/components/ui";
 import { approveCampaign, rejectCampaign } from "@/lib/admin-actions";
 import { call } from "@/lib/action-result";
+import TopupDialog from "./TopupDialog";
 
 /** Approve / reject controls on the admin campaign detail view.
  *  Only pending briefs need a decision; every other status renders nothing. */
@@ -15,6 +15,8 @@ export default function CampaignDetailActions({
   status,
   brandName,
   brandBalance,
+  brandId,
+  budgetCap,
 }: {
   campaignId: string;
   campaignName: string;
@@ -22,11 +24,15 @@ export default function CampaignDetailActions({
   brandName?: string;
   /** null = unknown (balance lookup failed); approval re-checks server-side. */
   brandBalance?: number | null;
+  brandId?: string | null;
+  budgetCap?: number | null;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  const [toppingUp, setToppingUp] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const router = useRouter();
 
   if (status !== "pending") return null;
@@ -65,11 +71,19 @@ export default function CampaignDetailActions({
       {error && (
         <p className="rounded-md bg-status-error/10 px-4 py-2.5 text-sm text-status-error">{error}</p>
       )}
+      {notice && (
+        <p className="rounded-md bg-status-success/10 px-4 py-2.5 text-sm text-status-success">{notice}</p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-ink-soft">This brief is awaiting approval:</span>
         <Button onClick={() => setRejecting(true)} disabled={busy} variant="outline" className="!px-3 !py-1.5 text-xs !text-status-error !border-status-error/30 hover:!bg-status-error/10">
           <X size={14} /> Reject
         </Button>
+        {brandId && (
+          <Button onClick={() => { setError(null); setToppingUp(true); }} variant="outline" className="!px-3 !py-1.5 text-xs">
+            <Wallet size={14} /> Top up
+          </Button>
+        )}
         <Button onClick={handleApprove} disabled={busy || unfunded} className="!px-3 !py-1.5 text-xs">
           <Check size={14} /> {busy ? "…" : "Approve"}
         </Button>
@@ -79,14 +93,26 @@ export default function CampaignDetailActions({
           {brandName ?? "Brand"} balance: <span className="font-semibold">${brandBalance.toFixed(2)}</span>
           {unfunded && (
             <>
-              {" "}· A campaign can&apos;t go live until the brand has funds.{" "}
-              <Link href="/admin/billing" className="font-medium underline">
-                Record a top-up in Billing
-              </Link>
-              , then approve.
+              {" "}· A campaign can&apos;t go live until the brand has funds. Use{" "}
+              <span className="font-medium">Top up</span> to record their payment and approve in one step.
             </>
           )}
         </p>
+      )}
+      {toppingUp && brandId && (
+        <TopupDialog
+          brandId={brandId}
+          brandName={brandName ?? "this brand"}
+          balance={brandBalance ?? null}
+          suggestedAmount={budgetCap}
+          campaign={{ id: campaignId, name: campaignName, status }}
+          onClose={() => setToppingUp(false)}
+          onDone={(msg) => {
+            setToppingUp(false);
+            setNotice(msg);
+            router.refresh();
+          }}
+        />
       )}
       {rejecting && (
         <Dialog

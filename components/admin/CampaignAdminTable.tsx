@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, X, Pencil } from "lucide-react";
+import { Check, X, Pencil, Wallet } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState, Field, PlatformDot } from "@/components/ui";
 import { approveCampaign, rejectCampaign, updateCampaignRate, updateCampaignTakeRate, type AdminCampaign } from "@/lib/admin-actions";
 import { PLATFORM_LABELS } from "@/lib/types";
 import { formatMoney } from "@/lib/format";
 import { call } from "@/lib/action-result";
+import TopupDialog from "./TopupDialog";
 
 const STATUS_TONE: Record<string, "green" | "amber" | "red" | "blue" | undefined> = {
   active: "green",
@@ -31,11 +32,14 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
   const [takeValue, setTakeValue] = useState("");
   const [rejecting, setRejecting] = useState<{ id: string; name: string } | null>(null);
   const [reason, setReason] = useState("");
+  const [toppingUp, setToppingUp] = useState<AdminCampaign | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const router = useRouter();
 
   async function handleApprove(id: string) {
     setBusy(id);
     setError(null);
+    setNotice(null);
     try {
       await call(approveCampaign(id));
       router.refresh();
@@ -108,6 +112,9 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
       {error && (
         <p className="rounded-md bg-status-error/10 px-4 py-2.5 text-sm text-status-error">{error}</p>
       )}
+      {notice && (
+        <p className="rounded-md bg-status-success/10 px-4 py-2.5 text-sm text-status-success">{notice}</p>
+      )}
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1000px] text-left text-sm">
@@ -137,7 +144,16 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
                       <Badge>{TYPE_LABELS[c.type] ?? c.type}</Badge>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-ink-soft">{c.brandName}</td>
+                  <td className="px-4 py-3">
+                    <div className="text-ink-soft">{c.brandName}</div>
+                    {c.brandBalance != null && (
+                      <div
+                        className={`mt-0.5 text-xs ${c.brandBalance <= 0 ? "font-semibold text-status-warning" : "text-ink-faint"}`}
+                      >
+                        Balance {formatMoney(c.brandBalance)}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     <Badge tone={STATUS_TONE[c.status]}>{c.status}</Badge>
                   </td>
@@ -234,6 +250,15 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
                       >
                         View
                       </Link>
+                      {c.brandId && (
+                        <Button
+                          onClick={() => { setError(null); setNotice(null); setToppingUp(c); }}
+                          variant="outline"
+                          className="!px-3 !py-1.5 text-xs"
+                        >
+                          <Wallet size={14} /> Top up
+                        </Button>
+                      )}
                       {c.status === "pending" && (
                         <>
                         <Button
@@ -244,7 +269,11 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
                         >
                           <X size={14} /> {busy === c.id ? "…" : "Reject"}
                         </Button>
-                        <Button onClick={() => handleApprove(c.id)} disabled={busy === c.id} className="!px-3 !py-1.5 text-xs">
+                        <Button
+                          onClick={() => handleApprove(c.id)}
+                          disabled={busy === c.id || (c.brandBalance != null && c.brandBalance <= 0)}
+                          className="!px-3 !py-1.5 text-xs"
+                        >
                           <Check size={14} /> {busy === c.id ? "…" : "Approve"}
                         </Button>
                         </>
@@ -258,8 +287,24 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
         </div>
       </Card>
       <p className="text-xs text-ink-faint">
-        Approving sets a pending brief live. The pencil edits the pay rate on live, paused, or pending campaigns.
+        Approving sets a pending brief live; the brand needs a balance above $0 first. Top up records funds for that
+        campaign&apos;s own brand. The pencil edits the pay rate on live, paused, or pending campaigns.
       </p>
+      {toppingUp && toppingUp.brandId && (
+        <TopupDialog
+          brandId={toppingUp.brandId}
+          brandName={toppingUp.brandName}
+          balance={toppingUp.brandBalance}
+          suggestedAmount={toppingUp.budgetCap}
+          campaign={{ id: toppingUp.id, name: toppingUp.name, status: toppingUp.status }}
+          onClose={() => setToppingUp(null)}
+          onDone={(msg) => {
+            setToppingUp(null);
+            setNotice(msg);
+            router.refresh();
+          }}
+        />
+      )}
       {rejecting && (
         <Dialog
           title={`Reject “${rejecting.name}”?`}

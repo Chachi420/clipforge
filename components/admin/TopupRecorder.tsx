@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, EmptyState, Field, inputCls } from "@/components/ui";
 import { getAllBrands, getRecentTopups, recordTopup } from "@/lib/admin-actions";
@@ -15,8 +15,41 @@ const METHOD_LABELS: Record<string, string> = {
   wire: "Wire",
 };
 
-export default function TopupRecorder({ brands, initial }: { brands: Brands; initial: Topups }) {
-  const [brandId, setBrandId] = useState("");
+/** Short, stable tag for telling same-named brands apart. */
+function shortId(id: string) {
+  return id.slice(0, 8);
+}
+
+function brandLabel(b: Brands[number], duplicated: boolean) {
+  const bits = [
+    b.ownerEmail || b.contactEmail || "no email",
+    `${b.campaignCount} campaign${b.campaignCount === 1 ? "" : "s"}${b.pendingCampaigns ? ` (${b.pendingCampaigns} pending)` : ""}`,
+    `bal ${formatMoney(b.balance)}`,
+  ];
+  if (duplicated) bits.push(`#${shortId(b.id)}`);
+  return `${b.name} — ${bits.join(" · ")}`;
+}
+
+export default function TopupRecorder({
+  brands,
+  initial,
+  initialBrandId = "",
+}: {
+  brands: Brands;
+  initial: Topups;
+  initialBrandId?: string;
+}) {
+  const [brandId, setBrandId] = useState(brands.some((b) => b.id === initialBrandId) ? initialBrandId : "");
+  const dupNames = useMemo(() => {
+    const seen: Record<string, number> = {};
+    for (const b of brands) {
+      const k = b.name.trim().toLowerCase();
+      seen[k] = (seen[k] ?? 0) + 1;
+    }
+    return new Set(Object.keys(seen).filter((k) => seen[k] > 1));
+  }, [brands]);
+  const selected = brands.find((b) => b.id === brandId) ?? null;
+  const selectedIsDup = selected ? dupNames.has(selected.name.trim().toLowerCase()) : false;
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("");
   const [reference, setReference] = useState("");
@@ -45,7 +78,8 @@ export default function TopupRecorder({ brands, initial }: { brands: Brands; ini
         method: method || undefined,
         reference: reference || undefined,
       }));
-      const brandName = brands.find((b) => b.id === brandId)?.name ?? "brand";
+      const b = brands.find((x) => x.id === brandId);
+      const brandName = b ? `${b.name} (${b.ownerEmail || shortId(b.id)})` : "brand";
       setSuccess(`Recorded ${formatMoney(amt)} top-up for ${brandName}.`);
       setAmount("");
       setMethod("");
@@ -80,7 +114,7 @@ export default function TopupRecorder({ brands, initial }: { brands: Brands; ini
               <option value="">Select a brand…</option>
               {brands.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name}
+                  {brandLabel(b, dupNames.has(b.name.trim().toLowerCase()))}
                 </option>
               ))}
             </select>
@@ -118,6 +152,34 @@ export default function TopupRecorder({ brands, initial }: { brands: Brands; ini
             />
           </Field>
         </div>
+        {selected && (
+          <div
+            className={`rounded-md px-4 py-3 text-sm ${selectedIsDup ? "bg-status-warning/10 text-ink" : "bg-ink/[0.04] text-ink-soft"}`}
+          >
+            {selectedIsDup && (
+              <p className="mb-1 font-semibold text-status-warning">
+                More than one brand is called “{selected.name}”. Check the owner email below before recording.
+              </p>
+            )}
+            <p>
+              Owner <span className="font-medium text-ink">{selected.ownerEmail || "—"}</span>
+              {selected.contactEmail && selected.contactEmail !== selected.ownerEmail && <> · contact {selected.contactEmail}</>}
+              {" "}· {selected.campaignCount} campaign{selected.campaignCount === 1 ? "" : "s"}
+              {selected.pendingCampaigns > 0 && <> ({selected.pendingCampaigns} pending)</>}
+              {" "}· balance <span className="font-medium text-ink">{formatMoney(selected.balance)}</span>
+              {" "}· created {selected.createdAt}
+            </p>
+            <p className="mt-1 font-mono text-[11px] text-ink-faint">ID {selected.id}</p>
+            <p className="mt-1 text-xs text-ink-faint">
+              Tip: the safest way to fund a specific campaign is the Top up button on its row in Campaigns.
+            </p>
+          </div>
+        )}
+        {dupNames.size > 0 && !selected && (
+          <p className="text-xs text-status-warning">
+            Some brands share a name. Each option shows the owner email and balance so you can tell them apart.
+          </p>
+        )}
         <Button onClick={handleRecord} disabled={saving}>
           {saving ? "Recording…" : "Record top-up"}
         </Button>
@@ -144,7 +206,14 @@ export default function TopupRecorder({ brands, initial }: { brands: Brands; ini
                 {initial.map((t) => (
                   <tr key={t.id} className="transition hover:bg-ink/[0.03]">
                     <td className="px-4 py-3 text-ink-soft">{t.createdAt}</td>
-                    <td className="px-4 py-3 font-medium text-ink">{t.brandName}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-ink">{t.brandName}</div>
+                      {dupNames.has(t.brandName.trim().toLowerCase()) && (
+                        <div className="text-xs text-ink-faint">
+                          {brands.find((b) => b.id === t.brandId)?.ownerEmail || `#${shortId(t.brandId)}`}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-right font-bold text-status-success">
                       {formatMoney(t.amount)}
                     </td>
