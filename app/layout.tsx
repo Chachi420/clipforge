@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import GlassPointer from "@/components/GlassPointer";
 import { LiquidGlassFilters, refractInit } from "@/components/glass/filters";
@@ -10,6 +11,18 @@ const display = Fraunces({
   weight: ["400", "500", "600"],
   style: ["normal", "italic"],
   variable: "--font-display",
+});
+
+// Satoshi (Fontshare, free for commercial use), self-hosted so first paint
+// doesn't wait on a third-party CSS file plus a font CDN.
+const sans = localFont({
+  src: [
+    { path: "./fonts/Satoshi-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/Satoshi-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/Satoshi-700.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-sans",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -54,7 +67,7 @@ const jsInit = `(function(){document.documentElement.classList.add('js')})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={display.variable} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <script dangerouslySetInnerHTML={{ __html: jsInit }} />

@@ -2,6 +2,9 @@
 const nextConfig = {
   // Don't advertise the framework in an x-powered-by header.
   poweredByHeader: false,
+  // Nothing uses next/image (plain <img> only), so turn the optimizer off
+  // rather than ship an unused public endpoint.
+  images: { unoptimized: true },
   experimental: {
     // How long the browser reuses an already-visited page before asking the
     // server again (seconds). Clip views/earnings only change on the daily

@@ -288,7 +288,7 @@ export async function getPublicProfile(userId: string): Promise<ClipperProfile |
 
 export async function getPublicClips(userId: string): Promise<Clip[]> {
   // Public profiles must show clips to visitors (RLS "own clips" blocks this),
-  // so use the service role. Only approved clips are public.
+  // so use the service role. Only clips an admin approved (now `tracking`) are public.
   if (!useSupabase) return mock.clips.filter((c: any) => c.userId === userId);
   const { createServiceClient } = await import("./supabase/service");
   const svc = createServiceClient();
@@ -297,8 +297,12 @@ export async function getPublicClips(userId: string): Promise<Clip[]> {
     .from("clips")
     .select(CLIP_SELECT)
     .eq("user_id", userId)
-    .eq("tracking_status", "approved")
-    .order("created_at", { ascending: false })
+    .eq("tracking_status", "tracking")
+    // Embedded to-many selects have no guaranteed order: pin the latest
+    // snapshot so latestMetrics() reads [0] and only one row ships per clip.
+    .order("scanned_at", { ascending: false, referencedTable: "clip_metric_snapshots" })
+    .limit(1, { referencedTable: "clip_metric_snapshots" })
+    .order("submitted_at", { ascending: false })
     .limit(50);
   if (error) {
     console.error("[db] getPublicClips failed:", userId, error.message);

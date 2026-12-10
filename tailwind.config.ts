@@ -63,7 +63,7 @@ const config: Config = {
       },
       fontFamily: {
         display: ["var(--font-display)", "system-ui", "sans-serif"],
-        sans: ["Satoshi", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
       },
       // Brief §13 type scale: 12/14/16/18/24/30/36/48 come from Tailwind
       // defaults (text-xs → text-5xl). Display sizes 64+ added here.
