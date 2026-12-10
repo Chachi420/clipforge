@@ -16,8 +16,7 @@ export const metadata: Metadata = {
  * Every answer below is grounded in real platform behavior:
  * - Bio-code verification — lib/actions.ts (connectSocialAccount / verifySocialAccount)
  * - Clips held in pending_review until admin approves — lib/actions.ts (uploadClips)
- * - Monthly payout cycles, $10 minimum, carryover — lib/payout-math.ts
- *   (MIN_PAYOUT_USD), app/api/cron/close-payout-cycle/route.ts
+ * - Payout requests, $10 minimum — lib/payout-actions.ts, lib/payout-math.ts
  * - Brand prepay + budget caps — lib/brand-actions.ts
  * - View sources: YouTube Data API, Instagram via Apify — lib/youtube.ts, lib/apify.ts
  */
@@ -37,7 +36,7 @@ const CLIPPER_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "When do I get paid?",
-    a: "Earnings settle in monthly payout cycles, one per campaign per calendar month. Once a cycle closes and your balance clears the $10 payout minimum, it's marked for payment. If you're under $10, the balance carries forward into the next month — it never expires or gets dropped.",
+    a: "Whenever you like, once you have at least $10. Press Request payout on your dashboard; our team reviews it and sends the money to your saved payout method within 24 hours. Anything under $10 stays on your balance until you reach it.",
   },
   {
     q: "Can a campaign reject my views?",
@@ -76,7 +75,7 @@ const BRAND_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What do I get in the dashboard?",
-    a: "A live view of verified views per clip, spend against your budget cap, and which clippers are driving reach. Payout cycles close monthly, so you always know exactly what each month cost and what it bought.",
+    a: "A live view of verified views per clip, spend against your budget cap, and which clippers are driving reach. Every payout is recorded against its campaign, so you always know what it cost and what it bought.",
   },
 ];
 

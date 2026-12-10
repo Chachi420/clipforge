@@ -412,7 +412,7 @@ async function cmdEarnings(uid: string) {
           { name: "Paid out", value: money(paid), inline: true },
           { name: "Pending / estimated", value: money(pending), inline: true },
         ],
-        description: lines.length ? lines.join("\n") : "No payout cycles yet — earnings appear once your clips track views.",
+        description: lines.length ? lines.join("\n") : "No payouts yet — request one from your dashboard once you have $10.",
         color: COLOR.ok,
       }),
     ],

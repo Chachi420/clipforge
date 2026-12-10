@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
-import { markPayoutPaid, type PendingPayout } from "@/lib/admin-actions";
+import { markPayoutPaid, rejectPayoutRequest, type PendingPayout } from "@/lib/admin-actions";
 import { PAYOUT_METHOD_LABELS } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
 import { call } from "@/lib/action-result";
@@ -27,6 +27,25 @@ export default function PayoutsClient({ initial }: { initial: PendingPayout[] })
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Mark paid failed.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleReject(id: string, who: string) {
+    if (
+      !confirm(
+        `Reject ${who}'s whole payout request (all of their waiting rows)? Flag any suspicious clips FIRST: views on unflagged clips go back on their balance.`
+      )
+    )
+      return;
+    setBusy(id);
+    setError(null);
+    try {
+      await call(rejectPayoutRequest(id));
+      router.refresh();
+    } catch (e: any) {
+      setError(e.message ?? "Reject failed.");
     } finally {
       setBusy(null);
     }
@@ -94,6 +113,14 @@ export default function PayoutsClient({ initial }: { initial: PendingPayout[] })
                   >
                     <Check size={14} /> {busy === p.id ? "…" : "Mark paid"}
                   </Button>
+                  <button
+                    type="button"
+                    onClick={() => handleReject(p.id, p.displayName || p.userEmail)}
+                    disabled={busy === p.id}
+                    className="ml-3 text-xs text-status-error underline disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
                 </td>
               </tr>
             ))}
@@ -103,7 +130,9 @@ export default function PayoutsClient({ initial }: { initial: PendingPayout[] })
       </Card>
       <p className="text-xs text-ink-faint">
         Marking paid sets the payout&apos;s final amount to its estimate and flips its status
-        to paid. Only mark paid after the money has actually left your account.
+        to paid. Only mark paid after the money has actually left your account. One
+        request can have a row per campaign; Reject cancels all of that clipper&apos;s
+        waiting rows.
       </p>
     </div>
   );

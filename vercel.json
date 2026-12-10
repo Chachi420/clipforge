@@ -6,8 +6,8 @@
       "schedule": "0 2 * * *"
     },
     {
-      "path": "/api/cron/close-payout-cycle",
-      "schedule": "0 3 1 * *"
+      "path": "/api/cron/enforce-limits",
+      "schedule": "0 4 * * *"
     }
   ]
 }

@@ -34,7 +34,7 @@ export function HomeHero({ clips = [] }: { clips?: ShowcaseClip[] }) {
           style={{ animationDelay: "160ms" }}
         >
           Brands post campaigns with a per-view rate. You clip, post, and earn per
-          verified view — monthly payouts via PayPal or crypto.
+          verified view — payouts on request via PayPal or crypto.
         </p>
         <div
           className="rise mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center"
@@ -121,8 +121,8 @@ const STEPS = [
   },
   {
     n: "03",
-    title: "Get paid monthly",
-    body: "We count verified views as they land. When the monthly cycle closes, admins review and your payout goes out.",
+    title: "Get paid when you ask",
+    body: "We count verified views as they land. Request a payout, admins review it, and it goes out within 24 hours.",
   },
 ];
 
@@ -203,7 +203,7 @@ export function HomeMoneyMath() {
 const CLIPPER_BULLETS = [
   "No following required — views pay, not followers",
   "Automatic view tracking, straight from the platforms",
-  "Monthly payouts via PayPal or crypto",
+  "Payouts within 24 hours of asking",
 ];
 
 const BRAND_BULLETS = [
@@ -308,7 +308,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "When do I actually get paid?",
-    a: "Campaigns run in monthly cycles. When a cycle closes, your verified views convert to earnings at the campaign's published rate, sent to your PayPal or crypto wallet. No minimum threshold games, no 90-day holds.",
+    a: "Whenever you ask, once you have at least $10. Your verified views convert to earnings at the campaign's published rate, and after review the money is sent to your PayPal or crypto wallet within 24 hours.",
   },
   {
     q: "How are views verified?",
@@ -332,7 +332,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What happens when a campaign's budget runs out?",
-    a: "Every campaign has a hard budget cap, so it stops taking new views once the budget is allocated. Views are logged as they happen, so everything verified up to that point is already on your ledger for the monthly payout.",
+    a: "Every campaign has a hard budget cap, so it stops taking new views once the budget is allocated. Views are logged as they happen, so everything verified up to that point is already on your balance.",
   },
 ];
 

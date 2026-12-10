@@ -71,8 +71,8 @@ export const BLOG_POSTS: BlogPost[] = [
           </li>
           <li>
             <strong className="text-ink">Earn.</strong> Views are re-scanned
-            periodically and your earnings climb as they come in. When a payout cycle
-            closes and views are verified, your payout goes out via PayPal or crypto.
+            periodically and your earnings climb as they come in. Request a payout once you
+            have $10 and it goes out via PayPal or crypto within 24 hours, after review.
           </li>
         </ol>
         <h2 className={h2}>You don&apos;t need a big following</h2>
@@ -323,10 +323,10 @@ export const BLOG_POSTS: BlogPost[] = [
           ones where the message is duct-taped onto a trend. Always read the campaign
           brief first: some brands ban specific trends or require original audio.
         </p>
-        <h2 className={h2}>Keep posts public until payout</h2>
+        <h2 className={h2}>Keep posts public until you are paid</h2>
         <p className={p}>
           This is the rule that protects your money: <strong className="text-ink">do not delete, privatize, or
-          unlist a submitted clip until the payout cycle closes.</strong> Wondeed
+          unlist a submitted clip until you&apos;ve been paid.</strong> Wondeed
           re-scans views periodically to verify earnings, and a clip it can&apos;t see
           is a clip it can&apos;t pay you for. Leave every submitted post public until
           the earnings are confirmed in your dashboard.
@@ -337,7 +337,7 @@ export const BLOG_POSTS: BlogPost[] = [
           <li>Read the campaign brief — allowed content, banned content, required hashtags or mentions.</li>
           <li>Film vertical, caption everything, hook in the first 2 seconds.</li>
           <li>Post 1–3x daily, submit each URL from your verified account.</li>
-          <li>Leave posts public until the cycle closes and views are verified.</li>
+          <li>Leave posts public until you&apos;ve been paid for their views.</li>
         </ul>
       </>
     ),

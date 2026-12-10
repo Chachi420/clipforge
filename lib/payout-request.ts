@@ -1,0 +1,59 @@
+/**
+ * What a clipper is owed at the moment they ask to be paid: for every tracking
+ * clip, the views gained since it was last paid, priced at its campaign's
+ * rate. Pure; lib/payout-owed.ts does the reading.
+ *
+ * A clip or campaign under a minimum-view threshold is left out entirely, so
+ * its views stay unpaid and count once it qualifies.
+ */
+import { roundCents } from "./payout-math.ts";
+
+export interface CampaignTerms {
+  rate: number;
+  takeRate: number;
+  minViewsPerPost: number;
+  minViewsTotal: number;
+  /** The clipper's follower-tier multiplier in this campaign. */
+  multiplier: number;
+  bountyRates: Map<string, number>;
+}
+
+export interface OwedClip {
+  id: string;
+  campaignId: string;
+  bountyId: string | null;
+  /** Latest views, and the views it starts counting from (lib/payout-views). */
+  now: number;
+  prev: number;
+  /** clips.paid_views as read, so the write can check nothing changed. */
+  paidViews: number | null;
+}
+
+export interface Owed {
+  total: number;
+  lines: { campaignId: string; amount: number; views: number; clips: number }[];
+  clips: { id: string; campaignId: string; expected: number | null; paid_views: number; payout: number }[];
+}
+
+export function computeRequest(clips: OwedClip[], terms: Map<string, CampaignTerms>): Owed {
+  const owed: Owed = { total: 0, lines: [], clips: [] };
+  for (const [campaignId, t] of terms) {
+    const posts = clips.filter((c) => c.campaignId === campaignId && c.now >= t.minViewsPerPost);
+    if (posts.reduce((sum, c) => sum + c.now, 0) < t.minViewsTotal) continue;
+    const line = { campaignId, amount: 0, views: 0, clips: 0 };
+    for (const c of posts) {
+      const gained = Math.max(0, c.now - c.prev);
+      const rate = (c.bountyId ? t.bountyRates.get(c.bountyId) : undefined) ?? t.rate;
+      const payout = roundCents((gained / 100_000) * rate * (1 - t.takeRate) * t.multiplier);
+      if (payout <= 0) continue;
+      owed.clips.push({ id: c.id, campaignId, expected: c.paidViews, paid_views: c.now, payout });
+      line.amount = roundCents(line.amount + payout);
+      line.views += gained;
+      line.clips += 1;
+    }
+    if (line.clips === 0) continue;
+    owed.lines.push(line);
+    owed.total = roundCents(owed.total + line.amount);
+  }
+  return owed;
+}

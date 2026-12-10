@@ -1,5 +1,6 @@
 "use server";
 
+import { roundCents } from "./payout-math";
 import { getSessionUser } from "./auth";
 import { getUserRole } from "./brand-db";
 import { isLive } from "./db";
@@ -57,29 +58,28 @@ export async function getCampaignOverview(slug: string): Promise<CampaignOvervie
     if (!camp) return null;
     const id = (camp as { id: string }).id;
 
-    const [statsRes, cyclesRes] = await Promise.all([
+    const [statsRes, payoutsRes, unpaidRes] = await Promise.all([
       db.rpc("campaign_stats", { c_id: id }),
-      db.from("payout_cycles").select("id").eq("campaign_id", id),
+      // Filtered through the join: no list of cycle ids to outgrow the URL.
+      db
+        .from("payouts")
+        .select("user_id, status, estimated_amount, final_amount, total_views, payout_cycles!inner(campaign_id)")
+        .eq("payout_cycles.campaign_id", id),
+      db.from("campaign_unpaid").select("amount").eq("campaign_id", id).maybeSingle(),
     ]);
     if (statsRes.error) throw statsRes.error;
-    if (cyclesRes.error) throw cyclesRes.error;
-
-    const cycleIds = (cyclesRes.data ?? []).map((c: { id: string }) => c.id);
-    let rows: PayoutRow[] = [];
-    if (cycleIds.length > 0) {
-      const { data, error } = await db
-        .from("payouts")
-        .select("user_id, status, estimated_amount, final_amount, total_views")
-        .in("cycle_id", cycleIds);
-      if (error) throw error;
-      rows = (data ?? []) as PayoutRow[];
-    }
+    if (payoutsRes.error) throw payoutsRes.error;
+    if (unpaidRes.error) throw unpaidRes.error;
+    const rows = (payoutsRes.data ?? []) as unknown as PayoutRow[];
+    const summary = summarisePayouts(rows);
 
     const stats = Array.isArray(statsRes.data) ? statsRes.data[0] : statsRes.data;
     return {
       clipCount: Number(stats?.clip_count ?? 0),
       totalViews: Number(stats?.total_views ?? 0),
-      ...summarisePayouts(rows),
+      ...summary,
+      // Earned but not yet requested counts as earned.
+      totalEarned: roundCents(summary.totalEarned + Number((unpaidRes.data as any)?.amount ?? 0)),
     };
   } catch (e) {
     console.error("[campaign-overview] failed:", slug, e instanceof Error ? e.message : e);

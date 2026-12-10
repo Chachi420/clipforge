@@ -88,8 +88,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             re-scanned periodically and earnings accrue per campaign terms.
           </li>
           <li>
-            <strong className={strong}>Payments</strong> — PayPal or crypto payouts after
-            each cycle closes and views are verified.
+            <strong className={strong}>Payments</strong> — request a payout once you have $10, paid
+            within 24 hours after review.
           </li>
         </ul>
         <h2 className={h2}>Where to go next</h2>
@@ -140,8 +140,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         </ol>
         <p className={p}>
           Views are re-scanned on a schedule, so earnings may take a day to appear after
-          you submit. Keep submitted posts public until the cycle closes and your views
-          are verified.
+          you submit. Keep submitted posts public until your views have been paid for.
         </p>
       </>
     ),
@@ -313,7 +312,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           <li>New submissions can take up to a day to show their first verified reading.</li>
           <li>View counts update in steps, not live — check back after the next scan cycle.</li>
           <li>Earnings only start once a clip passes the campaign&apos;s minimum view threshold.</li>
-          <li>Keep every submitted post public until the payout cycle closes and earnings are confirmed.</li>
+          <li>Keep every submitted post public until you have been paid for its views.</li>
         </ul>
       </>
     ),
@@ -342,7 +341,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             don&apos;t count.
           </li>
           <li>
-            Keep submitted posts public until the cycle closes. Views can&apos;t
+            Keep submitted posts public until you&apos;ve been paid. Views can&apos;t
             be verified on posts the scanner can&apos;t see, and unverifiable
             views don&apos;t earn.
           </li>
@@ -374,7 +373,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             earning only after it passes that threshold.
           </li>
           <li>
-            Earnings are calculated at cycle close from verified views, and
+            Earnings are calculated from verified views when you request a payout, and
             every payout goes through admin review before money moves.
           </li>
         </ul>
@@ -400,9 +399,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     body: (
       <>
         <p className={p}>
-          Payouts run in monthly cycles. When a cycle closes, your verified earnings
-          are totaled and sent to your payout method after an admin review. Add your
-          payout method early — it&apos;s the most common reason first payouts get delayed.
+          Request a payout whenever you have at least $10. We review it and send the
+          money within 24 hours. Add your payout method first — a request needs one.
         </p>
         <h2 className={h2}>Supported payout methods</h2>
         <ul className={ul}>
@@ -416,21 +414,18 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             can&apos;t be reversed.
           </li>
         </ul>
-        <h2 className={h2}>How a cycle works</h2>
+        <h2 className={h2}>How a payout works</h2>
         <ol className={ol}>
-          <li>Your clips accrue earnings as verified views come in during the cycle.</li>
-          <li>When the cycle closes, totals are locked and queued for review.</li>
-          <li>
-            An admin reviews the cycle — checking for invalid views or policy issues —
-            and marks payouts as paid as they&apos;re sent.
-          </li>
-          <li>Your Payments page updates to show the payout and its status.</li>
+          <li>Your clips earn as verified views come in, checked once a day.</li>
+          <li>Press Request payout on your dashboard.</li>
+          <li>An admin checks the request for invalid views or policy issues, then sends the money.</li>
+          <li>Your Payments page shows the payout and its status.</li>
         </ol>
         <h2 className={h2}>Good to know</h2>
         <ul className={ul}>
-          <li>Campaigns may set a minimum payout amount; smaller balances roll into the next cycle.</li>
-          <li>Earnings under review aren&apos;t final until the admin marks the cycle paid.</li>
-          <li>Keep submitted posts public until the cycle closes — views can&apos;t be verified on posts the scanner can&apos;t see.</li>
+          <li>The minimum is $10 across all your campaigns; a smaller balance stays until you reach it.</li>
+          <li>You can have one request waiting at a time.</li>
+          <li>Keep submitted posts public until you&apos;ve been paid — views can&apos;t be verified on posts the scanner can&apos;t see.</li>
         </ul>
       </>
     ),

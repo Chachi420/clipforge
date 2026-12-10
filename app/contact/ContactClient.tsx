@@ -22,7 +22,7 @@ const FAQS = [
   },
   {
     q: "When do payouts happen?",
-    a: "Earnings accrue per verified view at the campaign's stated rate. At the end of each campaign payout cycle, clippers request a payout and the request goes through an admin review before it's released. Keep your clips public until the cycle closes, or the views can't be verified and the earnings may be lost.",
+    a: "Earnings accrue per verified view at the campaign's stated rate. Once you have at least $10, request a payout from your dashboard; it is reviewed and sent within 24 hours. Keep your clips public until you've been paid for them, or the views can't be verified and the earnings may be lost.",
   },
 ];
 

@@ -9,7 +9,7 @@ import { Reveal } from "@/components/motion";
 export const metadata: Metadata = {
   title: "Trust & Safety — Wondeed",
   description:
-    "How Wondeed keeps views honest and money safe: verified accounts, official view sources, admin clip review, fraud detection, and monthly payout cycles.",
+    "How Wondeed keeps views honest and money safe: verified accounts, official view sources, admin clip review, fraud detection, and reviewed payouts.",
   alternates: { canonical: "/trust" },
 };
 
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
  * - Clips held in pending_review until admin approves — lib/actions.ts (uploadClips)
  * - View sources: YouTube Data API (lib/youtube.ts), Instagram via Apify (lib/apify.ts)
  * - Spike detection in the scan route — app/api/cron/scan-clips/route.ts
- * - Monthly payout cycles, $10 minimum, carryover — lib/payout-math.ts (MIN_PAYOUT_USD)
+ * - Payout requests, $10 minimum — lib/payout-actions.ts, lib/payout-math.ts
  */
 
 const PILLARS = [
@@ -46,7 +46,7 @@ const PILLARS = [
   {
     icon: Wallet,
     title: "Money moves on a schedule",
-    body: "Earnings settle in monthly payout cycles, and payouts only go out once a balance clears $10. Smaller balances carry forward — they never vanish. Brands prepay and cap every campaign, so spend can never run past the budget.",
+    body: "Clippers can request a payout once their balance reaches $10. Every request is reviewed before money is sent, within 24 hours. Smaller balances stay until they reach the minimum.",
   },
 ];
 

@@ -103,10 +103,10 @@ export default function PaymentsView({
       <div className="space-y-6 px-4 py-6 sm:px-8 sm:py-8">
         <div className="grid gap-4 md:grid-cols-3">
           <NightCard className="p-5">
-            <Stat dark label="Est. payout" value={live ? formatMoney(live.estimatedAmount) : "$0.00"} sub="Current cycle estimate" />
+            <Stat dark label="Requested" value={formatMoney(awaitingTotal)} sub="Paid within 24 hours" />
           </NightCard>
           <Card className="p-5">
-            <Stat label="Active campaigns" value={`${awaiting.length}`} sub="With pending payouts" />
+            <Stat label="Waiting payments" value={`${awaiting.length}`} sub="One per campaign" />
           </Card>
           <Card className="p-5">
             <Stat label="Payout history" value={`${cycles.filter((c) => c.status === "paid").length} paid`} sub="Lifetime payouts received" />
@@ -165,7 +165,7 @@ export default function PaymentsView({
           {history.length === 0 ? (
             <EmptyState
               title="No payouts yet"
-              body="Submit clips to a campaign and your earnings will appear here after each cycle closes."
+              body="Request a payout from your dashboard and it will appear here."
             />
           ) : (
             <>

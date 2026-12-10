@@ -284,18 +284,9 @@ async function doBrandRequest(
 async function brandBalance(db: ReturnType<typeof adminDb>, brandId: string): Promise<number> {
   const { data: topups } = await db.from("brand_topups").select("amount").eq("brand_id", brandId);
   const funded = (topups ?? []).reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
-  const { data: camps } = await db.from("campaigns").select("id").eq("brand_id", brandId);
-  const campIds = (camps ?? []).map((c: any) => c.id);
-  let spent = 0;
-  if (campIds.length > 0) {
-    const { data: cycles } = await db.from("payout_cycles").select("id").in("campaign_id", campIds);
-    const cycleIds = (cycles ?? []).map((c: any) => c.id);
-    if (cycleIds.length > 0) {
-      const { data: payouts } = await db.from("payouts").select("estimated_amount").in("cycle_id", cycleIds);
-      spent = (payouts ?? []).reduce((s: number, p: any) => s + Number(p.estimated_amount ?? 0), 0);
-    }
-  }
-  return funded - spent;
+  const { data: spent, error } = await db.rpc("brand_committed", { p_brand: brandId });
+  if (error) throw new Error(`brand total failed: ${error.message}`);
+  return funded - Number(spent ?? 0);
 }
 
 async function doCampaign(
@@ -442,12 +433,16 @@ async function doMarkPaid(
   if ((row as any).status !== "pending")
     return { ok: true, message: `Already handled — this payout is “${(row as any).status}”.` };
   const amount = Number((row as any).estimated_amount ?? 0);
-  const { error } = await db
+  const { data: marked, error } = await db
     .from("payouts")
     .update({ status: "paid", final_amount: amount })
     .eq("id", id)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .select("id");
   if (error) return { ok: false, message: `Database error: ${error.message}` };
+  if (!marked || marked.length === 0) {
+    return { ok: false, message: "Not marked: this payout was already paid or rejected. Check the payouts page." };
+  }
   await logAdminAction({
     actor: EMAIL_ACTOR,
     action: "payout.mark_paid",
