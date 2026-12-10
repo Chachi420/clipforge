@@ -51,9 +51,7 @@
             "type": 3, "name": "platform", "description": "Platform", "required": true,
             "choices": [
               { "name": "Instagram", "value": "instagram" },
-              { "name": "YouTube", "value": "youtube" },
-              { "name": "TikTok", "value": "tiktok" },
-              { "name": "X", "value": "x" }
+              { "name": "YouTube", "value": "youtube" }
             ]
           },
           { "type": 3, "name": "handle", "description": "Your handle, e.g. @myclips", "required": true, "max_length": 100 }

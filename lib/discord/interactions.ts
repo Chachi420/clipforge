@@ -22,13 +22,16 @@ import {
   money,
   note,
   num,
+  payRow,
   row,
   select,
   site,
   STATUS_LABEL,
   Style,
 } from "./ui";
-import { PAYOUT_METHOD_LABELS, PLATFORM_LABELS, type Platform, type PayoutMethod } from "../types";
+import { CONNECTABLE_PLATFORMS, PAYOUT_METHOD_LABELS, PLATFORM_LABELS, type Platform, type PayoutMethod } from "../types";
+import { canRequestPayout, MIN_PAYOUT_USD } from "../payout-math";
+import { payoutHint } from "./payout-hint";
 import { call } from "../action-result";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -391,11 +394,29 @@ async function cmdClips(uid: string) {
   };
 }
 
+/** What a clipper could request now; null when it can't be worked out. */
+async function availableToRequest(uid: string): Promise<number | null> {
+  const svc = createServiceClient() as any;
+  try {
+    const { loadOwed } = await import("../payout-owed");
+    return (await loadOwed(svc, uid)).total;
+  } catch (e) {
+    console.error("[discord] owed amount failed:", uid, e);
+    return null;
+  }
+}
+
 async function cmdEarnings(uid: string) {
-  const { getUserPayouts } = await db();
-  const payouts = await getUserPayouts(uid);
-  const paid = payouts.filter((p) => p.status === "paid").reduce((s, p) => s + p.estimatedAmount, 0);
-  const pending = payouts.filter((p) => p.status !== "paid").reduce((s, p) => s + p.estimatedAmount, 0);
+  const { getUserPayouts, getUserPaymentMethods } = await db();
+  const [payouts, methods, available] = await Promise.all([
+    getUserPayouts(uid),
+    getUserPaymentMethods(uid),
+    availableToRequest(uid),
+  ]);
+  const total = (status: string) =>
+    payouts.filter((p) => p.status === status).reduce((s, p) => s + p.estimatedAmount, 0);
+  const state = { available, requested: total("awaiting_mark_paid"), hasMethod: methods.length > 0 };
+  const hint = payoutHint(state);
   const lines = payouts
     .slice(0, 8)
     .map(
@@ -409,14 +430,22 @@ async function cmdEarnings(uid: string) {
       embed({
         title: "Your earnings",
         fields: [
-          { name: "Paid out", value: money(paid), inline: true },
-          { name: "Pending / estimated", value: money(pending), inline: true },
+          { name: "Available to request", value: available === null ? "—" : money(available), inline: true },
+          { name: "Requested, not yet paid", value: money(state.requested), inline: true },
+          { name: "Paid out", value: money(total("paid")), inline: true },
+          ...(hint ? [{ name: "Next step", value: hint }] : []),
         ],
-        description: lines.length ? lines.join("\n") : "No payouts yet — request one from your dashboard once you have $10.",
+        description: lines.length ? lines.join("\n") : "No payout requests yet.",
         color: COLOR.ok,
+        footer: `Minimum request ${money(MIN_PAYOUT_USD)}. Views are checked once a day.`,
       }),
     ],
-    components: [row(linkButton("Payments", site("/dashboard/payments")))],
+    components: [
+      row(
+        ...(canRequestPayout(state) ? [button(`Request payout ${money(available!)}`, "payreq", Style.success)] : []),
+        linkButton("Payments", site("/dashboard/payments"))
+      ),
+    ],
     flags: EPHEMERAL,
   };
 }
@@ -443,16 +472,17 @@ async function cmdAccounts(uid: string) {
 }
 
 async function cmdConnect(platform: string, handle: string) {
+  // A server whose commands predate this still offers other platforms.
+  if (!CONNECTABLE_PLATFORMS.includes(platform as Platform)) {
+    const names = CONNECTABLE_PLATFORMS.map((p) => PLATFORM_LABELS[p]).join(" or ");
+    return note(`Only ${names} accounts can be connected for now.`);
+  }
   const { connectSocialAccount } = await actions();
   const { verificationCode } = await call(connectSocialAccount(platform as Platform, handle));
   const acctId = await findAccountId(platform, handle);
   return note(
     `Add this code to your ${PLATFORM_LABELS[platform as Platform] ?? platform} bio: **\`${verificationCode}\`**\n` +
-      (platform === "instagram"
-        ? "Wait ~3 minutes after adding it, then press Verify."
-        : platform === "youtube"
-          ? "Then press Verify."
-          : "TikTok and X are verified by manual review — an admin will check your bio."),
+      (platform === "instagram" ? "Wait ~3 minutes after adding it, then press Verify." : "Then press Verify."),
     acctId ? [row(button("Verify", `verify:${acctId}`, Style.success))] : []
   );
 }
@@ -660,7 +690,7 @@ async function cmdAdmin(sub: string) {
             color: COLOR.info,
           })
         ),
-        components: list.map((p, n) => row(button(`#${n + 1} Mark paid`, `adm:pay:paid:${p.id}`, Style.success))),
+        components: list.map((p, n) => payRow(p.id, `#${n + 1} `)),
         flags: EPHEMERAL,
       };
     }
@@ -768,15 +798,21 @@ async function cmdBrand(uid: string, sub: string) {
 
 // ── Buttons, selects, modals ──────────────────────────────────
 
-/** Replace the clicked item's button row with a status, keeping the rest. */
-function withStatus(i: Interaction, status: string) {
+/** Swap the clicked item's button row, keeping the rest of the message. */
+function withRow(i: Interaction, replacement: unknown) {
   const cid = i.data?.custom_id ?? "";
   const targetId = cid.split(":").pop() ?? "";
   const rows = (i.message?.components ?? []).map((r: any) => {
     const hit = (r.components ?? []).some((c: any) => typeof c.custom_id === "string" && c.custom_id.endsWith(`:${targetId}`));
-    return hit ? row(button(cut(status, 80), `done:${targetId}`, Style.secondary, true)) : r;
+    return hit ? replacement : r;
   });
   return { embeds: i.message?.embeds ?? [], components: rows };
+}
+
+/** Replace the clicked item's button row with a status, keeping the rest. */
+function withStatus(i: Interaction, status: string) {
+  const targetId = (i.data?.custom_id ?? "").split(":").pop() ?? "";
+  return withRow(i, row(button(cut(status, 80), `done:${targetId}`, Style.secondary, true)));
 }
 
 async function runComponent(i: Interaction, du: DiscordUser, cid: string) {
@@ -797,6 +833,13 @@ async function runComponent(i: Interaction, du: DiscordUser, cid: string) {
       return note(`${r.waiting ? "⏳" : r.manual ? "🕵️" : "⚠️"} ${r.reason}`, [
         row(button("Try again", `verify:${parts[1]}`, Style.primary)),
       ]);
+    });
+  }
+  if (cid === "payreq") {
+    return asLinked(du, async () => {
+      const { requestPayout } = await import("../payout-actions");
+      const { amount } = await call(requestPayout());
+      return note(`✅ You requested **${money(amount)}**. Our team reviews it and sends the money within 24 hours.`);
     });
   }
   if (cid === "pay:default" && value) {
@@ -855,8 +898,27 @@ async function runComponent(i: Interaction, du: DiscordUser, cid: string) {
         return withStatus(i, `✖️ Rejected by ${by}`);
       }
       if (kind === "pay") {
-        await call(a.markPayoutPaid(id));
-        return withStatus(i, `💸 Marked paid by ${by}`);
+        // Rejecting removes all of the clipper's waiting rows, so it takes two taps.
+        if (act === "reject") {
+          const confirm = row(
+            button("Confirm: reject whole request", `adm:pay:rejectyes:${id}`, Style.danger),
+            button("Keep", `adm:pay:keep:${id}`, Style.secondary)
+          );
+          return {
+            ...withRow(i, confirm),
+            content:
+              "⚠️ Rejecting removes all of this clipper's waiting payout rows. Flag suspicious clips on the website first: views on unflagged clips go back on their balance.",
+          };
+        }
+        if (act === "keep") return { ...withRow(i, payRow(id)), content: "" };
+        if (act === "rejectyes") {
+          await call(a.rejectPayoutRequest(id));
+          return { ...withStatus(i, `✖️ Request rejected by ${by}`), content: "" };
+        }
+        if (act === "paid") {
+          await call(a.markPayoutPaid(id));
+          return withStatus(i, `💸 Marked paid by ${by}`);
+        }
       }
       if (kind === "brq") {
         if (act === "approve") await call(a.approveBrandRequest(id));

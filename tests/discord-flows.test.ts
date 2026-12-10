@@ -1,0 +1,174 @@
+/**
+ * What the bot does for payouts and account linking, driven through the real
+ * handler. Only the database, website actions and Discord API are faked.
+ */
+import "./helpers/discord-stubs.ts";
+import { describe, it, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const { planInteraction } = await import("../lib/discord/interactions.ts");
+const { adminPayoutsReady } = await import("../lib/discord/notify.ts");
+const { CONNECTABLE_PLATFORMS } = await import("../lib/types.ts");
+
+let calls: [string, ...unknown[]][] = [];
+const record = (name: string, result?: unknown) => (...args: unknown[]) => {
+  calls.push([name, ...args]);
+  return result;
+};
+const called = (name: string) => calls.filter((c) => c[0] === name);
+
+function stub(overrides: Record<string, unknown> = {}) {
+  calls = [];
+  (globalThis as any).__stubs = {
+    botActingConfigured: () => true,
+    runAsUser: (_id: string, fn: () => unknown) => fn(),
+    userIdForDiscord: async () => "user-1",
+    createServiceClient: () => null,
+    getUserPayouts: async () => [],
+    getUserPaymentMethods: async () => [{ id: "m1" }],
+    loadOwed: async () => ({ total: 25 }),
+    requestPayout: async () => (record("requestPayout")(), { ok: true, data: { amount: 25 } }),
+    markPayoutPaid: async (id: string) => (record("markPayoutPaid")(id), { ok: true }),
+    rejectPayoutRequest: async (id: string) => (record("rejectPayoutRequest")(id), { ok: true }),
+    getPendingPayouts: async () => [
+      { id: "p1", displayName: "Ana", amount: 12, campaignName: "C", period: "now", method: "upi", address: "a@b" },
+    ],
+    connectSocialAccount: async (...args: unknown[]) => (record("connect")(...args), { ok: true, data: {} }),
+    waitUntil: () => {},
+    sendChannelMessage: async (...args: unknown[]) => record("sendChannelMessage")(...args),
+    ...overrides,
+  };
+}
+
+const member = { user: { id: "42", username: "ana" } };
+
+async function command(name: string, options: unknown[] = []): Promise<any> {
+  const plan = await planInteraction({ id: "1", type: 2, token: "t", member, data: { name, options } } as any);
+  return plan.work!();
+}
+
+async function press(customId: string, message?: any): Promise<any> {
+  const plan = await planInteraction({ id: "1", type: 3, token: "t", member, data: { custom_id: customId }, message } as any);
+  return plan.work!();
+}
+
+const buttons = (payload: any): any[] => (payload.components ?? []).flatMap((r: any) => r.components);
+const ids = (payload: any): string[] => buttons(payload).map((b) => b.custom_id).filter(Boolean);
+const text = (payload: any): string => JSON.stringify(payload);
+
+/** The review message an admin taps on: one payout row. */
+const reviewMessage = () => ({
+  id: "m",
+  embeds: [{ title: "Payout ready" }],
+  components: [
+    { type: 1, components: [{ type: 2, custom_id: "adm:pay:paid:p1" }, { type: 2, custom_id: "adm:pay:reject:p1" }] },
+  ],
+});
+
+describe("/earnings", () => {
+  beforeEach(() => stub());
+
+  it("shows the balance and offers to request it", async () => {
+    const reply = await command("earnings");
+    assert.match(text(reply), /Available to request.*\$25\.00/);
+    assert.ok(ids(reply).includes("payreq"));
+  });
+
+  it("has no request button while a request is waiting", async () => {
+    stub({ getUserPayouts: async () => [{ status: "awaiting_mark_paid", estimatedAmount: 30, campaignName: "C", cycleNumber: 1 }] });
+    const reply = await command("earnings");
+    assert.match(text(reply), /Requested, not yet paid.*\$30\.00/);
+    assert.ok(!ids(reply).includes("payreq"));
+  });
+
+  it("still answers, without a button, when the balance can't be worked out", async () => {
+    stub({ loadOwed: async () => { throw new Error("snapshots fetch failed"); } });
+    const reply = await command("earnings");
+    assert.match(text(reply), /Available to request","value":"—/);
+    assert.doesNotMatch(text(reply), /snapshots/);
+    assert.ok(!ids(reply).includes("payreq"));
+  });
+});
+
+describe("Request payout button", () => {
+  it("requests through the website action and confirms the amount", async () => {
+    stub();
+    const reply = await press("payreq");
+    assert.equal(called("requestPayout").length, 1);
+    assert.match(reply.content, /\$25\.00/);
+  });
+
+  it("shows the website's reason when the request is refused", async () => {
+    stub({ requestPayout: async () => ({ ok: false, error: "Add a payout method first." }) });
+    assert.match((await press("payreq")).content, /Add a payout method first/);
+  });
+});
+
+describe("rejecting a payout", () => {
+  beforeEach(() => stub());
+
+  it("is offered next to Mark paid in /admin payouts", async () => {
+    const reply = await command("admin", [{ type: 1, name: "payouts" }]);
+    assert.deepEqual(ids(reply), ["adm:pay:paid:p1", "adm:pay:reject:p1"]);
+  });
+
+  it("is offered on new payout review messages", async () => {
+    stub({ createServiceClient: () => null });
+    process.env.DISCORD_BOT_TOKEN ||= "x";
+    const { discord } = await import("../lib/discord/config.ts");
+    Object.assign(discord, { botToken: "x", guildId: "g" });
+    discord.channels.adminReview = "chan";
+    adminPayoutsReady({
+      cycleLabel: "today",
+      campaignName: "C",
+      payouts: [{ id: "p1", clipperName: "Ana", amount: 12, method: "upi", address: "a@b" }],
+    });
+    const [, , message] = called("sendChannelMessage")[0] as [string, string, any];
+    assert.deepEqual(ids(message), ["adm:pay:paid:p1", "adm:pay:reject:p1"]);
+  });
+
+  it("asks to confirm first and changes nothing", async () => {
+    const reply = await press("adm:pay:reject:p1", reviewMessage());
+    assert.deepEqual(ids(reply), ["adm:pay:rejectyes:p1", "adm:pay:keep:p1"]);
+    assert.match(reply.content, /all of this clipper/i);
+    assert.equal(called("rejectPayoutRequest").length, 0);
+    assert.equal(called("markPayoutPaid").length, 0);
+  });
+
+  it("rejects, and never marks paid, once confirmed", async () => {
+    const reply = await press("adm:pay:rejectyes:p1", reviewMessage());
+    assert.deepEqual(called("rejectPayoutRequest"), [["rejectPayoutRequest", "p1"]]);
+    assert.equal(called("markPayoutPaid").length, 0);
+    assert.match(text(reply), /rejected by ana/);
+  });
+
+  it("restores both buttons on Keep", async () => {
+    const reply = await press("adm:pay:keep:p1", reviewMessage());
+    assert.deepEqual(ids(reply), ["adm:pay:paid:p1", "adm:pay:reject:p1"]);
+    assert.equal(called("rejectPayoutRequest").length + called("markPayoutPaid").length, 0);
+  });
+
+  it("leaves Mark paid working", async () => {
+    await press("adm:pay:paid:p1", reviewMessage());
+    assert.deepEqual(called("markPayoutPaid"), [["markPayoutPaid", "p1"]]);
+  });
+});
+
+describe("/accounts connect", () => {
+  it("only offers platforms clips can be submitted from", () => {
+    const commands = JSON.parse(readFileSync(new URL("../lib/discord/commands.json", import.meta.url), "utf8"));
+    const connect = commands.find((c: any) => c.name === "accounts").options.find((o: any) => o.name === "connect");
+    const choices = connect.options.find((o: any) => o.name === "platform").choices.map((c: any) => c.value);
+    assert.deepEqual(choices, CONNECTABLE_PLATFORMS);
+  });
+
+  it("refuses TikTok from a server with the old choices", async () => {
+    stub();
+    const reply = await command("accounts", [
+      { type: 1, name: "connect", options: [{ name: "platform", value: "tiktok" }, { name: "handle", value: "me" }] },
+    ]);
+    assert.equal(called("connect").length, 0);
+    assert.match(reply.content, /Instagram.*YouTube/);
+  });
+});

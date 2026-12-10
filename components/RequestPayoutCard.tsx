@@ -6,6 +6,7 @@ import { Button, Card, Stat } from "@/components/ui";
 import { requestPayout } from "@/lib/payout-actions";
 import { call } from "@/lib/action-result";
 import { formatMoney } from "@/lib/format";
+import { canRequestPayout } from "@/lib/payout-math";
 
 export default function RequestPayoutCard({
   available,
@@ -22,7 +23,7 @@ export default function RequestPayoutCard({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const blocked = requested > 0 || !hasMethod || available === null || available < minimum;
+  const blocked = !canRequestPayout({ available, requested, hasMethod });
 
   const onRequest = () =>
     startTransition(async () => {

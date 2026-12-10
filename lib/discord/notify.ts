@@ -11,7 +11,7 @@ import { waitUntil } from "@vercel/functions";
 import { createServiceClient } from "../supabase/service";
 import { discord, discordEnabled } from "./config";
 import { sendChannelMessage, sendDM, type MessagePayload } from "./rest";
-import { button, COLOR, cut, embed, linkButton, money, row, site, Style } from "./ui";
+import { button, COLOR, cut, embed, linkButton, money, payRow, row, site, Style } from "./ui";
 
 function later(p: Promise<unknown>) {
   const safe = p.catch((e) => console.warn("[discord]", (e as Error).message));
@@ -184,7 +184,7 @@ export function adminPayoutsReady(input: {
           color: COLOR.info,
         }),
       ],
-      components: [row(button("Mark paid", `adm:pay:paid:${p.id}`, Style.success))],
+      components: [payRow(p.id)],
     });
   }
 }
