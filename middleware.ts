@@ -118,7 +118,9 @@ export async function middleware(request: NextRequest) {
 // config statically at build time and ignores variables.)
 export const config = {
   matcher: [
-    "/",
+    // "/" is public and reads neither auth nor x-pathname, so only run here
+    // for the stray-OAuth-code forward; plain visits skip the middleware.
+    { source: "/", has: [{ type: "query", key: "code" }] },
     {
       source: "/dashboard/:path*",
       missing: [

@@ -78,6 +78,26 @@ after(() => server.close());
 
 const hit = (path: string) => middleware(new NextRequest(`http://localhost${path}`, { headers: { cookie } }));
 
+describe("middleware scope", () => {
+  // The homepage has no auth and reads no x-pathname, so middleware must only
+  // run on "/" for the stray ?code= forward, keeping plain visits off the
+  // function path. (A bare "/" string in the matcher would run it on every visit.)
+  it("runs on / only when ?code= is present", async () => {
+    const { config } = await import("../middleware.ts");
+    const matchers = config.matcher as unknown[];
+    assert.ok(!matchers.includes("/"), "bare '/' matcher runs middleware on every homepage visit");
+    const home = matchers.find((m: any) => m?.source === "/") as any;
+    assert.deepEqual(home?.has, [{ type: "query", key: "code" }]);
+  });
+
+  it("still forwards a stray OAuth code on / to the callback", async () => {
+    const res = await hit("/?code=abc");
+    const loc = new URL(res.headers.get("location") ?? "", "http://x");
+    assert.equal(loc.pathname, "/auth/callback");
+    assert.equal(loc.searchParams.get("code"), "abc");
+  });
+});
+
 describe("middleware auth", () => {
   it("lets a valid token into /dashboard without calling Auth", async () => {
     userCalls = 0;
