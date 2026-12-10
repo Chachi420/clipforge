@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { signOutAction } from "@/lib/actions";
-import { isHttpUrl } from "@/lib/safe-url";
+import { safeHref } from "@/lib/safe-url";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: Home },
@@ -63,8 +63,10 @@ export function SidebarNav({
   const pathname = usePathname();
   const initial = (profile.displayName || "C").slice(0, 1).toUpperCase();
   // Fall back to the initial if the provider's avatar URL is missing or broken.
-  const [avatarFailed, setAvatarFailed] = useState(false);
-  const showAvatar = isHttpUrl(profile.avatarUrl) && !avatarFailed;
+  // Remember which URL failed, so a new avatar URL gets a fresh try.
+  const avatarSrc = safeHref(profile.avatarUrl);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showAvatar = avatarSrc !== undefined && avatarSrc !== failedSrc;
 
   return (
     <div className="flex h-full flex-col">
@@ -78,12 +80,12 @@ export function SidebarNav({
         {showAvatar ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={profile.avatarUrl!}
+            src={avatarSrc}
             alt=""
             width={36}
             height={36}
             referrerPolicy="no-referrer"
-            onError={() => setAvatarFailed(true)}
+            onError={() => setFailedSrc(avatarSrc ?? null)}
             className="h-9 w-9 shrink-0 rounded-full object-cover"
           />
         ) : (

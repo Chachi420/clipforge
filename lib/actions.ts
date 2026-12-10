@@ -2,6 +2,7 @@
 
 
 import { attempt } from "./action-result";
+import { detectPlatform } from "./clip-platform";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
@@ -23,24 +24,6 @@ async function authed() {
   return { supabase, userId: user.id };
 }
 
-function detectPlatform(url: string): Platform | null {
-  // Match the real hostname, not a substring: "https://evil.example/instagram.com"
-  // or "youtube.com.evil.example" must not pass as a platform link.
-  let host: string;
-  try {
-    host = new URL(url.trim()).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-  const on = (domain: string) => host === domain || host.endsWith(`.${domain}`);
-  if (on("tiktok.com")) return "tiktok";
-  if (on("instagram.com")) return "instagram";
-  if (on("youtube.com") || on("youtu.be")) return "youtube";
-  if (on("x.com") || on("twitter.com")) return "x";
-  // Unknown — never default to a platform; the caller rejects with a
-  // clear error instead of mislabeling rubbish as an X link.
-  return null;
-}
 
 /** How long after a verification code is issued before the automated bio
  *  check may run. Gives the clipper time to add the code to their bio and
@@ -188,11 +171,8 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     assertValidClipUrl(url);
     const platform = detectPlatform(url)!;
     // TikTok/X view tracking isn't built — reject before any platform handling.
-    {
-      const u = url.toLowerCase();
-      if (u.includes("tiktok.com") || u.includes("x.com") || u.includes("twitter.com")) {
-        throw new Error("TikTok/X tracking isn't live yet — upload from YouTube, Instagram instead.");
-      }
+    if (platform === "tiktok" || platform === "x") {
+      throw new Error("TikTok/X tracking isn't live yet — upload from YouTube, Instagram instead.");
     }
     const mine = byPlatform(platform);
     if (mine.length === 0) {
