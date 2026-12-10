@@ -4,6 +4,7 @@
 import { attempt } from "./action-result";
 import { detectPlatform } from "./clip-platform";
 import { classifyFreshness, freshnessRejection, parsePostedAt } from "./clip-freshness";
+import { mediaKey } from "./media-key";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
@@ -167,14 +168,21 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   }
   const byPlatform = (p: Platform) => verified.filter((a: any) => a.platform === p);
 
-  type Prepared = { url: string; platform: Platform; handle: string; status: string; postedAt: Date | null; igStats?: { views: number | null; likes: number | null; comments: number | null } };
+  type Prepared = { url: string; platform: Platform; mediaKey: string; handle: string; status: string; postedAt: Date | null; igStats?: { views: number | null; likes: number | null; comments: number | null } };
   const prepared: Prepared[] = [];
   // Freshness rule: only posts published within 24 h before submitting count.
   // Checked as each link is prepared, so a stale first link fails before we
   // pay for the lookups on the rest. A post whose date couldn't be read
   // ("unknown") is accepted and held for the admin, who sees a "post date
   // unchecked" badge; the scan backfills it after approval.
-  const accept = (p: Prepared) => {
+  const accept = (found: Omit<Prepared, "mediaKey">) => {
+    const key = mediaKey(found.platform, found.url);
+    if (!key) {
+      throw new Error(
+        `That isn't a link to a single post: "${found.url}". Open the post and copy its own link, not a profile or share link.`
+      );
+    }
+    const p: Prepared = { ...found, mediaKey: key };
     const reason = freshnessRejection(classifyFreshness(p.postedAt, new Date()));
     if (reason) throw new Error(`${reason} (${p.url})`);
     prepared.push(p);
@@ -264,6 +272,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     campaign_id: campaignId,
     platform: p.platform,
     post_url: p.url,
+    media_key: p.mediaKey,
     account_handle: p.handle,
     streamer_name: "",
     tracking_status: p.status,
@@ -277,6 +286,13 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     .from("clips")
     .insert(rows)
     .select("id, post_url, platform, account_handle");
+  // 23505 = the one-clip-per-post index (migration 031). The insert is one
+  // statement, so none of this batch was saved.
+  if (error?.code === "23505") {
+    throw new Error(
+      "One of these posts has already been submitted. Each post can only be submitted once, so none of these links were added."
+    );
+  }
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard", "layout");
   const held = prepared.filter((p) => p.status === "pending_review").length;
