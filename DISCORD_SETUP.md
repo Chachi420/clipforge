@@ -41,6 +41,12 @@ can post clips** (checked in the app and in the database).
    node scripts/discord-setup.mjs
    ```
    It creates the roles, channels, private #admin-review, slash commands, a permanent invite and a welcome message. It then prints the remaining env vars.
+
+   It only adds. Roles and channels that already exist by name keep their
+   permissions, so check the bot can view and send in #campaigns, #clip-feed
+   and #admin-review. If the server has another bot's slash commands, none are
+   registered until you pass `--replace-commands`. Run the script again after
+   any change to `lib/discord/commands.json`.
 6. **Vercel env vars** (Production + Preview), then redeploy:
    ```
    DISCORD_APP_ID=  DISCORD_PUBLIC_KEY=  DISCORD_BOT_TOKEN=  DISCORD_GUILD_ID=
