@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * One-shot Wondeed Discord server setup. Safe to re-run (finds existing
- * roles/channels by name instead of duplicating them).
+ * One-shot Wondeed Discord server setup. Safe to re-run: it only adds.
+ * Roles and channels that already exist (matched by name) are left as they are.
  *
  *   node scripts/discord-setup.mjs
+ *   node scripts/discord-setup.mjs --replace-commands   # also replace another bot's slash commands
  *
  * Needs DISCORD_APP_ID, DISCORD_BOT_TOKEN, DISCORD_GUILD_ID in the
  * environment or in .env.local. Creates:
@@ -91,10 +92,13 @@ const privateStaff = [
   { id: staff.id, type: 0, allow: bits(P.VIEW, P.SEND, P.HISTORY), deny: "0" },
   botAllow,
 ];
+const kept = [];
+const created = new Set();
 async function channel(name, type, parent_id, overwrites, topic) {
   const found = channels.find((c) => c.name === name && c.type === type);
   if (found) {
-    await api("PATCH", `/channels/${found.id}`, { permission_overwrites: overwrites, ...(topic ? { topic } : {}) });
+    // Someone set this channel up already: its permissions are theirs.
+    if (type !== 4) kept.push(`#${name}`);
     return found;
   }
   const c = await api("POST", `/guilds/${GUILD}/channels`, {
@@ -105,6 +109,7 @@ async function channel(name, type, parent_id, overwrites, topic) {
     topic,
   });
   console.log(`  + ${type === 4 ? "category" : "#"}${name}`);
+  created.add(c.id);
   return c;
 }
 const catMain = await channel("WONDEED", 4, undefined, []);
@@ -118,18 +123,38 @@ await channel("support", 0, catMain.id, [], "Account, payout and verification he
 const catStaff = await channel("STAFF", 4, undefined, privateStaff);
 const adminReview = await channel("admin-review", 0, catStaff.id, privateStaff, "Clips, accounts, campaigns and payouts to review.");
 
+if (kept.length) {
+  console.log(`  • already there, permissions untouched: ${kept.join(", ")}`);
+  console.log("    Check the bot can view and send in the ones it posts to (#campaigns, #clip-feed, #admin-review).");
+}
+
+// Review messages carry payout addresses: never point them at a channel everyone can read.
+const reviewIsPrivate =
+  created.has(adminReview.id) ||
+  (adminReview.permission_overwrites ?? []).some((o) => o.id === everyone && (BigInt(o.deny) & P.VIEW) !== 0n);
+if (!reviewIsPrivate) {
+  console.log("  ! #admin-review already exists and everyone can read it. Make it private, then run this again.");
+}
+
 // ── slash commands (guild-scoped: available instantly) ──
 const commands = JSON.parse(readFileSync(join(root, "lib/discord/commands.json"), "utf8"));
-await api("PUT", `/applications/${APP}/guilds/${GUILD}/commands`, commands);
-console.log(`  ✓ ${commands.length} slash commands registered`);
+const commandsPath = `/applications/${APP}/guilds/${GUILD}/commands`;
+// Registering replaces the whole set, so another bot's commands would vanish.
+const foreign = (await api("GET", commandsPath)).filter((c) => !commands.some((ours) => ours.name === c.name));
+if (foreign.length && !process.argv.includes("--replace-commands")) {
+  console.log(`  ! slash commands NOT registered. The server has ${foreign.map((c) => `/${c.name}`).join(" ")}.`);
+  console.log("    Run again with --replace-commands once you've switched to the website's bot.");
+} else {
+  await api("PUT", commandsPath, commands);
+  console.log(`  ✓ ${commands.length} slash commands registered`);
+}
 
 // ── invite ──
 const invite = await api("POST", `/channels/${welcome.id}/invites`, { max_age: 0, max_uses: 0, unique: false });
 const inviteUrl = `https://discord.gg/${invite.code}`;
 
 // ── welcome message (once) ──
-const recent = await api("GET", `/channels/${welcome.id}/messages?limit=20`);
-if (!recent.some((m) => m.author?.id === me.id)) {
+if (created.has(welcome.id)) {
   await api("POST", `/channels/${welcome.id}/messages`, {
     embeds: [
       {
@@ -164,7 +189,7 @@ Done. Add these to Vercel (Project → Settings → Environment Variables) and .
 DISCORD_GUILD_ID=${GUILD}
 DISCORD_CHANNEL_CAMPAIGNS=${campaigns.id}
 DISCORD_CHANNEL_CLIP_FEED=${clipFeed.id}
-DISCORD_CHANNEL_ADMIN_REVIEW=${adminReview.id}
+DISCORD_CHANNEL_ADMIN_REVIEW=${reviewIsPrivate ? adminReview.id : ""}
 DISCORD_ROLE_CLIPPER=${clipper.id}
 DISCORD_ROLE_VERIFIED=${verified.id}
 DISCORD_ROLE_BRAND=${brand.id}

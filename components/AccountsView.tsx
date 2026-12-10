@@ -6,10 +6,9 @@ import Header from "@/components/Header";
 import { Badge, Button, Card, Dialog, EmptyState, Field, PlatformDot, inputCls } from "@/components/ui";
 import { connectSocialAccount, removeSocialAccount, verifySocialAccount } from "@/lib/actions";
 import type { VerifyResult } from "@/lib/actions";
-import { PLATFORM_LABELS, type Platform, type SocialAccount } from "@/lib/types";
+import { CONNECTABLE_PLATFORMS, PLATFORM_LABELS, type Platform, type SocialAccount } from "@/lib/types";
 import { call } from "@/lib/action-result";
 
-const PLATFORMS: Platform[] = ["instagram", "youtube"];
 
 const BIO_INSTRUCTIONS: Record<Platform, string> = {
   tiktok: "Open TikTok → profile → Edit profile → Bio. Paste the code anywhere in your bio.",
@@ -232,7 +231,7 @@ export default function AccountsView({ initial }: { initial: SocialAccount[] }) 
           <div className="space-y-4">
             <Field label="Platform">
               <div className="flex flex-wrap gap-2">
-                {PLATFORMS.map((p) => (
+                {CONNECTABLE_PLATFORMS.map((p) => (
                   <button key={p} onClick={() => setPlatform(p)}
                     className={`min-h-[44px] rounded-full px-3 py-1.5 text-sm capitalize ${platform === p ? "bg-ink font-semibold text-paper" : "bg-ink/5 text-ink-soft hover:bg-ink/10"}`}>
                     {PLATFORM_LABELS[p]}

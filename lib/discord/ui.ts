@@ -72,6 +72,14 @@ export function site(path: string): string {
   return `${siteUrl()}${path}`;
 }
 
+/** The admin's two choices on one waiting payout. */
+export function payRow(payoutId: string, prefix = "") {
+  return row(
+    button(`${prefix}Mark paid`, `adm:pay:paid:${payoutId}`, Style.success),
+    button(`${prefix}Reject`, `adm:pay:reject:${payoutId}`, Style.danger)
+  );
+}
+
 /** Simple ephemeral text reply payload. */
 export function note(content: string, components: any[] = []) {
   return { content: cut(content, 2000), embeds: [], components, flags: EPHEMERAL };
