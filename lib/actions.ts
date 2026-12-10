@@ -24,11 +24,19 @@ async function authed() {
 }
 
 function detectPlatform(url: string): Platform | null {
-  const h = url.toLowerCase();
-  if (h.includes("tiktok.com")) return "tiktok";
-  if (h.includes("instagram.com")) return "instagram";
-  if (h.includes("youtu")) return "youtube";
-  if (h.includes("x.com") || h.includes("twitter.com")) return "x";
+  // Match the real hostname, not a substring: "https://evil.example/instagram.com"
+  // or "youtube.com.evil.example" must not pass as a platform link.
+  let host: string;
+  try {
+    host = new URL(url.trim()).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  const on = (domain: string) => host === domain || host.endsWith(`.${domain}`);
+  if (on("tiktok.com")) return "tiktok";
+  if (on("instagram.com")) return "instagram";
+  if (on("youtube.com") || on("youtu.be")) return "youtube";
+  if (on("x.com") || on("twitter.com")) return "x";
   // Unknown — never default to a platform; the caller rejects with a
   // clear error instead of mislabeling rubbish as an X link.
   return null;
@@ -128,12 +136,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     const allowed = (campaign as any).platforms as string[] | null;
     if (allowed && allowed.length > 0) {
       for (const u of urls) {
-        const urlLower = u.toLowerCase();
-        let detected: string | null = null;
-        if (urlLower.includes("youtube.com") || urlLower.includes("youtu.be")) detected = "youtube";
-        else if (urlLower.includes("tiktok.com")) detected = "tiktok";
-        else if (urlLower.includes("instagram.com")) detected = "instagram";
-        else if (urlLower.includes("x.com") || urlLower.includes("twitter.com")) detected = "x";
+        const detected = detectPlatform(u);
         if (detected && !allowed.includes(detected)) {
           throw new Error(`This campaign only accepts ${allowed.join(", ")} clips.`);
         }

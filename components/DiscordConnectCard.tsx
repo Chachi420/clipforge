@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card } from "@/components/ui";
 import { DiscordLogo } from "@/components/DiscordLogo";
-import { createClient } from "@/lib/supabase/client";
 import { recheckDiscordMembership } from "@/lib/actions";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 import { call } from "@/lib/action-result";
@@ -30,6 +29,9 @@ export default function DiscordConnectCard({
   async function link() {
     setBusy("link");
     setMsg(null);
+    // Loaded on click: this card renders on every dashboard page, and the
+    // Supabase browser client is only needed to start the Discord link.
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
     const { error } = await supabase.auth.linkIdentity({
       provider: "discord",
@@ -70,13 +72,17 @@ export default function DiscordConnectCard({
         <div className="min-w-0 flex-1">
           <h3 className="flex items-center gap-2 font-bold text-ink">
             <DiscordLogo /> Discord
-            {ready ? <Badge tone="success">Ready to post</Badge> : <Badge tone="warning">Required to post</Badge>}
+            {ready ? <Badge tone="success">Ready to post</Badge> : <Badge tone="warning">{compact ? "Required" : "Required to post"}</Badge>}
           </h3>
           <p className="mt-1 text-sm text-ink-soft">
             {!linked
-              ? "Link your Discord and join the Wondeed server before posting clips. Campaigns, submissions, payouts and support all work from the server too."
+              ? compact
+                ? "Link Discord and join our server to post clips."
+                : "Link your Discord and join the Wondeed server before posting clips. Campaigns, submissions, payouts and support all work from the server too."
               : !inGuild
-                ? `Linked as ${username ?? "your Discord account"}. Join the Wondeed server to start posting.`
+                ? compact
+                  ? "Join the Wondeed server to start posting."
+                  : `Linked as ${username ?? "your Discord account"}. Join the Wondeed server to start posting.`
                 : `Linked as ${username ?? "your Discord account"} and in the Wondeed server. Use /submit, /clips and /earnings there.`}
           </p>
           {msg && <p className="mt-2 text-sm text-ink-faint">{msg}</p>}
