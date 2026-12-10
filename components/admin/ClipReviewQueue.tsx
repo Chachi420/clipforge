@@ -275,6 +275,11 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
                     <td className="px-4 py-3 text-right font-semibold text-ink">{formatCompact(c.views)}</td>
                     <td className="px-4 py-3">
                       <Badge tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status] ?? c.status}</Badge>
+                      {c.status === "flagged" && (
+                        <div className="mt-1 max-w-[240px] text-xs text-ink-soft">
+                          Reason: {c.reviewNote ?? "none recorded"}
+                        </div>
+                      )}
                       {c.status === "pending_review" && !c.postedAt && (
                         <div className="mt-1">
                           <span title="Couldn't read when this was posted. Check the post's date on the platform before approving; the daily scan re-checks after approval.">
