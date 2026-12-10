@@ -2,8 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bot, Clapperboard, CreditCard, Home, LogOut, Menu, MessageSquarePlus, Plus, Settings, X } from "lucide-react";
-import GlassTabBar from "./glass/GlassTabBar";
+import { Bot, Clapperboard, CreditCard, Home, LogOut, Menu, MessageSquarePlus, Settings, X } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import { signOutAction } from "@/lib/actions";
 
@@ -114,16 +113,6 @@ export default function BrandMobileNav() {
           </div>
         </div>
       )}
-      <GlassTabBar
-        label="Brand tabs"
-        tabs={[
-          { href: "/brand", label: "Overview", icon: Home, exact: true },
-          { href: "/brand/campaigns", label: "Campaigns", icon: Clapperboard },
-          { href: "/brand/billing", label: "Billing", icon: CreditCard },
-          { href: "/brand/settings", label: "Settings", icon: Settings },
-        ]}
-        orb={{ href: "/brand/campaigns/new", label: "New", icon: Plus }}
-      />
     </>
   );
 }
