@@ -10,8 +10,18 @@ import {
   PLATFORM_TAKE_RATE,
 } from "@/lib/payout-math";
 import { formatMoney } from "@/lib/format";
+import {
+  loadPeriodViews,
+  readInChunks,
+  SNAPSHOT_PAGE_SIZE,
+  type SnapshotPageReader,
+  type SnapshotRow,
+} from "@/lib/payout-views";
 
 export const dynamic = "force-dynamic";
+
+// Postgres "undefined_table", and PostgREST's "not in the schema cache".
+const MISSING_TABLE_CODES = new Set(["42P01", "PGRST205"]);
 export const maxDuration = 300;
 
 /**
@@ -32,10 +42,13 @@ export const maxDuration = 300;
  *     views gained DURING that cycle. Baseline = the previous cycle's
  *     snapshot_at for the same campaign — the highest cycle_number below
  *     the closing one with a non-null snapshot_at. If no previous cycle
- *     exists (first close ever), the baseline is 0 for every clip.
+ *     exists (first close ever), no snapshot predates it (rule below).
  *     Per clip: delta = max(0, viewsNow − viewsPrev), where viewsNow is
  *     the latest snapshot and viewsPrev is the latest snapshot with
- *     scanned_at <= prevCloseAt (0 when there is no previous cycle). The
+ *     scanned_at <= prevCloseAt. When no snapshot predates the previous
+ *     close (including the first close ever): 0 for a clip submitted under
+ *     the freshness rule whose post date is known, else the clip's earliest
+ *     snapshot (see lib/payout-views.ts). The
  *     max(0,·) clamp means bot-cleanup view drops never create negative
  *     payouts — the clip simply earns 0 for the cycle.
  *     Earnings = (period-delta views / 100,000) * campaign.rate_per_100k,
@@ -139,6 +152,20 @@ export async function GET(request: NextRequest) {
       { status: 503 }
     );
   }
+
+  // Snapshot reads for lib/payout-views: newest first with a total order
+  // (id breaks timestamp ties) so .range() pages never skip or repeat a row.
+  const readSnapshots: SnapshotPageReader = async (clipIds, from, to) => {
+    const { data, error } = await supabase
+      .from("clip_metric_snapshots")
+      .select("id, clip_id, views, scanned_at")
+      .in("clip_id", clipIds)
+      .order("scanned_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to);
+    if (error) throw new Error(`snapshots fetch failed: ${error.message}`);
+    return (data ?? []) as SnapshotRow[];
+  };
 
   const today = new Date().toISOString().slice(0, 10);
   const result: CloseResult = {
@@ -257,12 +284,38 @@ export async function GET(request: NextRequest) {
         .maybeSingle();
       const prevCloseAt: string | null = prevCycle?.snapshot_at ?? null;
 
-      const { data: clips, error: clipsError } = await supabase
-        .from("clips")
-        .select("id, user_id, bounty_id")
-        .eq("campaign_id", campaign.id)
-        .eq("tracking_status", "tracking");
-      if (clipsError) throw new Error(`clips fetch failed: ${clipsError.message}`);
+      // Paged: one read returns at most SNAPSHOT_PAGE_SIZE rows. posted_at
+      // (migration 029) may not exist yet: Postgres says so with 42703, and
+      // every clip is then treated as legacy (never pays pre-submission views).
+      const fetchTrackingClips = async (columns: string): Promise<any[]> => {
+        const rows: any[] = [];
+        for (let from = 0; ; from += SNAPSHOT_PAGE_SIZE) {
+          const { data, error } = await supabase
+            .from("clips")
+            .select(columns)
+            .eq("campaign_id", campaign.id)
+            .eq("tracking_status", "tracking")
+            .order("id")
+            .range(from, from + SNAPSHOT_PAGE_SIZE - 1);
+          if (error) throw Object.assign(new Error(error.message), { code: error.code });
+          rows.push(...(data ?? []));
+          if ((data ?? []).length < SNAPSHOT_PAGE_SIZE) return rows;
+        }
+      };
+      let clips: any[];
+      try {
+        clips = await fetchTrackingClips("id, user_id, bounty_id, posted_at, freshness_enforced");
+      } catch (e: any) {
+        if (e?.code !== "42703") throw new Error(`clips fetch failed: ${e?.message}`);
+        result.errors.push(
+          `campaign "${campaign.name}": clips.posted_at / freshness_enforced missing (migration 029 not applied), every clip uses its earliest snapshot as baseline`
+        );
+        try {
+          clips = await fetchTrackingClips("id, user_id, bounty_id");
+        } catch (e2: any) {
+          throw new Error(`clips fetch failed: ${e2?.message}`);
+        }
+      }
 
       // Bounty rates: a clip is paid at its bounty's rate_per_100k when it
       // belongs to a bounty with a rate set; otherwise the campaign rate.
@@ -281,31 +334,24 @@ export async function GET(request: NextRequest) {
       const clipRate = (clip: any): number =>
         (clip.bounty_id ? bountyRateById.get(clip.bounty_id as string) : undefined) ?? rate;
 
-      // Per-clip period deltas. Snapshots ordered desc → the first row per
-      // clip is the latest (viewsNow); the first row with scanned_at <=
-      // prevCloseAt is the baseline (viewsPrev). ISO timestamps compare
-      // lexicographically. delta = max(0, now − prev).
+      // Per-clip period deltas: delta = max(0, now − prev). Latest snapshot
+      // and baseline rules (including the post-date / earliest-snapshot
+      // fallback when nothing predates the previous close) live in
+      // lib/payout-views, which pages past the row cap and chunks id lists.
       const viewsNow = new Map<string, number>();
       const viewsPrev = new Map<string, number>();
-      const clipIds = (clips ?? []).map((c: any) => c.id);
-      if (clipIds.length > 0) {
-        const { data: snaps, error: snapsError } = await supabase
-          .from("clip_metric_snapshots")
-          .select("clip_id, views, scanned_at")
-          .in("clip_id", clipIds)
-          .order("scanned_at", { ascending: false });
-        if (snapsError) throw new Error(`snapshots fetch failed: ${snapsError.message}`);
-        for (const s of snaps ?? []) {
-          const v = Number(s.views ?? 0);
-          if (!viewsNow.has(s.clip_id)) viewsNow.set(s.clip_id, v);
-          if (
-            prevCloseAt &&
-            !viewsPrev.has(s.clip_id) &&
-            s.scanned_at <= prevCloseAt
-          ) {
-            viewsPrev.set(s.clip_id, v);
-          }
-        }
+      const periodViews = await loadPeriodViews(
+        readSnapshots,
+        clips.map((c: any) => ({
+          id: c.id as string,
+          postedAt: (c.posted_at ?? null) as string | null,
+          freshnessEnforced: c.freshness_enforced === true,
+        })),
+        prevCloseAt
+      );
+      for (const [clipId, v] of periodViews) {
+        viewsNow.set(clipId, v.now);
+        viewsPrev.set(clipId, v.prev);
       }
 
       // Pure math lives in lib/payout-math.ts — covered by tests/.
@@ -375,13 +421,19 @@ export async function GET(request: NextRequest) {
           .eq("campaign_id", campaign.id)
           .order("min_followers", { ascending: false });
         if (tiers && tiers.length > 0 && candidateIds.length > 0) {
-          const { data: accounts } = await supabase
-            .from("social_accounts")
-            .select("user_id, follower_count")
-            .in("user_id", candidateIds)
-            .eq("verified", true);
+          const accounts = await readInChunks<any>(candidateIds, async (chunk, from, to) => {
+            const { data, error } = await supabase
+              .from("social_accounts")
+              .select("user_id, follower_count")
+              .in("user_id", chunk)
+              .eq("verified", true)
+              .order("id")
+              .range(from, to);
+            if (error) throw new Error(`social accounts fetch failed: ${error.message}`);
+            return data ?? [];
+          });
           const bestByUser = new Map<string, number>();
-          for (const a of (accounts ?? []) as any[]) {
+          for (const a of accounts) {
             const cur = bestByUser.get(a.user_id) ?? 0;
             bestByUser.set(a.user_id, Math.max(cur, Number(a.follower_count ?? 0)));
           }
@@ -413,14 +465,19 @@ export async function GET(request: NextRequest) {
       const userIds = [...new Set(payoutCandidates.map((r) => r.userId))];
       const methodByUser = new Map<string, { method: string; address: string }>();
       if (userIds.length > 0) {
-        const { data: methods, error: methError } = await supabase
-          .from("payment_methods")
-          .select("user_id, type, identifier, is_default")
-          .in("user_id", userIds)
-          .order("created_at", { ascending: false });
-        if (methError) throw new Error(`payment methods fetch failed: ${methError.message}`);
+        const methods = await readInChunks<any>(userIds, async (chunk, from, to) => {
+          const { data, error } = await supabase
+            .from("payment_methods")
+            .select("user_id, type, identifier, is_default")
+            .in("user_id", chunk)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, to);
+          if (error) throw new Error(`payment methods fetch failed: ${error.message}`);
+          return data ?? [];
+        });
         const byUser = new Map<string, any[]>();
-        for (const m of methods ?? []) {
+        for (const m of methods) {
           const arr = byUser.get(m.user_id) ?? [];
           arr.push(m);
           byUser.set(m.user_id, arr);
@@ -436,19 +493,29 @@ export async function GET(request: NextRequest) {
       const carryByUser = new Map<string, { amount: number; updatedAt: string | null }>();
       if (userIds.length > 0) {
         try {
-          const { data: carries, error: carryError } = await supabase
-            .from("payout_carryover")
-            .select("user_id, amount, updated_at")
-            .eq("campaign_id", campaign.id)
-            .in("user_id", userIds);
-          if (carryError) throw carryError;
-          for (const c of carries ?? []) {
+          const carries = await readInChunks<any>(userIds, async (chunk, from, to) => {
+            const { data, error } = await supabase
+              .from("payout_carryover")
+              .select("user_id, amount, updated_at")
+              .eq("campaign_id", campaign.id)
+              .in("user_id", chunk)
+              .order("user_id")
+              .range(from, to);
+            if (error) throw error;
+            return data ?? [];
+          });
+          for (const c of carries) {
             carryByUser.set(c.user_id, {
               amount: Number(c.amount ?? 0),
               updatedAt: c.updated_at ?? null,
             });
           }
-        } catch {
+        } catch (e: any) {
+          // Only a missing table means "no carry". Any other failure must stop
+          // this campaign's close: zero carry would overwrite stored balances.
+          if (!MISSING_TABLE_CODES.has(e?.code)) {
+            throw new Error(`carryover fetch failed: ${e?.message ?? "unknown error"}`);
+          }
           // payout_carryover not migrated yet — zero carry, close continues.
         }
       }
@@ -579,12 +646,18 @@ export async function GET(request: NextRequest) {
           const cycleIds = (cycleRows ?? []).map((c: any) => c.id);
           let accrued = 0;
           if (cycleIds.length > 0) {
-            const { data: allPayouts } = await supabase
-              .from("payouts")
-              .select("estimated_amount")
-              .in("cycle_id", cycleIds);
+            const allPayouts = await readInChunks<any>(cycleIds, async (chunk, from, to) => {
+              const { data, error } = await supabase
+                .from("payouts")
+                .select("estimated_amount")
+                .in("cycle_id", chunk)
+                .order("id")
+                .range(from, to);
+              if (error) throw new Error(`accrued payouts fetch failed: ${error.message}`);
+              return data ?? [];
+            });
             accrued = roundCents(
-              (allPayouts ?? []).reduce(
+              allPayouts.reduce(
                 (s: number, p: any) => s + Number(p.estimated_amount ?? 0),
                 0
               )
