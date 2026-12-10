@@ -23,7 +23,8 @@ begin
   elsif old.status = 'active' and new.status in ('paused', 'private') then
     new.ended_at := now();
   else
-    -- only the transitions above change it
+    -- Only the transitions above change it: the date decides payouts, so
+    -- an ordinary update of the campaign row cannot move it.
     new.ended_at := old.ended_at;
   end if;
   return new;

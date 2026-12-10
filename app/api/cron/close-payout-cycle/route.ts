@@ -6,7 +6,7 @@ import {
   endOfMonth,
   roundCents,
   computePayouts,
-  MIN_PAYOUT_USD,
+  settleCarry,
   PLATFORM_TAKE_RATE,
 } from "@/lib/payout-math";
 import { formatMoney } from "@/lib/format";
@@ -23,8 +23,6 @@ import { loadPayoutMethods } from "@/lib/payout-methods";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-// Postgres "undefined_table", and PostgREST's "not in the schema cache".
-const MISSING_TABLE_CODES = new Set(["42P01", "PGRST205"]);
 
 /**
  * GET /api/cron/close-payout-cycle — monthly payout cycle closer.
@@ -64,24 +62,18 @@ const MISSING_TABLE_CODES = new Set(["42P01", "PGRST205"]);
  *     count either); after per-user aggregation, users whose total period
  *     views are below the total threshold are dropped — no payout row
  *     and no carryover.
- *  5. Payout minimum: MIN_PAYOUT_USD = $10. A clipper's effective earnings
- *     (this cycle's delta earnings + carried balance) below $10 do NOT
- *     create a payout row — the amount is carried forward in
- *     payout_carryover (pk user_id+campaign_id). Once effective earnings
- *     reach $10, a payout row is created for the FULL amount and the
- *     carry resets to 0. Carry writes tolerate the table's absence
- *     (migration 010 not yet run): the close continues, but sub-minimum
- *     earnings are then lost for that cycle.
+ *  5. Payout minimum: MIN_PAYOUT_USD = $10, per clipper per campaign. Below
+ *     it the amount is held in payout_carryover; once earnings plus the held
+ *     amount reach it, a payout row is created for the full amount and the
+ *     held amount resets to 0 (settleCarry in lib/payout-math.ts).
  *  6. Clipper payment method/address IS snapshotted onto payout rows at
  *     close time: the clipper's default payment method (else the most
  *     recent one) is copied as method/address, so the admin knows where
  *     to send money even if the clipper later changes methods.
- *  7. A cycle closes only after its period_end has passed. Re-runs are
- *     no-ops (idempotent): payouts upsert on (cycle_id, user_id) with
- *     ignoreDuplicates, cycle numbers are unique per campaign, and carry
- *     updates are skipped when the stored carry row was already written
- *     by the current run (updated_at >= run start) — so a crash between
- *     the carry write and the cycle close never double-adds carry.
+ *  7. A running campaign's cycle closes after its period_end. All writes of
+ *     one close happen in one transaction (apply_payout_close, migration
+ *     033), which does nothing if the cycle is no longer live, so a repeated
+ *     or overlapping run cannot pay or carry twice.
  *  8. Bounty rates ARE honored: each clip is paid at its bounty's
  *     rate_per_100k when the clip belongs to a bounty with a rate set;
  *     clips without a bounty (or whose bounty has no rate) fall back to
@@ -312,8 +304,9 @@ export async function GET(request: NextRequest) {
 
       // Baseline: previous cycle for this campaign with a non-null
       // snapshot_at (highest cycle_number below the closing one). None →
-      // baseline is 0 for every clip (first close ever).
-      const { data: prevCycle } = await supabase
+      // first close ever. A failed read must not look like that: it would pay
+      // already-paid views again.
+      const { data: prevCycle, error: prevError } = await supabase
         .from("payout_cycles")
         .select("snapshot_at")
         .eq("campaign_id", campaign.id)
@@ -322,6 +315,7 @@ export async function GET(request: NextRequest) {
         .order("cycle_number", { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (prevError) throw new Error(`previous cycle fetch failed: ${prevError.message}`);
       const prevCloseAt: string | null = prevCycle?.snapshot_at ?? null;
 
       // Read by id cursor: one read returns at most SNAPSHOT_PAGE_SIZE rows,
@@ -509,154 +503,85 @@ export async function GET(request: NextRequest) {
       const userIds = [...new Set(payoutCandidates.map((r) => r.userId))];
       const methodByUser = await loadPayoutMethods(supabase, userIds);
 
-      // Payout-minimum carryover balances. Tolerates the table's absence
-      // (migration 010 not yet run) → treated as zero carry.
-      const carryByUser = new Map<string, { amount: number; updatedAt: string | null }>();
-      if (userIds.length > 0) {
-        try {
-          const carries = await readInChunks<any>(userIds, async (chunk, from, to) => {
-            const { data, error } = await supabase
-              .from("payout_carryover")
-              .select("user_id, amount, updated_at")
-              .eq("campaign_id", campaign.id)
-              .in("user_id", chunk)
-              .order("user_id")
-              .range(from, to);
-            if (error) throw error;
-            return data ?? [];
-          });
-          for (const c of carries) {
-            carryByUser.set(c.user_id, {
-              amount: Number(c.amount ?? 0),
-              updatedAt: c.updated_at ?? null,
-            });
-          }
-        } catch (e: any) {
-          // Only a missing table means "no carry". Any other failure must stop
-          // this campaign's close: zero carry would overwrite stored balances.
-          if (!MISSING_TABLE_CODES.has(e?.code)) {
-            throw new Error(`carryover fetch failed: ${e?.message ?? "unknown error"}`);
-          }
-          // payout_carryover not migrated yet — zero carry, close continues.
-        }
-      }
+      // Balances held under the payout minimum (migration 010). A failed read
+      // stops this campaign: treating it as zero would overwrite them.
+      const carries = await readInChunks<any>(userIds, async (chunk, from, to) => {
+        const { data, error } = await supabase
+          .from("payout_carryover")
+          .select("user_id, amount")
+          .eq("campaign_id", campaign.id)
+          .in("user_id", chunk)
+          .order("user_id")
+          .range(from, to);
+        if (error) throw new Error(`carryover fetch failed: ${error.message}`);
+        return data ?? [];
+      });
+      const carryByUser = new Map<string, number>(
+        carries.map((c: any) => [c.user_id as string, Number(c.amount ?? 0)])
+      );
 
-      // Apply the $10 payout minimum: effective = delta earnings + carried.
-      // >= MIN → payout row for the full amount, carry reset to 0.
-      // < MIN → no payout row, amount carried forward.
-      // Idempotency: carry rows already written by THIS run (updated_at >=
-      // run start — i.e. a re-run after a crash between the carry write and
-      // the cycle close) are skipped, so re-runs never double-add carry.
       const payoutRows: Record<string, any>[] = [];
       const carryUpdates: { user_id: string; amount: number }[] = [];
       for (const r of payoutCandidates) {
-        const carry = carryByUser.get(r.userId);
-        const carried = carry?.amount ?? 0;
-        const effective = roundCents(r.estimatedAmount + carried);
+        const settled = settleCarry(r.estimatedAmount, carryByUser.get(r.userId) ?? 0);
         const pm = methodByUser.get(r.userId);
-        const alreadyWrittenThisRun =
-          !!carry?.updatedAt && carry.updatedAt >= runStartedAt;
-        if (effective >= MIN_PAYOUT_USD) {
+        if (settled.payout !== null) {
           payoutRows.push({
-            cycle_id: liveCycle.id,
             user_id: r.userId,
-            role: "clipper",
-            estimated_amount: effective,
-            status: "pending", // admin review required; nothing auto-pays
+            estimated_amount: settled.payout,
             total_views: r.views,
             total_clips: r.clips,
             method: pm?.method ?? null,
             address: pm?.address ?? null,
           });
-          if (!alreadyWrittenThisRun && roundCents(carried) !== 0) {
-            carryUpdates.push({ user_id: r.userId, amount: 0 });
-          }
-        } else if (!alreadyWrittenThisRun && roundCents(carried) !== effective) {
-          carryUpdates.push({ user_id: r.userId, amount: effective });
+        }
+        if (settled.carry !== null) {
+          carryUpdates.push({ user_id: r.userId, amount: settled.carry });
         }
       }
 
-      if (payoutRows.length > 0) {
-        const { error: payError } = await supabase
-          .from("payouts")
-          .upsert(payoutRows, { onConflict: "cycle_id,user_id", ignoreDuplicates: true });
-        if (payError) throw new Error(`payouts insert failed: ${payError.message}`);
+      // Per-clip earned amounts for this cycle (after take and tier
+      // multiplier), shown to the clipper as each clip's "earned".
+      const qualifiedUsers = new Set(payoutCandidates.map((r) => r.userId));
+      const clipPayouts: { id: string; payout: number }[] = [];
+      for (const c of clips as any[]) {
+        if (!qualifiedUsers.has(c.user_id)) continue;
+        const gained = Math.max(0, (viewsNow.get(c.id) ?? 0) - (viewsPrev.get(c.id) ?? 0));
+        if (gained < minViewsPerPost) continue;
+        const mult = tierMultiplierByUser.get(c.user_id) ?? 1.0;
+        clipPayouts.push({
+          id: c.id,
+          payout: roundCents((gained / 100000) * clipRate(c) * (1 - takeRate) * mult),
+        });
       }
 
-      // Per-clip earned amounts: write this cycle's earnings onto each
-      // qualifying clip's `payout` column (after 20% take, after tier
-      // multiplier) so the dashboard's per-clip "earned" stops showing $0.
-      // NOTE: requires a `payout numeric` column on clips (migration pending).
-      // Best-effort: a missing column must never fail the close.
-      try {
-        const qualifiedUsers = new Set(payoutCandidates.map((r) => r.userId));
-        const minPost = Number(campaign.min_views_per_post ?? 0);
-        const clipPayouts: { id: string; payout: number }[] = [];
-        for (const c of (clips ?? []) as any[]) {
-          if (!qualifiedUsers.has(c.user_id)) continue;
-          const periodViews = Math.max(0, (viewsNow.get(c.id) ?? 0) - (viewsPrev.get(c.id) ?? 0));
-          if (periodViews < minPost) continue;
-          const mult = tierMultiplierByUser.get(c.user_id) ?? 1.0;
-          clipPayouts.push({
-            id: c.id,
-            payout: roundCents((periodViews / 100000) * clipRate(c) * (1 - takeRate) * mult),
-          });
-        }
-        // Chunked parallel updates; each is idempotent for this cycle.
-        const CHUNK = 25;
-        for (let i = 0; i < clipPayouts.length; i += CHUNK) {
-          await Promise.all(
-            clipPayouts.slice(i, i + CHUNK).map((cp) =>
-              supabase.from("clips").update({ payout: cp.payout }).eq("id", cp.id)
-            )
-          );
-        }
-      } catch {
-        // clips.payout column not migrated yet — dashboard keeps showing $0
-        // until the migration runs, but the close itself succeeded.
-      }
-
-      if (carryUpdates.length > 0) {
-        try {
-          const { error: carryError } = await supabase
-            .from("payout_carryover")
-            .upsert(
-              carryUpdates.map((u) => ({
-                user_id: u.user_id,
-                campaign_id: campaign.id,
-                amount: u.amount,
-                updated_at: new Date().toISOString(),
-              })),
-              { onConflict: "user_id,campaign_id" }
-            );
-          if (carryError) throw carryError;
-        } catch {
-          // Table missing (migration 010) — sub-minimum earnings are lost
-          // this cycle, but the close continues.
-        }
-      }
-
-      const { error: closeError } = await supabase
-        .from("payout_cycles")
-        .update({ status: "awaiting_mark_paid", snapshot_at: plan.cutoff })
-        .eq("id", liveCycle.id);
-      if (closeError) throw new Error(`cycle close failed: ${closeError.message}`);
-
+      // All of the close is written in one transaction (migration 033), which
+      // locks the cycle and does nothing unless it is still live. A run that
+      // dies, is repeated or overlaps another cannot pay or carry twice.
       // An ended campaign gets no further cycle.
       let nextNumber: number | undefined;
+      let nextStart: string | null = null;
       if (plan.openNext) {
         nextNumber = liveCycle.cycle_number + 1;
         const d = new Date(liveCycle.period_end + "T00:00:00Z");
         d.setUTCDate(d.getUTCDate() + 1);
-        const nextStart = startOfMonth(d.toISOString().slice(0, 10));
-        const { error: nextError } = await supabase.from("payout_cycles").insert({
-          campaign_id: campaign.id,
-          cycle_number: nextNumber,
-          period_start: nextStart,
-          period_end: endOfMonth(nextStart),
-          status: "live",
-        });
-        if (nextError) throw new Error(`next cycle open failed: ${nextError.message}`);
+        nextStart = startOfMonth(d.toISOString().slice(0, 10));
+      }
+      const { data: applied, error: applyError } = await supabase.rpc("apply_payout_close", {
+        p_cycle_id: liveCycle.id,
+        p_snapshot_at: plan.cutoff,
+        p_payouts: payoutRows,
+        p_carry: carryUpdates,
+        p_clip_payouts: clipPayouts,
+        p_next_start: nextStart,
+        p_next_end: nextStart ? endOfMonth(nextStart) : null,
+      });
+      if (applyError) throw new Error(`cycle close failed: ${applyError.message}`);
+      if (applied !== true) {
+        summary.reason = `cycle #${liveCycle.cycle_number} was already closed by another run`;
+        result.skipped += 1;
+        result.campaigns.push(summary);
+        continue;
       }
 
       // P2 — budget_cap: pause the campaign once lifetime accrued payouts

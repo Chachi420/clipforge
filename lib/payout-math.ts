@@ -112,3 +112,19 @@ export function computePayouts(
     }))
     .filter((r) => r.estimatedAmount > 0);
 }
+
+/**
+ * Applies the payout minimum to one clipper in one campaign.
+ * `payout` is the amount to create a payout row for (null: below the
+ * minimum). `carry` is the new stored balance (null: leave it as it is).
+ */
+export function settleCarry(
+  earned: number,
+  carried: number
+): { payout: number | null; carry: number | null } {
+  const total = roundCents(earned + carried);
+  if (total >= MIN_PAYOUT_USD) {
+    return { payout: total, carry: roundCents(carried) === 0 ? null : 0 };
+  }
+  return { payout: null, carry: total === roundCents(carried) ? null : total };
+}

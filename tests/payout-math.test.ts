@@ -19,6 +19,7 @@ import {
   endOfMonth,
   roundCents,
   computePayouts,
+  settleCarry,
   MIN_PAYOUT_USD,
 } from "../lib/payout-math.ts";
 
@@ -265,5 +266,27 @@ describe("computePayouts", () => {
       const rows = computePayouts([{ userId: "u1", views: 100000 }], 50);
       assert.equal(rows[0].estimatedAmount, 40);
     });
+  });
+});
+
+describe("settleCarry: the $10 minimum with carried balances", () => {
+  it("pays earnings plus the carried balance once they reach $10, and empties the carry", () => {
+    assert.deepEqual(settleCarry(6, 6), { payout: 12, carry: 0 });
+  });
+
+  it("pays exactly at the minimum", () => {
+    assert.deepEqual(settleCarry(10, 0), { payout: 10, carry: null });
+  });
+
+  it("holds everything under the minimum", () => {
+    assert.deepEqual(settleCarry(3.1, 4.2), { payout: null, carry: 7.3 });
+  });
+
+  it("writes nothing when the held amount does not change", () => {
+    assert.deepEqual(settleCarry(0, 7), { payout: null, carry: null });
+  });
+
+  it("gives the same answer when computed again from the same stored carry", () => {
+    assert.deepEqual(settleCarry(6, 4), settleCarry(6, 4));
   });
 });
