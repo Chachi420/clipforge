@@ -1,6 +1,6 @@
 -- 032: record when a campaign ends.
 --
--- The payout close pays an ended campaign (paused, or 'private' = "Ended" in
+-- A payout request pays an ended campaign (paused, or 'private' = "Ended" in
 -- the brand UI) for views up to this instant. A trigger sets it, so every
 -- path that stops a campaign is covered (days running out, budget cap, brand
 -- suspension, admin or brand pause). Resuming clears it.

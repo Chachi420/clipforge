@@ -46,7 +46,7 @@ const PILLARS = [
   {
     icon: Wallet,
     title: "Money moves on a schedule",
-    body: "Earnings settle in monthly payout cycles, and payouts only go out once a balance clears $10. Smaller balances carry forward — they never vanish. Brands prepay and cap every campaign, so spend can never run past the budget.",
+    body: "Clippers can request a payout once their balance reaches $10. Every request is reviewed before money is sent, within 24 hours. Smaller balances stay until they reach the minimum.",
   },
 ];
 

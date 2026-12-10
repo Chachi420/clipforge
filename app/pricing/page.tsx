@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 /**
  * Real numbers, all from the codebase:
  * - MIN_PAYOUT_USD = 10 — lib/payout-math.ts
- * - Payout cycles are monthly (calendar-month periods) — app/api/cron/close-payout-cycle/route.ts
+ * - Payouts are requested by the clipper and sent within 24 hours — lib/payout-actions.ts
  * - Brand budget ranges: under_1k / 1k_5k / 5k_25k / 25k_plus USD — lib/brand-actions.ts
  * - Platform take: negotiated per campaign (campaigns.platform_take_rate), 20% default
  */
@@ -39,7 +39,7 @@ const FLOW = [
     icon: Coins,
     step: "03",
     title: "Clippers earn per verified view",
-    body: "Clippers post clips from their verified accounts and earn based on verified views. Earnings settle in monthly payout cycles, and anything under the $10 payout minimum carries forward to the next month — it never disappears.",
+    body: "Clippers post clips from their verified accounts and earn based on verified views. Once they have at least $10 they request a payout, which is reviewed and sent within 24 hours.",
   },
 ];
 
@@ -48,7 +48,7 @@ const RATE_CARD = [
   { label: "Brand signup", value: "$0", sub: "no setup, no subscription" },
   { label: "Clipper signup", value: "$0", sub: "free forever" },
   { label: "Payout minimum", value: "$10", sub: "sub-minimum balances carry forward" },
-  { label: "Payout schedule", value: "Monthly", sub: "calendar-month cycles" },
+  { label: "Payout speed", value: "24 hours", sub: "from request, after review" },
   { label: "Campaign budgets", value: "Under $1K – $25K+", sub: "brands pick a range that fits" },
 ];
 

@@ -4,10 +4,6 @@
     {
       "path": "/api/cron/scan-clips",
       "schedule": "0 2 * * *"
-    },
-    {
-      "path": "/api/cron/close-payout-cycle",
-      "schedule": "0 3 1 * *"
     }
   ]
 }

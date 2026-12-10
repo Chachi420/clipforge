@@ -4,7 +4,7 @@ import { ArrowRight, Check } from "lucide-react";
 import MarketingNav from "@/components/MarketingNav";
 import { Faq, MarketingFooter } from "@/components/marketing";
 import { Reveal } from "@/components/motion";
-import { CycleTimeline } from "@/components/infographics";
+import { PayoutTimeline } from "@/components/infographics";
 import { ClipWall } from "@/components/showcase";
 import { DiscordCta } from "@/components/DiscordCta";
 import { ExplainerVideo } from "./explainer-video";
@@ -53,7 +53,7 @@ const STEPS = [
 const FAQ_ITEMS = [
   { q: "Is joining free?", a: "Yes. No sign-up fee, no subscription. Wondeed takes a platform fee from campaign payouts (set per campaign, standard rate 20%) and you keep the rest of the published rate." },
   { q: "How much can I earn?", a: "Each campaign sets its own rate per 100K verified views, and you see it before you join. At an example rate of $40 per 100K, a clip with 100K verified views earns $40 before the platform fee." },
-  { q: "When do I get paid?", a: "Monthly. When the cycle closes on the 1st, your verified views are converted to earnings, an admin reviews them, and the payout goes to your UPI, PayPal, or crypto wallet. The minimum payout is $10; anything below that rolls over to the next month." },
+  { q: "When do I get paid?", a: "Whenever you like, once you have at least $10. Request a payout from your dashboard, our team reviews it, and the money goes to your UPI, PayPal, or crypto wallet within 24 hours." },
   { q: "What counts as a verified view?", a: "Views pulled directly from the platform, filtered through viewbot detection and spot-checked by manual review. Fake views don't count, so they never dilute what genuine clippers earn." },
   { q: "Can I do both banner promotion and content clipping?", a: "Yes. If a campaign offers both formats, you can run both on the same page or on different pages." },
   { q: "Do I need to join the Discord?", a: "Yes. You need to link your Discord account and join the Wondeed server before you can post clips. It's also where new campaigns are announced and where you can ask the team and other clippers for help." },
@@ -130,7 +130,7 @@ export default function ClipLanding() {
           headingId="clip-how"
           kicker="How it works"
           title="Four steps to your first payout."
-          intro="From sign-up to money in your account, usually inside one monthly cycle."
+          intro="From sign-up to money in your account, with payouts whenever you ask for them."
           aside={
             <Link href="/login" className="glass-btn-primary min-h-[48px] px-7 py-3 text-sm">
               Start clipping <ArrowRight size={16} aria-hidden />
@@ -159,20 +159,20 @@ export default function ClipLanding() {
             </ol>
         </PinnedSection>
 
-        {/* Payout rhythm — the monthly cycle, visualized */}
+        {/* How a payout works */}
         <section aria-labelledby="clip-cycle" className="mx-auto max-w-site px-6 py-12 md:py-16">
           <Reveal as="p" className="micro-label">
-            The payout rhythm
+            How payouts work
           </Reveal>
           <Reveal as="h2" delay={80} id="clip-cycle" className="display mt-4 max-w-2xl text-[clamp(2rem,5vw,3.5rem)]">
-            Same cycle, every month.
+            Paid when you ask.
           </Reveal>
           <Reveal as="p" delay={140} className="mt-4 max-w-xl leading-relaxed text-ink-soft">
-            Views count all month. The cycle closes on the 1st, every payout is reviewed, then
-            money moves. The minimum payout is $10, and anything under it rolls into next month.
+            Your verified views add up as they land. Request a payout once you have $10, we review
+            it, and the money is sent within 24 hours.
           </Reveal>
           <Reveal delay={200} className="mt-10">
-            <CycleTimeline />
+            <PayoutTimeline />
           </Reveal>
         </section>
 

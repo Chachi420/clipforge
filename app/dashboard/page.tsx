@@ -3,6 +3,10 @@ import { redirect } from "next/navigation";
 import Greeting from "./_components/Greeting";
 import CampaignGrid from "@/components/CampaignGrid";
 import OnboardingBanner from "@/components/OnboardingBanner";
+import RequestPayoutCard from "@/components/RequestPayoutCard";
+import { loadOwed } from "@/lib/payout-owed";
+import { MIN_PAYOUT_USD } from "@/lib/payout-math";
+import { createServiceClient } from "@/lib/supabase/service";
 import { Badge, Button, Card, EmptyState, PlatformDot, Stat } from "@/components/ui";
 import { PLATFORM_LABELS, type TrackingStatus } from "@/lib/types";
 import { getCampaigns, getFundedBrandIds, getProfile, getUserClips, getUserPayouts, getUserPaymentMethods, getUserSocialAccounts, isLive } from "@/lib/db";
@@ -14,15 +18,6 @@ import type { Clip, PaymentMethodRow, PayoutCycle, SocialAccount } from "@/lib/t
 
 function pluralize(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
-}
-
-/** Whole days from today to a YYYY-MM-DD date string. Never negative. */
-function daysUntil(dateStr: string): number {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const end = new Date(y, m - 1, d);
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.max(0, Math.round((end.getTime() - today.getTime()) / 86400000));
 }
 
 export default async function DashboardHome() {
@@ -61,32 +56,19 @@ export default async function DashboardHome() {
 
   const [payouts, clips, accounts, methods] = await userDataPromise;
 
-  const liveCycles = payouts.filter((p) => p.status === "live");
-  const cycleEarnings = liveCycles.reduce((sum, p) => sum + p.estimatedAmount, 0);
-  // Live in-cycle estimate: latest snapshot views per tracking clip, priced at
-  // each campaign's rate per 100k. Recomputed on every load — independent of
-  // the stored month-end payout estimates shown above.
-  const liveEstimates = liveCycles.map((p) => {
-    const camp = campaigns.find((c) => c.id === p.campaignId);
-    const rate = camp?.ratePer100k ?? 0;
-    // Platform take is negotiated per campaign (migration 020); default 20%.
-    const takeRate = camp?.platformTakeRate != null ? camp.platformTakeRate : 0.2;
-    const views = clips
-      .filter((c) => c.campaignId === p.campaignId && c.trackingStatus === "tracking")
-      .reduce((sum, c) => sum + c.views, 0);
-    return {
-      campaignId: p.campaignId,
-      campaignName: p.campaignName,
-      views,
-      estimated: (views / 100000) * rate * (1 - takeRate),
-    };
-  });
-  const liveEstimateTotal = liveEstimates.reduce((sum, e) => sum + e.estimated, 0);
-  const verifiedViews = clips
-    .filter((c) => c.trackingStatus === "tracking")
-    .reduce((sum, c) => sum + c.views, 0);
-  const nearestEnd = liveCycles.length > 0 ? liveCycles.map((p) => p.periodEnd).sort()[0] : null;
-  const daysLeft = nearestEnd ? daysUntil(nearestEnd) : 0;
+  // Priced on every load from the latest daily view snapshots.
+  let available: number | null = userId ? null : 0;
+  const service = userId ? createServiceClient() : null;
+  if (userId && service) {
+    try {
+      available = (await loadOwed(service, userId)).total;
+    } catch (e) {
+      console.error("[dashboard] owed amount failed:", userId, e);
+    }
+  }
+  const requested = payouts
+    .filter((p) => p.status === "awaiting_mark_paid")
+    .reduce((sum, p) => sum + p.estimatedAmount, 0);
 
   const unverifiedAccounts = accounts.filter((a) => !a.verified);
   const hasVerifiedAccount = accounts.some((a) => a.verified);
@@ -165,82 +147,16 @@ export default async function DashboardHome() {
           )}
         </section>
 
-        <section aria-labelledby="cycle-heading">
-          <h2 id="cycle-heading" className="display mb-3 text-lg">
-            This cycle
+        <section aria-labelledby="payout-heading">
+          <h2 id="payout-heading" className="display mb-3 text-lg">
+            Your earnings
           </h2>
-          {liveCycles.length === 0 ? (
-            <EmptyState
-              title="No live cycle yet"
-              body="Join a campaign to start earning. Cycles run monthly and admins review every payout before money moves."
-              action={
-                <Link href="/dashboard/campaigns">
-                  <Button variant="primary">Browse campaigns</Button>
-                </Link>
-              }
-            />
-          ) : (
-            <>
-              <Card className="p-5 sm:p-6">
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-                  <Stat
-                    label="Estimated earnings"
-                    value={formatMoney(cycleEarnings)}
-                    sub="This cycle · estimated, not final"
-                  />
-                  <Stat
-                    label="Verified views"
-                    value={formatCompact(verifiedViews)}
-                    sub="On your clips"
-                  />
-                  <Stat
-                    label="Cycle ends in"
-                    value={pluralize(daysLeft, "day", "days")}
-                    sub="Admins review before payout"
-                  />
-                </div>
-              </Card>
-              <Card className="mt-4 p-5 sm:p-6">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="font-display text-base font-bold text-ink">
-                    This cycle (live estimate)
-                  </h3>
-                  <span className="rounded-full border border-line/10 bg-ink/5 px-2.5 py-0.5 text-xs sm:text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
-                    live estimate, not final
-                  </span>
-                </div>
-                <ul className="mt-4 space-y-2">
-                  {liveEstimates.map((e) => (
-                    <li
-                      key={e.campaignId}
-                      className="flex items-center justify-between gap-4 text-sm"
-                    >
-                      <span className="text-ink">{e.campaignName}</span>
-                      <span className="shrink-0 text-ink-soft">
-                        <span className="tnum">{formatCompact(e.views)}</span> views ·{" "}
-                        <span className="tnum font-semibold text-ink">
-                          {formatMoney(e.estimated)}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-4 flex items-center justify-between border-t border-line/10 pt-4">
-                  <span className="text-sm font-semibold text-ink-soft">Total estimated</span>
-                  <span className="tnum font-display text-2xl font-bold text-ink">
-                    {formatMoney(liveEstimateTotal)}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-ink-faint">
-                  Priced from your latest view snapshots. The final payout is
-                  calculated at cycle end and reviewed by admins before money moves.
-                </p>
-                <p className="mt-1 text-xs text-ink-faint">
-                  Payouts are calculated when the monthly cycle closes and sent manually by our team — there's no automatic withdrawal. You'll get a notification here when your payout is marked paid.
-                </p>
-              </Card>
-            </>
-          )}
+          <RequestPayoutCard
+            available={available}
+            requested={requested}
+            minimum={MIN_PAYOUT_USD}
+            hasMethod={methods.length > 0}
+          />
         </section>
 
         <section aria-labelledby="actions-heading">
