@@ -10,6 +10,22 @@
 
 begin;
 
+-- Views already paid for, per clip. NULL: never paid. This is what stops a
+-- view being paid twice, however late a clip was approved.
+alter table clips add column if not exists paid_views bigint;
+
+-- Clips already counted by an earlier close start from what it saw.
+update clips c set paid_views = s.views
+from (
+  select distinct on (k.id) k.id, m.views
+  from clips k
+  join payout_cycles p on p.campaign_id = k.campaign_id and p.snapshot_at is not null
+  join clip_metric_snapshots m on m.clip_id = k.id and m.scanned_at <= p.snapshot_at and m.views > 0
+  where k.tracking_status in ('tracking', 'flagged')
+  order by k.id, m.scanned_at desc
+) s
+where c.id = s.id and c.paid_views is null;
+
 create or replace function apply_payout_close(
   p_cycle_id uuid,
   p_snapshot_at timestamptz,
@@ -47,8 +63,10 @@ begin
   on conflict (user_id, campaign_id)
     do update set amount = excluded.amount, updated_at = excluded.updated_at;
 
-  update clips set payout = c.payout
-  from jsonb_to_recordset(p_clip_payouts) as c(id uuid, payout numeric)
+  update clips set
+    payout = coalesce(c.payout, clips.payout),
+    paid_views = greatest(coalesce(clips.paid_views, 0), c.views)
+  from jsonb_to_recordset(p_clip_payouts) as c(id uuid, payout numeric, views bigint)
   where clips.id = c.id and clips.campaign_id = cycle.campaign_id;
 
   update payout_cycles

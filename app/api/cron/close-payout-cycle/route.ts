@@ -38,22 +38,12 @@ export const maxDuration = 300;
  *  1. Monthly cycles: calendar-month periods (1st → last day of month),
  *     one cycle per campaign per month. A campaign's first cycle is
  *     bootstrapped for the current calendar month.
- *  2. PERIOD-DELTA earnings (not cumulative): each cycle pays only the
- *     views gained DURING that cycle. Baseline = the previous cycle's
- *     snapshot_at for the same campaign — the highest cycle_number below
- *     the closing one with a non-null snapshot_at. If no previous cycle
- *     exists (first close ever), no snapshot predates it (rule below).
- *     Per clip: delta = max(0, viewsNow − viewsPrev), where viewsNow is
- *     the latest snapshot and viewsPrev is the latest snapshot with
- *     scanned_at <= prevCloseAt. When no snapshot predates the previous
- *     close (including the first close ever): 0 for a clip submitted under
- *     the freshness rule whose post date is within 24 hours of submission,
- *     else the clip's earliest snapshot. 0-view snapshots are treated as no
- *     reading (see lib/payout-views.ts). The
- *     max(0,·) clamp means bot-cleanup view drops never create negative
- *     payouts — the clip simply earns 0 for the cycle.
- *     Earnings = (period-delta views / 100,000) * campaign.rate_per_100k,
- *     summed per clipper, rounded to cents.
+ *  2. PERIOD-DELTA earnings (not cumulative): each close pays only the views
+ *     not yet paid for. Per clip: delta = max(0, viewsNow − paid), where
+ *     viewsNow is the latest snapshot and paid is clips.paid_views, or for a
+ *     clip never paid the start point in lib/payout-views.ts.
+ *     Earnings = (delta views / 100,000) * campaign.rate_per_100k, summed per
+ *     clipper, rounded to cents.
  *  3. Only clips with tracking_status='tracking' count. Clips with no
  *     snapshots contribute zero views.
  *  4. Min-view thresholds ARE applied (campaign.min_views_per_post /
@@ -295,56 +285,21 @@ export async function GET(request: NextRequest) {
         ? await openCycle(startOfMonth(plan.cutoff.slice(0, 10)))
         : latestCycle!;
 
-      // Baseline: previous cycle for this campaign with a non-null
-      // snapshot_at (highest cycle_number below the closing one). None →
-      // first close ever. A failed read must not look like that: it would pay
-      // already-paid views again.
-      const { data: prevCycle, error: prevError } = await supabase
-        .from("payout_cycles")
-        .select("snapshot_at")
-        .eq("campaign_id", campaign.id)
-        .lt("cycle_number", liveCycle.cycle_number)
-        .not("snapshot_at", "is", null)
-        .order("cycle_number", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (prevError) throw new Error(`previous cycle fetch failed: ${prevError.message}`);
-      const prevCloseAt: string | null = prevCycle?.snapshot_at ?? null;
-
       // Read by id cursor: one read returns at most SNAPSHOT_PAGE_SIZE rows,
-      // and a clip approved mid-read must not make another repeat. posted_at
-      // (migration 029) may not exist yet: Postgres says so with 42703, and
-      // every clip is then treated as legacy (never pays pre-submission views).
-      const fetchTrackingClips = (columns: string): Promise<any[]> =>
-        readAllById<any>(async (afterId, limit) => {
-          let query = supabase
-            .from("clips")
-            .select(columns)
-            .eq("campaign_id", campaign.id)
-            .eq("tracking_status", "tracking")
-            .order("id")
-            .limit(limit);
-          if (afterId) query = query.gt("id", afterId);
-          const { data, error } = await query;
-          if (error) throw Object.assign(new Error(error.message), { code: error.code });
-          return data ?? [];
-        });
-      let clips: any[];
-      try {
-        clips = await fetchTrackingClips(
-          "id, user_id, bounty_id, posted_at, freshness_enforced, submitted_at"
-        );
-      } catch (e: any) {
-        if (e?.code !== "42703") throw new Error(`clips fetch failed: ${e?.message}`);
-        result.errors.push(
-          `campaign "${campaign.name}": clips.posted_at / freshness_enforced missing (migration 029 not applied), every clip uses its earliest snapshot as baseline`
-        );
-        try {
-          clips = await fetchTrackingClips("id, user_id, bounty_id");
-        } catch (e2: any) {
-          throw new Error(`clips fetch failed: ${e2?.message}`);
-        }
-      }
+      // and a clip approved mid-read must not make another repeat.
+      const clips = await readAllById<any>(async (afterId, limit) => {
+        let query = supabase
+          .from("clips")
+          .select("id, user_id, bounty_id, posted_at, freshness_enforced, submitted_at, paid_views")
+          .eq("campaign_id", campaign.id)
+          .eq("tracking_status", "tracking")
+          .order("id")
+          .limit(limit);
+        if (afterId) query = query.gt("id", afterId);
+        const { data, error } = await query;
+        if (error) throw new Error(`clips fetch failed: ${error.message}`);
+        return (data ?? []) as any[];
+      });
 
       // Bounty rates: a clip is paid at its bounty's rate_per_100k when it
       // belongs to a bounty with a rate set; otherwise the campaign rate.
@@ -363,10 +318,9 @@ export async function GET(request: NextRequest) {
       const clipRate = (clip: any): number =>
         (clip.bounty_id ? bountyRateById.get(clip.bounty_id as string) : undefined) ?? rate;
 
-      // Per-clip period deltas: delta = max(0, now − prev). Latest snapshot
-      // and baseline rules (including the post-date / earliest-snapshot
-      // fallback when nothing predates the previous close) live in
-      // lib/payout-views, which pages past the row cap and chunks id lists.
+      // Per-clip unpaid views: delta = max(0, now − prev). Where a clip
+      // starts counting (paid_views, else the post-date / earliest-snapshot
+      // rules) lives in lib/payout-views, which pages past the row cap and chunks id lists.
       const viewsNow = new Map<string, number>();
       const viewsPrev = new Map<string, number>();
       const periodViews = await loadPeriodViews(
@@ -376,8 +330,8 @@ export async function GET(request: NextRequest) {
           postedAt: (c.posted_at ?? null) as string | null,
           freshnessEnforced: c.freshness_enforced === true,
           submittedAt: (c.submitted_at ?? "") as string,
+          paidViews: c.paid_views === null ? null : Number(c.paid_views),
         })),
-        prevCloseAt,
         plan.cutoff
       );
       for (const [clipId, v] of periodViews) {
@@ -536,15 +490,22 @@ export async function GET(request: NextRequest) {
       // Per-clip earned amounts for this cycle (after take and tier
       // multiplier), shown to the clipper as each clip's "earned".
       const qualifiedUsers = new Set(payoutCandidates.map((r) => r.userId));
-      const clipPayouts: { id: string; payout: number }[] = [];
+      // Every clip counted in this close records how far it has been settled
+      // (views below a minimum are dropped for the month, as before). Only
+      // qualifying clips get a new "earned" amount.
+      const clipPayouts: { id: string; payout: number | null; views: number }[] = [];
       for (const c of clips as any[]) {
-        if (!qualifiedUsers.has(c.user_id)) continue;
-        const gained = Math.max(0, (viewsNow.get(c.id) ?? 0) - (viewsPrev.get(c.id) ?? 0));
-        if (gained < minViewsPerPost) continue;
+        const now = viewsNow.get(c.id) ?? 0;
+        const prev = viewsPrev.get(c.id) ?? 0;
+        const gained = Math.max(0, now - prev);
+        const qualifies = qualifiedUsers.has(c.user_id) && gained >= minViewsPerPost;
         const mult = tierMultiplierByUser.get(c.user_id) ?? 1.0;
         clipPayouts.push({
           id: c.id,
-          payout: roundCents((gained / 100000) * clipRate(c) * (1 - takeRate) * mult),
+          payout: qualifies
+            ? roundCents((gained / 100000) * clipRate(c) * (1 - takeRate) * mult)
+            : null,
+          views: Math.max(now, prev),
         });
       }
 

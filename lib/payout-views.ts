@@ -47,6 +47,8 @@ export interface PayableClip {
   freshnessEnforced: boolean;
   /** When the clip was submitted (clips.submitted_at). */
   submittedAt: string;
+  /** Views already paid for (clips.paid_views); null when never paid. */
+  paidViews: number | null;
 }
 
 export interface ClipPeriodViews {
@@ -58,7 +60,6 @@ export interface ClipPeriodViews {
 
 interface Seen {
   latest: { at: number; views: number } | null;
-  atOrBeforeClose: { at: number; views: number } | null;
   earliest: { at: number; views: number } | null;
 }
 
@@ -114,31 +115,27 @@ function isFreshSubmission(clip: PayableClip): boolean {
 }
 
 /**
- * Baseline rules, per clip. A snapshot with 0 views counts as no reading at
- * all: a failed fetch is stored as 0, and using it as a baseline would pay
- * every earlier view.
- *  1. a snapshot taken at or before the previous close exists -> the latest
- *     such snapshot (the normal case after the first cycle);
- *  2. otherwise the clip was submitted under the freshness rule AND its post
- *     date is within 24 hours before submission -> 0, so everything it earned
- *     counts. A stale clip that was flagged and later unflagged fails this;
- *  3. otherwise (legacy or stale clip, or date not read yet) -> its earliest
- *     snapshot. Views from before the clip was submitted are never paid.
- * With no previous close at all, rule 1 never applies.
+ * Where each clip starts counting:
+ *  1. it has been paid for before -> the views already paid (clips.paid_views).
+ *     When it was approved, or how many closes passed first, does not matter;
+ *  2. never paid, submitted under the freshness rule with a post date within
+ *     24 hours before submission -> 0, so everything it earned counts;
+ *  3. never paid otherwise (legacy or stale clip, or date not read) -> its
+ *     earliest snapshot. Views from before submission are never paid.
+ * A snapshot with 0 views counts as no reading at all: a failed fetch is
+ * stored as 0, and starting from it would pay every earlier view.
  *
  * Reader failures reject: a partial read would silently under- or over-pay.
  */
 export async function loadPeriodViews(
   read: SnapshotPageReader,
   clips: readonly PayableClip[],
-  prevCloseAt: string | null,
-  /** Ignore snapshots taken after this (an ended campaign's end date). */
+  /** Ignore snapshots taken after this (an ended campaign's cutoff). */
   asOf: string | null = null
 ): Promise<Map<string, ClipPeriodViews>> {
-  const closeMs = prevCloseAt === null ? null : Date.parse(prevCloseAt);
   const asOfMs = asOf === null ? Infinity : Date.parse(asOf);
   const seen = new Map<string, Seen>();
-  for (const c of clips) seen.set(c.id, { latest: null, atOrBeforeClose: null, earliest: null });
+  for (const c of clips) seen.set(c.id, { latest: null, earliest: null });
 
   const rows = await readInChunks(
     clips.map((c) => c.id),
@@ -150,22 +147,15 @@ export async function loadPeriodViews(
     const point = { at: Date.parse(row.scanned_at), views: Number(row.views ?? 0) };
     if (point.views <= 0 || point.at > asOfMs) continue;
     // Rows arrive newest first, so on equal timestamps the first one seen
-    // wins for "latest" and "at or before close"; strict comparisons keep it.
+    // wins; strict comparisons keep it.
     if (!s.latest || point.at > s.latest.at) s.latest = point;
-    if (closeMs !== null && point.at <= closeMs) {
-      if (!s.atOrBeforeClose || point.at > s.atOrBeforeClose.at) s.atOrBeforeClose = point;
-    }
     if (!s.earliest || point.at < s.earliest.at) s.earliest = point;
   }
 
   const out = new Map<string, ClipPeriodViews>();
   for (const clip of clips) {
     const s = seen.get(clip.id)!;
-    const prev = s.atOrBeforeClose
-      ? s.atOrBeforeClose.views
-      : isFreshSubmission(clip)
-        ? 0
-        : (s.earliest?.views ?? 0);
+    const prev = clip.paidViews ?? (isFreshSubmission(clip) ? 0 : (s.earliest?.views ?? 0));
     out.set(clip.id, { now: s.latest?.views ?? 0, prev });
   }
   return out;
