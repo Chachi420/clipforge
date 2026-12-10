@@ -759,6 +759,8 @@ export interface AdminClip {
   handle: string;
   status: string;
   submittedAt: string;
+  /** Platform publish time (ISO); null = not known (legacy clip, or the platform couldn't be read). */
+  postedAt: string | null;
   clipperId: string;
   clipperName: string;
   clipperEmail: string;
@@ -790,7 +792,7 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
   let q = db
     .from("clips")
     .select(
-      "id, post_url, platform, account_handle, tracking_status, submitted_at, user_id, campaign_id, profiles!clips_user_id_fkey!inner(display_name, email), campaigns!inner(name)"
+      "id, post_url, platform, account_handle, tracking_status, submitted_at, posted_at, user_id, campaign_id, profiles!clips_user_id_fkey!inner(display_name, email), campaigns!inner(name)"
     )
     .order("submitted_at", { ascending: false })
     .limit(500);
@@ -805,6 +807,7 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
     handle: r.account_handle ?? "",
     status: r.tracking_status,
     submittedAt: (r.submitted_at ?? "").slice(0, 16).replace("T", " "),
+    postedAt: r.posted_at ?? null,
     clipperId: r.user_id,
     clipperName: r.profiles?.display_name ?? "—",
     clipperEmail: r.profiles?.email ?? "",
@@ -1090,7 +1093,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
     db.from("social_accounts").select("id, platform, handle, verified, follower_count").eq("user_id", id),
     db
       .from("clips")
-      .select("id, post_url, platform, account_handle, tracking_status, submitted_at, campaign_id, campaigns!inner(name)")
+      .select("id, post_url, platform, account_handle, tracking_status, submitted_at, posted_at, campaign_id, campaigns!inner(name)")
       .eq("user_id", id)
       .order("submitted_at", { ascending: false }),
     db
@@ -1125,6 +1128,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
       handle: r.account_handle ?? "",
       status: r.tracking_status,
       submittedAt: (r.submitted_at ?? "").slice(0, 16).replace("T", " "),
+      postedAt: r.posted_at ?? null,
       clipperId: id,
       clipperName: (profile as any).display_name ?? "—",
       clipperEmail: (profile as any).email ?? "",

@@ -3,6 +3,7 @@
 
 import { attempt } from "./action-result";
 import { detectPlatform } from "./clip-platform";
+import { classifyFreshness, freshnessRejection, parsePostedAt } from "./clip-freshness";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
@@ -10,7 +11,7 @@ import { createServiceClient } from "./supabase/service";
 import { PLATFORM_LABELS, type Platform, type PayoutMethod } from "./types";
 import {
   extractYouTubeVideoId,
-  resolveVideoChannel,
+  resolveVideoOwner,
   verifyYouTubeAccount,
 } from "./youtube";
 
@@ -77,7 +78,8 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   if (clean.length === 0) throw new Error("No URLs provided.");
 
   // Discord gate: clippers must link Discord and be in the Wondeed server
-  // before posting (also enforced by a DB trigger, migration 023).
+  // before posting. This check is the gate: the DB trigger (migration 023)
+  // skips service-role writes, which is how the clips are inserted below.
   const { ensureCanPost } = await import("./discord/link");
   await ensureCanPost(userId);
 
@@ -165,8 +167,18 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   }
   const byPlatform = (p: Platform) => verified.filter((a: any) => a.platform === p);
 
-  type Prepared = { url: string; platform: Platform; handle: string; status: string; igStats?: { views: number | null; likes: number | null; comments: number | null } };
+  type Prepared = { url: string; platform: Platform; handle: string; status: string; postedAt: Date | null; igStats?: { views: number | null; likes: number | null; comments: number | null } };
   const prepared: Prepared[] = [];
+  // Freshness rule: only posts published within 24 h before submitting count.
+  // Checked as each link is prepared, so a stale first link fails before we
+  // pay for the lookups on the rest. A post whose date couldn't be read
+  // ("unknown") is accepted and held for the admin, who sees a "post date
+  // unchecked" badge; the scan backfills it after approval.
+  const accept = (p: Prepared) => {
+    const reason = freshnessRejection(classifyFreshness(p.postedAt, new Date()));
+    if (reason) throw new Error(`${reason} (${p.url})`);
+    prepared.push(p);
+  };
   for (const url of clean) {
     assertValidClipUrl(url);
     const platform = detectPlatform(url)!;
@@ -185,22 +197,24 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     if (platform === "youtube") {
       const videoId = extractYouTubeVideoId(url);
       if (!videoId) throw new Error(`Could not parse this YouTube link: ${url}`);
-      const channelId = await resolveVideoChannel(videoId);
+      const owner = await resolveVideoOwner(videoId);
+      const channelId = owner?.channelId ?? null;
+      const postedAt = parsePostedAt(owner?.publishedAt);
       if (!channelId) {
         // API not configured or video unreadable — hold for review instead of guessing.
-        prepared.push({ url, platform, handle: "", status: "pending_review" });
+        accept({ url, platform, handle: "", status: "pending_review", postedAt });
       } else if (!mine.some((a: any) => a.platform_user_id === channelId)) {
         // Manually-verified accounts have no platform_user_id — hold for admin
         // review instead of rejecting (admin verifies channel ownership manually).
         const manualAcct = mine.find((a: any) => a.platform === "youtube" && !a.platform_user_id);
         if (manualAcct) {
-          prepared.push({ url, platform, handle: (manualAcct as any).handle, status: "pending_review" });
+          accept({ url, platform, handle: (manualAcct as any).handle, status: "pending_review", postedAt });
         } else {
           throw new Error("This YouTube video is not from one of your verified channels.");
         }
       } else {
         const acct = mine.find((a: any) => a.platform_user_id === channelId);
-        prepared.push({ url, platform, handle: (acct as any).handle, status: "pending_review" });
+        accept({ url, platform, handle: (acct as any).handle, status: "pending_review", postedAt });
       }
     } else {
       // Instagram: resolve the reel's author via Apify and bind it to one of
@@ -208,6 +222,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
       // clipper can't earn on someone else's viral reel.
       let owner: string | null = null;
       let igStats: { views: number | null; likes: number | null; comments: number | null } | undefined;
+      let postedAt: Date | null = null;
       try {
         const { fetchInstagramStats } = await import("./apify");
         // Bound the Apify call: the actor poll can run up to 4 minutes, but
@@ -220,6 +235,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
           ),
         ]);
         const s = stats.get(url);
+        postedAt = parsePostedAt(s?.postedAt);
         if (s?.ownerUsername) {
           owner = s.ownerUsername.toLowerCase();
           igStats = { views: s.views, likes: s.likes, comments: s.comments };
@@ -230,17 +246,19 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
       if (!owner) {
         // Couldn't read the author (private/deleted post, Apify hiccup) —
         // hold for manual review rather than guessing.
-        prepared.push({ url, platform, handle: "", status: "pending_review" });
+        accept({ url, platform, handle: "", status: "pending_review", postedAt });
       } else if (!mine.some((a: any) => norm(a.handle) === owner)) {
         throw new Error(
           `This reel is from @${owner}, which is not one of your verified Instagram accounts. Connect and verify @${owner} first, or upload from a verified account.`
         );
       } else {
-        prepared.push({ url, platform, handle: `@${owner}`, status: "pending_review", igStats });
+        accept({ url, platform, handle: `@${owner}`, status: "pending_review", postedAt, igStats });
       }
     }
   }
 
+  // Server clock, taken here so the stored time is when the rows are written.
+  const submittedAt = new Date();
   const rows = prepared.map((p) => ({
     user_id: userId,
     campaign_id: campaignId,
@@ -249,8 +267,13 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     account_handle: p.handle,
     streamer_name: "",
     tracking_status: p.status,
+    submitted_at: submittedAt.toISOString(),
+    posted_at: p.postedAt?.toISOString() ?? null,
   }));
-  const { data: inserted, error } = await supabase
+  // posted_at and submitted_at are server-verified, so only the service role
+  // may write them (the clips insert policy rejects them from a user session).
+  // Every check above has already run in this action.
+  const { data: inserted, error } = await svc
     .from("clips")
     .insert(rows)
     .select("id, post_url, platform, account_handle");

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { extractYouTubeVideoId, fetchVideoStats } from "@/lib/youtube";
 import { fetchInstagramStats } from "@/lib/apify";
+import { applyBackfill, type BackfillRow } from "@/lib/clip-freshness";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -12,6 +13,8 @@ interface ScanResult {
   instagramUpdated: number;
   skipped: { tiktok: number; x: number; instagram: number };
   daysLeftTicked: number;
+  postedAtBackfilled: number;
+  postedAtFlagged: number;
   errors: string[];
 }
 
@@ -46,6 +49,8 @@ export async function GET(request: NextRequest) {
     instagramUpdated: 0,
     skipped: { tiktok: 0, x: 0, instagram: 0 },
     daysLeftTicked: 0,
+    postedAtBackfilled: 0,
+    postedAtFlagged: 0,
     errors: [],
   };
 
@@ -79,7 +84,7 @@ export async function GET(request: NextRequest) {
 
   const { data: clips, error: clipsError } = await supabase
     .from("clips")
-    .select("id, platform, post_url")
+    .select("id, platform, post_url, posted_at, submitted_at, freshness_enforced")
     .eq("tracking_status", "tracking")
     .order("submitted_at", { ascending: true })
     .limit(500);
@@ -92,7 +97,14 @@ export async function GET(request: NextRequest) {
 
   const youtubeClips: { id: string; videoId: string }[] = [];
   const instagramClips: { id: string; url: string }[] = [];
+  // Clips submitted before posted_at existed (or whose date couldn't be read at
+  // upload) learn their publish time from the stats fetch below.
+  const needsPostedAt = new Map<string, { submitted_at: string; freshness_enforced: boolean }>();
+  const backfillRows: BackfillRow[] = [];
   for (const clip of clips ?? []) {
+    if (!clip.posted_at) {
+      needsPostedAt.set(clip.id, { submitted_at: clip.submitted_at, freshness_enforced: clip.freshness_enforced });
+    }
     if (clip.platform === "youtube") {
       const videoId = extractYouTubeVideoId(clip.post_url);
       if (videoId) {
@@ -117,6 +129,10 @@ export async function GET(request: NextRequest) {
       result.errors.push(
         "YouTube stats fetch returned no data (missing YOUTUBE_API_KEY or API error)"
       );
+    }
+    for (const c of youtubeClips) {
+      const need = needsPostedAt.get(c.id);
+      if (need) backfillRows.push({ id: c.id, ...need, platformPostedAt: stats.get(c.videoId)?.publishedAt });
     }
     const rows = youtubeClips
       .filter((c) => stats.has(c.videoId))
@@ -154,6 +170,10 @@ export async function GET(request: NextRequest) {
       );
     } else {
       const stats = await fetchInstagramStats(instagramClips.map((c) => c.url));
+      for (const c of instagramClips) {
+        const need = needsPostedAt.get(c.id);
+        if (need) backfillRows.push({ id: c.id, ...need, platformPostedAt: stats.get(c.url)?.postedAt });
+      }
       const rows = instagramClips
         .filter((c) => stats.has(c.url))
         .map((c) => {
@@ -178,6 +198,13 @@ export async function GET(request: NextRequest) {
         );
       }
     }
+  }
+
+  if (backfillRows.length > 0) {
+    const bf = await applyBackfill(supabase, backfillRows);
+    result.postedAtBackfilled = bf.backfilled;
+    result.postedAtFlagged = bf.flagged;
+    result.errors.push(...bf.errors);
   }
 
   return NextResponse.json(result);
