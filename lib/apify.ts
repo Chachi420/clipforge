@@ -36,6 +36,22 @@ export interface InstagramStats {
   comments: number | null;
   /** The post author's Instagram username (no @), for authorship checks. */
   ownerUsername: string | null;
+  /** The actor's post `timestamp` as returned (ISO string or epoch), or null if absent. */
+  postedAt: string | number | null;
+}
+
+/** Map one instagram-scraper dataset item to our stats shape. Missing data stays null. */
+export function toInstagramStats(item: any): InstagramStats {
+  const ts = item?.timestamp;
+  return {
+    // Reels expose videoViewCount; image posts have no view count —
+    // leave it null rather than inventing one from likes.
+    views: num(item?.videoViewCount ?? item?.videoPlayCount),
+    likes: num(item?.likesCount),
+    comments: num(item?.commentsCount),
+    ownerUsername: item?.ownerUsername ? String(item.ownerUsername).replace(/^@/, "") : null,
+    postedAt: typeof ts === "string" || typeof ts === "number" ? ts : null,
+  };
 }
 
 async function api(path: string, t: string, init?: RequestInit): Promise<any> {
@@ -130,14 +146,7 @@ export async function fetchInstagramStats(
       key = targets.find((u) => u.toLowerCase().includes(sc));
     }
     if (!key) continue;
-    out.set(key, {
-      // Reels expose videoViewCount; image posts have no view count —
-      // leave it null rather than inventing one from likes.
-      views: num(item.videoViewCount ?? item.videoPlayCount),
-      likes: num(item.likesCount),
-      comments: num(item.commentsCount),
-      ownerUsername: item.ownerUsername ? String(item.ownerUsername).replace(/^@/, "") : null,
-    });
+    out.set(key, toInstagramStats(item));
   }
   return out;
 }

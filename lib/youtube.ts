@@ -40,11 +40,18 @@ export async function resolveChannelByHandle(handle: string): Promise<ChannelInf
   };
 }
 
-/** Resolve the owning channel of a video/shorts ID. */
-export async function resolveVideoChannel(videoId: string): Promise<string | null> {
+export interface VideoOwner {
+  channelId: string;
+  /** snippet.publishedAt as the API returned it (ISO string), or null if absent. */
+  publishedAt: string | null;
+}
+
+/** Resolve the owning channel and publish time of a video/shorts ID (one API call). */
+export async function resolveVideoOwner(videoId: string): Promise<VideoOwner | null> {
   const data = await yt("/videos", { part: "snippet", id: videoId });
-  const item = data?.items?.[0];
-  return item?.snippet?.channelId ?? null;
+  const snippet = data?.items?.[0]?.snippet;
+  if (!snippet?.channelId) return null;
+  return { channelId: snippet.channelId, publishedAt: snippet.publishedAt ?? null };
 }
 
 /**
@@ -70,16 +77,27 @@ export async function verifyYouTubeAccount(
   return { ok: true, channel };
 }
 
-/** Extract a video ID from a YouTube / Shorts URL. */
+const VIDEO_ID = /^[\w-]{11}$/;
+
+/**
+ * Extract the video ID from a YouTube link (watch, youtu.be, shorts, embed,
+ * live). Only a well-formed 11-character ID is returned: this ID decides which
+ * video we check for ownership and publish time, so one the API can't resolve
+ * (e.g. "ID/x" from youtu.be/ID/x) would silently skip both checks.
+ */
 export function extractYouTubeVideoId(url: string): string | null {
   try {
     const u = new URL(url);
-    if (u.hostname.includes("youtu.be")) return u.pathname.slice(1) || null;
-    const shorts = u.pathname.match(/^\/shorts\/([\w-]{6,})/);
-    if (shorts) return shorts[1];
-    const v = u.searchParams.get("v");
-    if (v) return v;
-    return null;
+    const host = u.hostname.toLowerCase();
+    const on = (domain: string) => host === domain || host.endsWith(`.${domain}`);
+    let id: string | null = null;
+    if (on("youtu.be")) {
+      id = u.pathname.split("/")[1] || null;
+    } else if (on("youtube.com")) {
+      const path = u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/);
+      id = path ? path[1] : u.searchParams.get("v");
+    }
+    return id && VIDEO_ID.test(id) ? id : null;
   } catch {
     return null;
   }
@@ -129,6 +147,8 @@ export interface VideoStats {
   views: number;
   likes: number;
   comments: number;
+  /** snippet.publishedAt as the API returned it (ISO string), or null if absent. */
+  publishedAt: string | null;
 }
 
 /**
@@ -143,7 +163,7 @@ export async function fetchVideoStats(videoIds: string[]): Promise<Map<string, V
   if (!key || ids.length === 0) return out;
   for (let i = 0; i < ids.length; i += 50) {
     const batch = ids.slice(i, i + 50);
-    const q = new URLSearchParams({ part: "statistics", id: batch.join(","), key });
+    const q = new URLSearchParams({ part: "snippet,statistics", id: batch.join(","), key });
     let res: Response;
     try {
       res = await fetch(`${API}/videos?${q.toString()}`, { next: { revalidate: 0 } });
@@ -164,6 +184,7 @@ export async function fetchVideoStats(videoIds: string[]): Promise<Map<string, V
         views: Number(st.viewCount ?? 0),
         likes: Number(st.likeCount ?? 0),
         comments: Number(st.commentCount ?? 0),
+        publishedAt: item.snippet?.publishedAt ?? null,
       });
     }
   }
