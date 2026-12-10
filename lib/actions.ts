@@ -142,17 +142,12 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   {
     const { data: topups } = await svc.from("brand_topups").select("amount").eq("brand_id", (campaign as any).brand_id);
     const funded = (topups ?? []).reduce((s: number, t: any) => s + Number(t.amount ?? 0), 0);
-    const { data: cycles } = await svc
-      .from("payout_cycles")
-      .select("id, campaigns!inner(brand_id)")
-      .eq("campaigns.brand_id", (campaign as any).brand_id);
-    const cycleIds = (cycles ?? []).map((c: any) => c.id);
-    let spent = 0;
-    if (cycleIds.length > 0) {
-      const { data: payouts } = await svc.from("payouts").select("estimated_amount").in("cycle_id", cycleIds);
-      spent = (payouts ?? []).reduce((s: number, p: any) => s + Number(p.estimated_amount ?? 0), 0);
-    }
-    if (funded - spent <= 0) {
+    // Paid, requested, and earned but not yet requested (migration 033).
+    const { data: spent, error: spentError } = await svc.rpc("brand_committed", {
+      p_brand: (campaign as any).brand_id,
+    });
+    if (spentError) throw new Error("We couldn't check this campaign's funds. Please try again.");
+    if (funded - Number(spent ?? 0) <= 0) {
       throw new Error("This campaign's brand is out of funds — clips can't be accepted right now.");
     }
   }

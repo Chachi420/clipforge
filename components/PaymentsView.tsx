@@ -106,7 +106,7 @@ export default function PaymentsView({
             <Stat dark label="Requested" value={formatMoney(awaitingTotal)} sub="Paid within 24 hours" />
           </NightCard>
           <Card className="p-5">
-            <Stat label="Active campaigns" value={`${awaiting.length}`} sub="With pending payouts" />
+            <Stat label="Waiting payments" value={`${awaiting.length}`} sub="One per campaign" />
           </Card>
           <Card className="p-5">
             <Stat label="Payout history" value={`${cycles.filter((c) => c.status === "paid").length} paid`} sub="Lifetime payouts received" />

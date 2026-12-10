@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Greeting from "./_components/Greeting";
 import CampaignGrid from "@/components/CampaignGrid";
@@ -18,6 +19,27 @@ import type { Clip, PaymentMethodRow, PayoutCycle, SocialAccount } from "@/lib/t
 
 function pluralize(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
+}
+
+/** Reads the view history to price the balance, so it streams in after the page. */
+async function Earnings({ userId, requested, hasMethod }: { userId?: string; requested: number; hasMethod: boolean }) {
+  let available: number | null = userId ? null : 0;
+  const service = userId ? createServiceClient() : null;
+  if (userId && service) {
+    try {
+      available = (await loadOwed(service, userId)).total;
+    } catch (e) {
+      console.error("[dashboard] owed amount failed:", userId, e);
+    }
+  }
+  return (
+    <RequestPayoutCard
+      available={available}
+      requested={requested}
+      minimum={MIN_PAYOUT_USD}
+      hasMethod={hasMethod}
+    />
+  );
 }
 
 export default async function DashboardHome() {
@@ -56,16 +78,6 @@ export default async function DashboardHome() {
 
   const [payouts, clips, accounts, methods] = await userDataPromise;
 
-  // Priced on every load from the latest daily view snapshots.
-  let available: number | null = userId ? null : 0;
-  const service = userId ? createServiceClient() : null;
-  if (userId && service) {
-    try {
-      available = (await loadOwed(service, userId)).total;
-    } catch (e) {
-      console.error("[dashboard] owed amount failed:", userId, e);
-    }
-  }
   const requested = payouts
     .filter((p) => p.status === "awaiting_mark_paid")
     .reduce((sum, p) => sum + p.estimatedAmount, 0);
@@ -151,12 +163,9 @@ export default async function DashboardHome() {
           <h2 id="payout-heading" className="display mb-3 text-lg">
             Your earnings
           </h2>
-          <RequestPayoutCard
-            available={available}
-            requested={requested}
-            minimum={MIN_PAYOUT_USD}
-            hasMethod={methods.length > 0}
-          />
+          <Suspense fallback={<p className="text-sm text-ink-faint">Working out your balance…</p>}>
+            <Earnings userId={userId} requested={requested} hasMethod={methods.length > 0} />
+          </Suspense>
         </section>
 
         <section aria-labelledby="actions-heading">

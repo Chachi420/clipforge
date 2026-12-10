@@ -36,8 +36,8 @@ describe("computeRequest", () => {
       { campaignId: "B", amount: 9.6, views: 30_000, clips: 1 },
     ]);
     assert.deepEqual(out.clips, [
-      { id: "1", expected: null, paid_views: 100_000, payout: 32 },
-      { id: "2", expected: 20_000, paid_views: 50_000, payout: 9.6 },
+      { id: "1", campaignId: "A", expected: null, paid_views: 100_000, payout: 32 },
+      { id: "2", campaignId: "B", expected: 20_000, paid_views: 50_000, payout: 9.6 },
     ]);
   });
 

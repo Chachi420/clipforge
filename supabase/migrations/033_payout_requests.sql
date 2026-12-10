@@ -1,33 +1,80 @@
 -- 033: clippers request a payout; each view is paid once.
 --
 -- clips.paid_views is how far a clip has been paid. request_payout() records a
--- request in one transaction: it moves paid_views forward and creates the
--- pending payout rows an admin then pays. It writes one payout_cycles row per
--- campaign per request, so balances, budget caps and the admin payout list
--- keep reading payouts as they did.
+-- request in one transaction: it moves paid_views forward, creates the pending
+-- payout rows (one payout_cycles row per campaign per request, so the admin
+-- list and dashboards keep reading payouts as they did) and notes in
+-- payout_items which clip each amount came from, so that
+-- reject_payout_request() can undo exactly that.
+--
+-- campaign_unpaid holds what a campaign owes that nobody has asked for yet
+-- (recomputed daily). campaign_committed() and brand_committed() add it to the
+-- payouts already recorded; budget caps and brand balances use those.
 --
 -- Run it BEFORE deploying the code that calls it. Safe to re-run.
 
 begin;
 
-alter table clips add column if not exists paid_views bigint;
-
 -- Clips already counted by an earlier monthly close start from what it saw.
-update clips c set paid_views = s.views
-from (
-  select distinct on (k.id) k.id, m.views
-  from clips k
-  join payout_cycles p on p.campaign_id = k.campaign_id and p.snapshot_at is not null
-  join clip_metric_snapshots m on m.clip_id = k.id and m.scanned_at <= p.snapshot_at and m.views > 0
-  where k.tracking_status in ('tracking', 'flagged')
-  order by k.id, m.scanned_at desc
-) s
-where c.id = s.id and c.paid_views is null;
+-- Only when the column is first added: payout requests also write cycles with
+-- a snapshot time, and re-running this later must not mark views as paid.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'clips' and column_name = 'paid_views'
+  ) then
+    alter table clips add column paid_views bigint;
+    update clips c set paid_views = s.views
+    from (
+      select distinct on (k.id) k.id, m.views
+      from clips k
+      join payout_cycles p on p.campaign_id = k.campaign_id and p.snapshot_at is not null
+      join clip_metric_snapshots m
+        on m.clip_id = k.id and m.scanned_at <= p.snapshot_at and m.views > 0
+      where k.tracking_status in ('tracking', 'flagged')
+      order by k.id, m.scanned_at desc
+    ) s
+    where c.id = s.id;
+  end if;
+end $$;
+
+create table if not exists payout_items (
+  payout_id uuid not null references payouts(id) on delete cascade,
+  clip_id uuid not null references clips(id) on delete cascade,
+  amount numeric not null,
+  prev_paid_views bigint,           -- null: the clip had never been paid
+  paid_views bigint not null,
+  primary key (payout_id, clip_id)
+);
+
+create table if not exists campaign_unpaid (
+  campaign_id uuid primary key references campaigns(id) on delete cascade,
+  amount numeric not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+-- No policies: only the server (service role) reads or writes these.
+alter table payout_items enable row level security;
+alter table campaign_unpaid enable row level security;
+
+create or replace function campaign_committed(p_campaign uuid) returns numeric
+language sql stable set search_path = public as $$
+  select coalesce((select sum(p.estimated_amount)
+                   from payouts p join payout_cycles c on c.id = p.cycle_id
+                   where c.campaign_id = p_campaign), 0)
+       + coalesce((select amount from campaign_unpaid where campaign_id = p_campaign), 0)
+$$;
+
+create or replace function brand_committed(p_brand uuid) returns numeric
+language sql stable set search_path = public as $$
+  select coalesce(sum(campaign_committed(id)), 0) from campaigns where brand_id = p_brand
+$$;
 
 create or replace function request_payout(
   p_user uuid,
   p_lines jsonb,            -- [{campaignId, amount, views, clips}]
-  p_clips jsonb,            -- [{id, expected, paid_views, payout}]
+  p_clips jsonb,            -- [{id, campaignId, expected, paid_views, payout}]
   p_method payout_method,
   p_address text
 ) returns setof uuid
@@ -74,15 +121,52 @@ begin
     values
       (new_cycle, p_user, 'clipper', 'pending', line.amount, line.views, line.clips, p_method, p_address)
     returning id into new_payout;
+
+    insert into payout_items (payout_id, clip_id, amount, prev_paid_views, paid_views)
+    select new_payout, c.id, c.payout, c.expected, c.paid_views
+    from jsonb_to_recordset(p_clips)
+      as c(id uuid, "campaignId" uuid, expected bigint, paid_views bigint, payout numeric)
+    where c."campaignId" = line."campaignId";
+
     return next new_payout;
   end loop;
 end;
 $$;
 
--- Only the server (service role) may call it.
-revoke all on function request_payout(uuid, jsonb, jsonb, payout_method, text)
+-- Cancels a clipper's waiting request. Their views become unpaid again, except
+-- on clips flagged first: those stay counted as settled, so unflagging one
+-- later cannot pay the views that were refused. Returns the payouts removed.
+create or replace function reject_payout_request(p_user uuid) returns int
+language plpgsql
+set search_path = public
+as $$
+declare
+  cycles uuid[];
+  removed int;
+begin
+  perform 1 from profiles where id = p_user for update;
+
+  update clips k set
+    payout = greatest(coalesce(k.payout, 0) - i.amount, 0),
+    paid_views = case when k.tracking_status = 'flagged' then k.paid_views else i.prev_paid_views end
+  from payout_items i join payouts p on p.id = i.payout_id
+  where p.user_id = p_user and p.status = 'pending' and k.id = i.clip_id;
+
+  select array_agg(cycle_id) into cycles from payouts where user_id = p_user and status = 'pending';
+  delete from payouts where user_id = p_user and status = 'pending';
+  get diagnostics removed = row_count;
+  delete from payout_cycles c
+  where c.id = any(cycles) and not exists (select 1 from payouts p where p.cycle_id = c.id);
+  return removed;
+end;
+$$;
+
+revoke all on function request_payout(uuid, jsonb, jsonb, payout_method, text),
+  reject_payout_request(uuid), campaign_committed(uuid), brand_committed(uuid)
   from public, anon, authenticated;
-grant execute on function request_payout(uuid, jsonb, jsonb, payout_method, text) to service_role;
+grant execute on function request_payout(uuid, jsonb, jsonb, payout_method, text),
+  reject_payout_request(uuid), campaign_committed(uuid), brand_committed(uuid)
+  to service_role;
 
 commit;
 

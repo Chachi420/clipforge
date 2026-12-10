@@ -1,3 +1,4 @@
+import { enforceLimits } from "@/lib/campaign-limits";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { extractYouTubeVideoId, fetchVideoStats } from "@/lib/youtube";
@@ -84,7 +85,7 @@ export async function GET(request: NextRequest) {
 
   const { data: clips, error: clipsError } = await supabase
     .from("clips")
-    .select("id, platform, post_url, posted_at, submitted_at, freshness_enforced")
+    .select("id, platform, post_url, posted_at, submitted_at, freshness_enforced, tracking_status")
     .eq("tracking_status", "tracking")
     .order("submitted_at", { ascending: true })
     .limit(500);
@@ -93,7 +94,35 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: clipsError.message }, { status: 500 });
   }
 
-  result.scanned = clips?.length ?? 0;
+  // Clips in review whose author was matched are read too: if their campaign
+  // ends before approval, only views recorded by then can be paid. They go
+  // after the tracking clips, so a platform cap never drops a tracking one.
+  const { data: inReview, error: reviewError } = await supabase
+    .from("clips")
+    .select("id, platform, post_url, posted_at, submitted_at, freshness_enforced, tracking_status")
+    .eq("tracking_status", "pending_review")
+    .neq("account_handle", "")
+    .order("submitted_at", { ascending: true })
+    .limit(500);
+  if (reviewError) result.errors.push(`in-review clips fetch failed: ${reviewError.message}`);
+  const toScan = [...(clips ?? []), ...(inReview ?? [])];
+  const inReviewIds = new Set((inReview ?? []).map((c) => c.id));
+
+  // One statement per group: a clip deleted by its owner mid-scan fails only
+  // the in-review insert, never the tracking one.
+  const saveSnapshots = async (rows: { clip_id: string }[]): Promise<{ error: string | null; saved: number }> => {
+    let saved = 0;
+    let failed: string | null = null;
+    for (const group of [rows.filter((r) => !inReviewIds.has(r.clip_id)), rows.filter((r) => inReviewIds.has(r.clip_id))]) {
+      if (group.length === 0) continue;
+      const { error } = await supabase.from("clip_metric_snapshots").insert(group);
+      if (error) failed = error.message;
+      else saved += group.length;
+    }
+    return { error: failed, saved };
+  };
+
+  result.scanned = toScan.length;
 
   const youtubeClips: { id: string; videoId: string }[] = [];
   const instagramClips: { id: string; url: string }[] = [];
@@ -101,8 +130,9 @@ export async function GET(request: NextRequest) {
   // upload) learn their publish time from the stats fetch below.
   const needsPostedAt = new Map<string, { submitted_at: string; freshness_enforced: boolean }>();
   const backfillRows: BackfillRow[] = [];
-  for (const clip of clips ?? []) {
-    if (!clip.posted_at) {
+  for (const clip of toScan) {
+    // The post-date backfill only writes tracking clips.
+    if (!clip.posted_at && clip.tracking_status === "tracking") {
       needsPostedAt.set(clip.id, { submitted_at: clip.submitted_at, freshness_enforced: clip.freshness_enforced });
     }
     if (clip.platform === "youtube") {
@@ -142,14 +172,9 @@ export async function GET(request: NextRequest) {
         return { clip_id: c.id, views: s.views ?? 0, likes: s.likes ?? 0, comments: s.comments ?? 0 };
       });
     if (rows.length > 0) {
-      const { error: insertError } = await supabase
-        .from("clip_metric_snapshots")
-        .insert(rows);
-      if (insertError) {
-        result.errors.push(`snapshot insert failed: ${insertError.message}`);
-      } else {
-        result.youtubeUpdated = rows.length;
-      }
+      const { error: insertError, saved } = await saveSnapshots(rows);
+      if (insertError) result.errors.push(`snapshot insert failed: ${insertError}`);
+      result.youtubeUpdated = saved;
     }
     const missing = youtubeClips.length - rows.length;
     if (missing > 0) {
@@ -182,14 +207,9 @@ export async function GET(request: NextRequest) {
           return { clip_id: c.id, views: s.views ?? 0, likes: s.likes ?? 0, comments: s.comments ?? 0 };
         });
       if (rows.length > 0) {
-        const { error: insertError } = await supabase
-          .from("clip_metric_snapshots")
-          .insert(rows);
-        if (insertError) {
-          result.errors.push(`instagram snapshot insert failed: ${insertError.message}`);
-        } else {
-          result.instagramUpdated = rows.length;
-        }
+        const { error: insertError, saved } = await saveSnapshots(rows);
+        if (insertError) result.errors.push(`instagram snapshot insert failed: ${insertError}`);
+        result.instagramUpdated = saved;
       }
       const missing = instagramClips.length - rows.length;
       if (missing > 0) {
@@ -205,6 +225,16 @@ export async function GET(request: NextRequest) {
     result.postedAtBackfilled = bf.backfilled;
     result.postedAtFlagged = bf.flagged;
     result.errors.push(...bf.errors);
+    for (const message of bf.errors) console.error(`scan-clips: backfill: ${message}`);
+  }
+
+  // Once the new views are in: total what each campaign owes and pause any
+  // that has reached its budget cap or its brand's funds.
+  try {
+    await enforceLimits(supabase, null);
+  } catch (e: any) {
+    result.errors.push(`limit check failed: ${e?.message ?? "unknown error"}`);
+    console.error("scan-clips: limit check failed:", e);
   }
 
   return NextResponse.json(result);

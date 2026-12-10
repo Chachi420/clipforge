@@ -284,18 +284,9 @@ async function doBrandRequest(
 async function brandBalance(db: ReturnType<typeof adminDb>, brandId: string): Promise<number> {
   const { data: topups } = await db.from("brand_topups").select("amount").eq("brand_id", brandId);
   const funded = (topups ?? []).reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
-  const { data: camps } = await db.from("campaigns").select("id").eq("brand_id", brandId);
-  const campIds = (camps ?? []).map((c: any) => c.id);
-  let spent = 0;
-  if (campIds.length > 0) {
-    const { data: cycles } = await db.from("payout_cycles").select("id").in("campaign_id", campIds);
-    const cycleIds = (cycles ?? []).map((c: any) => c.id);
-    if (cycleIds.length > 0) {
-      const { data: payouts } = await db.from("payouts").select("estimated_amount").in("cycle_id", cycleIds);
-      spent = (payouts ?? []).reduce((s: number, p: any) => s + Number(p.estimated_amount ?? 0), 0);
-    }
-  }
-  return funded - spent;
+  const { data: spent, error } = await db.rpc("brand_committed", { p_brand: brandId });
+  if (error) throw new Error(`brand total failed: ${error.message}`);
+  return funded - Number(spent ?? 0);
 }
 
 async function doCampaign(

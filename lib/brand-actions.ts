@@ -377,19 +377,11 @@ async function pauseCampaign__impl(campaignId: string) {
   revalidatePath("/brand", "layout");
 }
 
-/** Lifetime accrued payouts for a campaign (service role: brands can't read payouts under RLS). */
+/** Everything the campaign has cost: paid, requested and earned (migration 033). */
 async function accruedPayouts(campaignId: string): Promise<number> {
-  const db = adminDb();
-  const { data: cycles, error: cyclesError } = await db
-    .from("payout_cycles")
-    .select("id")
-    .eq("campaign_id", campaignId);
-  if (cyclesError) throw new Error(cyclesError.message);
-  const ids = (cycles ?? []).map((c: any) => c.id);
-  if (ids.length === 0) return 0;
-  const { data, error } = await db.from("payouts").select("estimated_amount").in("cycle_id", ids);
+  const { data, error } = await adminDb().rpc("campaign_committed", { p_campaign: campaignId });
   if (error) throw new Error(error.message);
-  return (data ?? []).reduce((s: number, p: any) => s + Number(p.estimated_amount ?? 0), 0);
+  return Number(data ?? 0);
 }
 
 async function resumeCampaign__impl(campaignId: string) {

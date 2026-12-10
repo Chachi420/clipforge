@@ -32,7 +32,7 @@ export interface OwedClip {
 export interface Owed {
   total: number;
   lines: { campaignId: string; amount: number; views: number; clips: number }[];
-  clips: { id: string; expected: number | null; paid_views: number; payout: number }[];
+  clips: { id: string; campaignId: string; expected: number | null; paid_views: number; payout: number }[];
 }
 
 export function computeRequest(clips: OwedClip[], terms: Map<string, CampaignTerms>): Owed {
@@ -46,7 +46,7 @@ export function computeRequest(clips: OwedClip[], terms: Map<string, CampaignTer
       const rate = (c.bountyId ? t.bountyRates.get(c.bountyId) : undefined) ?? t.rate;
       const payout = roundCents((gained / 100_000) * rate * (1 - t.takeRate) * t.multiplier);
       if (payout <= 0) continue;
-      owed.clips.push({ id: c.id, expected: c.paidViews, paid_views: c.now, payout });
+      owed.clips.push({ id: c.id, campaignId, expected: c.paidViews, paid_views: c.now, payout });
       line.amount = roundCents(line.amount + payout);
       line.views += gained;
       line.clips += 1;

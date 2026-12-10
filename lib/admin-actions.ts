@@ -177,11 +177,16 @@ async function markPayoutPaid__impl(id: string) {
     .eq("id", id)
     .single();
   if (readError) throw new Error(readError.message);
-  const { error } = await db
+  const { data: marked, error } = await db
     .from("payouts")
     .update({ status: "paid", final_amount: Number(row?.estimated_amount ?? 0) })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("id");
   if (error) throw new Error(error.message);
+  if (!marked || marked.length === 0) {
+    throw new Error("This payout is no longer waiting (already paid or rejected). Refresh the page.");
+  }
   await logAdminActionInternal({
     actor: PANEL_ACTOR,
     action: "payout.mark_paid",
@@ -253,21 +258,19 @@ async function getBrandBalances(
   for (const id of brandIds) out[id] = 0;
   const { data: topups } = await db.from("brand_topups").select("brand_id, amount").in("brand_id", brandIds);
   for (const t of (topups ?? []) as any[]) out[t.brand_id] = (out[t.brand_id] ?? 0) + Number(t.amount ?? 0);
-  const { data: cycles } = await db
-    .from("payout_cycles")
-    .select("id, campaigns!inner(brand_id)")
-    .in("campaigns.brand_id", brandIds);
-  const brandByCycle: Record<string, string> = {};
-  for (const c of (cycles ?? []) as any[]) if (c.campaigns?.brand_id) brandByCycle[c.id] = c.campaigns.brand_id;
-  const cycleIds = Object.keys(brandByCycle);
-  if (cycleIds.length > 0) {
-    const { data: payouts } = await db.from("payouts").select("cycle_id, estimated_amount").in("cycle_id", cycleIds);
-    for (const p of (payouts ?? []) as any[]) {
-      const b = brandByCycle[p.cycle_id];
-      if (b) out[b] = (out[b] ?? 0) - Number(p.estimated_amount ?? 0);
-    }
-  }
+  await Promise.all(
+    brandIds.map(async (id) => {
+      out[id] -= await brandCommitted(db, id);
+    })
+  );
   return out;
+}
+
+/** Paid, requested, and earned but not yet requested (migration 033). */
+async function brandCommitted(db: ReturnType<typeof adminDb>, brandId: string): Promise<number> {
+  const { data, error } = await db.rpc("brand_committed", { p_brand: brandId });
+  if (error) throw new Error(`brand total failed: ${error.message}`);
+  return Number(data ?? 0);
 }
 
 /** Brand wallet balance with the service-role client (bypasses RLS):
@@ -279,16 +282,7 @@ async function getBrandBalance(
 ): Promise<{ funded: number; spent: number; balance: number }> {
   const { data: topups } = await db.from("brand_topups").select("amount").eq("brand_id", brandId);
   const funded = (topups ?? []).reduce((s: number, t: any) => s + Number(t.amount ?? 0), 0);
-  const { data: cycles } = await db
-    .from("payout_cycles")
-    .select("id, campaigns!inner(brand_id)")
-    .eq("campaigns.brand_id", brandId);
-  const cycleIds = (cycles ?? []).map((c: any) => c.id);
-  let spent = 0;
-  if (cycleIds.length > 0) {
-    const { data: payouts } = await db.from("payouts").select("estimated_amount").in("cycle_id", cycleIds);
-    spent = (payouts ?? []).reduce((s: number, p: any) => s + Number(p.estimated_amount ?? 0), 0);
-  }
+  const spent = await brandCommitted(db, brandId);
   return { funded, spent, balance: funded - spent };
 }
 
@@ -1635,6 +1629,43 @@ export async function approveAccount(...args: Parameters<typeof approveAccount__
 
 export async function rejectAccount(...args: Parameters<typeof rejectAccount__impl>) {
   return attempt(() => rejectAccount__impl(...args));
+}
+
+/** Cancels the whole request this payout belongs to (migration 033). */
+async function rejectPayoutRequest__impl(payoutId: string) {
+  await requireAdmin();
+  const db = adminDb();
+  const { data: row, error: readError } = await db
+    .from("payouts")
+    .select("user_id, status")
+    .eq("id", payoutId)
+    .maybeSingle();
+  if (readError) throw new Error(readError.message);
+  if (!row || (row as any).status !== "pending") {
+    throw new Error("This request is no longer waiting. Refresh the page.");
+  }
+  const userId = (row as any).user_id as string;
+  const { data: removed, error } = await db.rpc("reject_payout_request", { p_user: userId });
+  if (error) throw new Error(error.message);
+  await logAdminActionInternal({
+    actor: PANEL_ACTOR,
+    action: "payout.reject",
+    targetType: "payout",
+    targetId: payoutId,
+    summary: `Rejected a payout request (${removed} payout row(s))`,
+    metadata: { userId, removed },
+  });
+  await notifyUser(
+    userId,
+    "payout_rejected",
+    "Payout request not approved",
+    "Your payout request was not approved. Views on clips that aren't flagged are back on your balance; contact the team if you have questions."
+  );
+  revalidatePath("/admin/payouts");
+}
+
+export async function rejectPayoutRequest(...args: Parameters<typeof rejectPayoutRequest__impl>) {
+  return attempt(() => rejectPayoutRequest__impl(...args));
 }
 
 export async function markPayoutPaid(...args: Parameters<typeof markPayoutPaid__impl>) {
