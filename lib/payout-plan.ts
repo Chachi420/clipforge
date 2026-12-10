@@ -14,11 +14,13 @@ export interface PlanInput {
   latestCycle: { status: string; periodEnd: string; snapshotAt: string | null } | null;
   /** Only read for ended campaigns, to avoid creating empty cycles. */
   hasTrackingClips: boolean;
+  /** Only read for ended campaigns: clips an admin has not decided on. */
+  pendingReviewClips: number;
   now: string;
 }
 
 export type ClosePlan =
-  | { kind: "skip"; reason: string }
+  | { kind: "skip"; reason: string; needsAttention?: boolean }
   | { kind: "bootstrap" }
   | {
       kind: "close";
@@ -28,6 +30,10 @@ export type ClosePlan =
       /** No live cycle to close: one has to be created first. */
       createCycle: boolean;
     };
+
+// The scan that runs out a campaign's last day ends the campaign first and
+// stores its view counts seconds later; they belong to that day.
+const END_GRACE_MS = 15 * 60 * 1000;
 
 export function planClose(input: PlanInput): ClosePlan {
   const { status, endedAt, latestCycle, now } = input;
@@ -41,13 +47,27 @@ export function planClose(input: PlanInput): ClosePlan {
     return { kind: "close", cutoff: now, openNext: true, createCycle: false };
   }
 
-  if (!endedAt) return { kind: "skip", reason: "ended campaign with no ended_at date" };
-  const final = { kind: "close", cutoff: endedAt, openNext: false } as const;
-  if (live) return { ...final, createCycle: false };
+  const { pendingReviewClips, hasTrackingClips } = input;
+  if (!endedAt) {
+    return {
+      kind: "skip",
+      reason: "ended campaign with no ended_at date: set it to pay this campaign",
+      needsAttention: hasTrackingClips || pendingReviewClips > 0,
+    };
+  }
   const closedAt = latestCycle?.snapshotAt;
-  if (closedAt && Date.parse(endedAt) <= Date.parse(closedAt)) {
+  if (!live && closedAt && Date.parse(endedAt) <= Date.parse(closedAt)) {
     return { kind: "skip", reason: "already closed up to its end date" };
   }
-  if (!input.hasTrackingClips) return { kind: "skip", reason: "ended with no clips to pay" };
-  return { ...final, createCycle: true };
+  // The final close is the only one, so it waits for every decision.
+  if (pendingReviewClips > 0) {
+    return {
+      kind: "skip",
+      reason: `ended, but ${pendingReviewClips} clip(s) are still in review: approve or reject them to pay this campaign`,
+      needsAttention: true,
+    };
+  }
+  if (!live && !hasTrackingClips) return { kind: "skip", reason: "ended with no clips to pay" };
+  const cutoff = new Date(Math.min(Date.parse(endedAt) + END_GRACE_MS, Date.parse(now))).toISOString();
+  return { kind: "close", cutoff, openNext: false, createCycle: !live };
 }

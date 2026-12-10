@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
 
   const { data: clips, error: clipsError } = await supabase
     .from("clips")
-    .select("id, platform, post_url, posted_at, submitted_at, freshness_enforced")
+    .select("id, platform, post_url, posted_at, submitted_at, freshness_enforced, tracking_status")
     .eq("tracking_status", "tracking")
     .order("submitted_at", { ascending: true })
     .limit(500);
@@ -93,7 +93,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: clipsError.message }, { status: 500 });
   }
 
-  result.scanned = clips?.length ?? 0;
+  // Clips still in review are read too: if their campaign ends before they are
+  // approved, only views recorded up to the end date can be paid. They go after
+  // the tracking clips so a per-run platform cap never drops a tracking one.
+  const { data: inReview, error: reviewError } = await supabase
+    .from("clips")
+    .select("id, platform, post_url, posted_at, submitted_at, freshness_enforced, tracking_status")
+    .eq("tracking_status", "pending_review")
+    .order("submitted_at", { ascending: true })
+    .limit(500);
+  if (reviewError) result.errors.push(`in-review clips fetch failed: ${reviewError.message}`);
+  const toScan = [...(clips ?? []), ...(inReview ?? [])];
+
+  result.scanned = toScan.length;
 
   const youtubeClips: { id: string; videoId: string }[] = [];
   const instagramClips: { id: string; url: string }[] = [];
@@ -101,8 +113,9 @@ export async function GET(request: NextRequest) {
   // upload) learn their publish time from the stats fetch below.
   const needsPostedAt = new Map<string, { submitted_at: string; freshness_enforced: boolean }>();
   const backfillRows: BackfillRow[] = [];
-  for (const clip of clips ?? []) {
-    if (!clip.posted_at) {
+  for (const clip of toScan) {
+    // The backfill only writes tracking clips.
+    if (!clip.posted_at && clip.tracking_status === "tracking") {
       needsPostedAt.set(clip.id, { submitted_at: clip.submitted_at, freshness_enforced: clip.freshness_enforced });
     }
     if (clip.platform === "youtube") {

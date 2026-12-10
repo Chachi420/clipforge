@@ -226,16 +226,16 @@ export async function GET(request: NextRequest) {
         .maybeSingle();
       if (latestError) throw new Error(`cycle fetch failed: ${latestError.message}`);
 
-      let hasTrackingClips = true;
-      if (campaign.status !== "active") {
+      const countClips = async (status: string): Promise<number> => {
         const { count, error } = await supabase
           .from("clips")
           .select("id", { count: "exact", head: true })
           .eq("campaign_id", campaign.id)
-          .eq("tracking_status", "tracking");
+          .eq("tracking_status", status);
         if (error) throw new Error(`clip count failed: ${error.message}`);
-        hasTrackingClips = (count ?? 0) > 0;
-      }
+        return count ?? 0;
+      };
+      const ended = campaign.status !== "active";
 
       const runStartedAt = new Date().toISOString();
       // What to do with this campaign is decided in lib/payout-plan.ts.
@@ -249,12 +249,14 @@ export async function GET(request: NextRequest) {
               snapshotAt: latestCycle.snapshot_at,
             }
           : null,
-        hasTrackingClips,
+        hasTrackingClips: ended ? (await countClips("tracking")) > 0 : true,
+        pendingReviewClips: ended ? await countClips("pending_review") : 0,
         now: runStartedAt,
       });
 
       if (plan.kind === "skip") {
         summary.reason = plan.reason;
+        if (plan.needsAttention) result.errors.push(`campaign "${campaign.name}": ${plan.reason}`);
         result.skipped += 1;
         result.campaigns.push(summary);
         continue;
@@ -278,18 +280,9 @@ export async function GET(request: NextRequest) {
 
       // --- No live cycle on a running campaign: start one, don't close. ---
       if (plan.kind === "bootstrap") {
-        // Snap to the calendar-month grid: the month after the last known
-        // cycle's period_end (recovery path), else the current month.
-        let start: string;
-        if (latestCycle) {
-          const d = new Date(latestCycle.period_end + "T00:00:00Z");
-          d.setUTCDate(d.getUTCDate() + 1);
-          start = startOfMonth(d.toISOString().slice(0, 10));
-        } else {
-          start = startOfMonth(today);
-        }
-        if (start > today) start = startOfMonth(today); // defensive; shouldn't happen
-        const created = await openCycle(start);
+        // The current month, also for a campaign resumed long after its last
+        // cycle: older months would label every later cycle wrongly.
+        const created = await openCycle(startOfMonth(today));
         summary.action = "bootstrapped";
         summary.newCycleNumber = created.cycle_number;
         result.bootstrapped += 1;
