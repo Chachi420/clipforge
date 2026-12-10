@@ -1,15 +1,23 @@
 /**
  * Admin access — single source of truth.
  *
- * The admin panel is restricted to ONE Google account. There is no
- * role-based backdoor: `profiles.role = 'admin'` grants nothing.
+ * The admin panel is restricted to the Google accounts listed below.
+ * There is no role-based backdoor: `profiles.role = 'admin'` grants nothing.
  * The email comes from the Supabase auth session (Google OAuth),
  * which Google verifies, so it can't be spoofed by the user.
  */
 export const ADMIN_EMAIL = "abhinavsingh7946@gmail.com";
 
+/** Additional admins, allowed alongside ADMIN_EMAIL (Google OAuth only). */
+const ADDITIONAL_ADMIN_EMAILS = [
+  "harshitkmryadav@gmail.com",
+  "rohitacharya114@gmail.com",
+];
+
+const ADMIN_EMAILS = new Set([ADMIN_EMAIL, ...ADDITIONAL_ADMIN_EMAILS]);
+
 export function isAdminEmail(email: string | null | undefined): boolean {
-  return (email || "").trim().toLowerCase() === ADMIN_EMAIL;
+  return ADMIN_EMAILS.has((email || "").trim().toLowerCase());
 }
 
 /**
