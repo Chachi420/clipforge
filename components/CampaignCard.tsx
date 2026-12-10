@@ -25,7 +25,7 @@ export default function CampaignCard({
       onClick={() => onOpen(campaign)}
       aria-haspopup="dialog"
       data-campaign-card={campaign.slug}
-      className={`group flex w-full flex-col overflow-hidden rounded-card border border-line/10 bg-surface text-left transition-[border-color,transform] duration-micro hover:border-ink/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-[0.99] ${ended ? "opacity-75" : ""}`}
+      className={`group flex w-full flex-col overflow-hidden rounded-card border border-line/10 bg-surface text-left transition-[border-color,transform,box-shadow] duration-200 ease-out hover:border-ink/25 [@media(hover:hover)_and_(prefers-reduced-motion:no-preference)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-xl motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-[0.99] ${ended ? "opacity-75" : ""}`}
     >
       <div className="relative aspect-[16/10] w-full overflow-hidden">
         <CampaignCover campaign={campaign} className="transition-transform duration-500 group-hover:scale-[1.03]" />
@@ -34,7 +34,12 @@ export default function CampaignCard({
           {campaign.status === "private" && (
             <span className={coverChipCls}><Lock size={11} aria-hidden /> Private</span>
           )}
-          {campaign.status !== "private" && <span className={coverChipCls}>{statusLabel(campaign)}</span>}
+          {campaign.status !== "private" && (
+            <span className={coverChipCls}>
+              {campaign.status === "active" && !ended && <LiveDot />}
+              {statusLabel(campaign)}
+            </span>
+          )}
           {campaign.status === "private" && ended && <span className={coverChipCls}>Closed</span>}
           {funded && !ended && (
             <span className={coverChipCls} title="This brand has deposited funds — payouts are backed by real money">
@@ -76,5 +81,16 @@ export default function CampaignCard({
         </span>
       </div>
     </button>
+  );
+}
+
+/** Green "live" dot for active campaigns. The ping is a transform/opacity
+ *  animation (compositor-only) and is dropped for reduced-motion users. */
+function LiveDot() {
+  return (
+    <span className="relative flex h-2 w-2" aria-hidden>
+      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden" />
+      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+    </span>
   );
 }

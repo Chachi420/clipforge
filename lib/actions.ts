@@ -2,6 +2,7 @@
 
 
 import { attempt } from "./action-result";
+import { detectPlatform } from "./clip-platform";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
@@ -23,16 +24,6 @@ async function authed() {
   return { supabase, userId: user.id };
 }
 
-function detectPlatform(url: string): Platform | null {
-  const h = url.toLowerCase();
-  if (h.includes("tiktok.com")) return "tiktok";
-  if (h.includes("instagram.com")) return "instagram";
-  if (h.includes("youtu")) return "youtube";
-  if (h.includes("x.com") || h.includes("twitter.com")) return "x";
-  // Unknown — never default to a platform; the caller rejects with a
-  // clear error instead of mislabeling rubbish as an X link.
-  return null;
-}
 
 /** How long after a verification code is issued before the automated bio
  *  check may run. Gives the clipper time to add the code to their bio and
@@ -128,12 +119,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     const allowed = (campaign as any).platforms as string[] | null;
     if (allowed && allowed.length > 0) {
       for (const u of urls) {
-        const urlLower = u.toLowerCase();
-        let detected: string | null = null;
-        if (urlLower.includes("youtube.com") || urlLower.includes("youtu.be")) detected = "youtube";
-        else if (urlLower.includes("tiktok.com")) detected = "tiktok";
-        else if (urlLower.includes("instagram.com")) detected = "instagram";
-        else if (urlLower.includes("x.com") || urlLower.includes("twitter.com")) detected = "x";
+        const detected = detectPlatform(u);
         if (detected && !allowed.includes(detected)) {
           throw new Error(`This campaign only accepts ${allowed.join(", ")} clips.`);
         }
@@ -185,11 +171,8 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     assertValidClipUrl(url);
     const platform = detectPlatform(url)!;
     // TikTok/X view tracking isn't built — reject before any platform handling.
-    {
-      const u = url.toLowerCase();
-      if (u.includes("tiktok.com") || u.includes("x.com") || u.includes("twitter.com")) {
-        throw new Error("TikTok/X tracking isn't live yet — upload from YouTube, Instagram instead.");
-      }
+    if (platform === "tiktok" || platform === "x") {
+      throw new Error("TikTok/X tracking isn't live yet — upload from YouTube, Instagram instead.");
     }
     const mine = byPlatform(platform);
     if (mine.length === 0) {

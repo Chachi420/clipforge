@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ExternalLink, Play } from "lucide-react";
 import type { ShowcaseClip } from "@/lib/showcase";
+import { safeHref } from "@/lib/safe-url";
 
 function compact(n: number): string {
   return Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
@@ -61,7 +62,7 @@ export default function ClipShowcase({ clips }: { clips: ShowcaseClip[] }) {
               )}
             </div>
             <a
-              href={clip.postUrl}
+              href={safeHref(clip.postUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-sm text-ink-soft hover:text-ink"

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -15,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { signOutAction } from "@/lib/actions";
+import { safeHref } from "@/lib/safe-url";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: Home },
@@ -60,6 +62,11 @@ export function SidebarNav({
 }) {
   const pathname = usePathname();
   const initial = (profile.displayName || "C").slice(0, 1).toUpperCase();
+  // Fall back to the initial if the provider's avatar URL is missing or broken.
+  // Remember which URL failed, so a new avatar URL gets a fresh try.
+  const avatarSrc = safeHref(profile.avatarUrl);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showAvatar = avatarSrc !== undefined && avatarSrc !== failedSrc;
 
   return (
     <div className="flex h-full flex-col">
@@ -70,12 +77,25 @@ export function SidebarNav({
         onClick={onNavigate}
         className="flex min-h-[44px] items-center gap-3 px-4 py-4"
       >
-        <span
-          aria-hidden
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-semibold text-paper"
-        >
-          {initial}
-        </span>
+        {showAvatar ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={avatarSrc}
+            alt=""
+            width={36}
+            height={36}
+            referrerPolicy="no-referrer"
+            onError={() => setFailedSrc(avatarSrc ?? null)}
+            className="h-9 w-9 shrink-0 rounded-full object-cover"
+          />
+        ) : (
+          <span
+            aria-hidden
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-semibold text-paper"
+          >
+            {initial}
+          </span>
+        )}
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold text-ink">
             {profile.displayName}
