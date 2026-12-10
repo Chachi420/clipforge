@@ -349,3 +349,20 @@ describe("readAllById", () => {
     assert.equal(new Set(rows.map((r) => r.id)).size, 2500);
   });
 });
+
+describe("loadPeriodViews: as of a cutoff", () => {
+  it("ignores snapshots taken after the campaign ended", async () => {
+    const table = [
+      snap("a", "2026-10-31T00:00:00.000Z", 100),
+      snap("a", "2026-11-19T02:00:00.000Z", 700),
+      snap("a", "2026-11-20T02:00:05.000Z", 5000), // the scan that ran just after it ended
+    ];
+    const out = await loadPeriodViews(
+      fakeReader(table),
+      [{ id: "a", postedAt: null, freshnessEnforced: false, submittedAt: "2026-10-30T00:00:00.000Z" }],
+      PREV_CLOSE,
+      "2026-11-20T02:00:00.000Z"
+    );
+    assert.deepEqual(out.get("a"), { now: 700, prev: 100 });
+  });
+});

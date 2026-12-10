@@ -17,6 +17,7 @@ import {
   type SnapshotPageReader,
   type SnapshotRow,
 } from "@/lib/payout-views";
+import { planClose } from "@/lib/payout-plan";
 import { loadPayoutMethods } from "@/lib/payout-methods";
 
 export const dynamic = "force-dynamic";
@@ -102,7 +103,9 @@ const MISSING_TABLE_CODES = new Set(["42P01", "PGRST205"]);
  *     display names. Email failure never fails the close (dynamic import
  *     in try/catch, so the route also typechecks before lib/admin-email
  *     is finished).
- * 12. Only campaigns with status='active' are processed.
+ * 12. Active campaigns close monthly. Ended ones (paused / private) get one
+ *     final close as of campaigns.ended_at and no further cycle (see
+ *     lib/payout-plan.ts). Balances under the minimum stay carried.
  *
  * Auth: fails closed. CRON_SECRET must be set (503 otherwise) and presented
  * as `Authorization: Bearer <secret>` (401 otherwise). Unlike scan-clips,
@@ -187,9 +190,10 @@ export async function GET(request: NextRequest) {
   const { data: campaigns, error: campError } = await supabase
     .from("campaigns")
     .select(
-      "id, name, rate_per_100k, payout_mode, budget_cap, brand_id, min_views_per_post, min_views_total"
+      "id, name, status, ended_at, rate_per_100k, payout_mode, budget_cap, brand_id, min_views_per_post, min_views_total"
     )
-    .eq("status", "active");
+    // Ended campaigns too: their last stretch of views still has to be paid.
+    .in("status", ["active", "paused", "private"]);
 
   if (campError) {
     return NextResponse.json({ error: campError.message }, { status: 500 });
@@ -202,7 +206,7 @@ export async function GET(request: NextRequest) {
   const { data: takes } = await supabase
     .from("campaigns")
     .select("id, platform_take_rate")
-    .eq("status", "active");
+    .in("status", ["active", "paused", "private"]);
   for (const t of (takes ?? []) as any[]) {
     if (t.platform_take_rate != null) takeById[t.id] = Number(t.platform_take_rate);
   }
@@ -221,20 +225,67 @@ export async function GET(request: NextRequest) {
 
     try {
       // Latest cycle of any status (for numbering + period chaining).
-      const { data: latestCycle } = await supabase
+      const { data: latestCycle, error: latestError } = await supabase
         .from("payout_cycles")
-        .select("id, cycle_number, period_start, period_end, status")
+        .select("id, cycle_number, period_start, period_end, status, snapshot_at")
         .eq("campaign_id", campaign.id)
         .order("cycle_number", { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (latestError) throw new Error(`cycle fetch failed: ${latestError.message}`);
 
-      const liveCycle =
-        latestCycle?.status === "live" ? latestCycle : null;
+      let hasTrackingClips = true;
+      if (campaign.status !== "active") {
+        const { count, error } = await supabase
+          .from("clips")
+          .select("id", { count: "exact", head: true })
+          .eq("campaign_id", campaign.id)
+          .eq("tracking_status", "tracking");
+        if (error) throw new Error(`clip count failed: ${error.message}`);
+        hasTrackingClips = (count ?? 0) > 0;
+      }
 
-      // --- Case 1: no live cycle → bootstrap the cadence, don't close. ---
-      if (!liveCycle) {
-        const nextNumber = (latestCycle?.cycle_number ?? 0) + 1;
+      const runStartedAt = new Date().toISOString();
+      // What to do with this campaign is decided in lib/payout-plan.ts.
+      const plan = planClose({
+        status: campaign.status,
+        endedAt: campaign.ended_at ?? null,
+        latestCycle: latestCycle
+          ? {
+              status: latestCycle.status,
+              periodEnd: latestCycle.period_end,
+              snapshotAt: latestCycle.snapshot_at,
+            }
+          : null,
+        hasTrackingClips,
+        now: runStartedAt,
+      });
+
+      if (plan.kind === "skip") {
+        summary.reason = plan.reason;
+        result.skipped += 1;
+        result.campaigns.push(summary);
+        continue;
+      }
+
+      const openCycle = async (start: string) => {
+        const { data, error } = await supabase
+          .from("payout_cycles")
+          .insert({
+            campaign_id: campaign.id,
+            cycle_number: (latestCycle?.cycle_number ?? 0) + 1,
+            period_start: start,
+            period_end: endOfMonth(start),
+            status: "live",
+          })
+          .select("id, cycle_number, period_start, period_end")
+          .single();
+        if (error) throw new Error(`cycle insert failed: ${error.message}`);
+        return data;
+      };
+
+      // --- No live cycle on a running campaign: start one, don't close. ---
+      if (plan.kind === "bootstrap") {
         // Snap to the calendar-month grid: the month after the last known
         // cycle's period_end (recovery path), else the current month.
         let start: string;
@@ -246,34 +297,18 @@ export async function GET(request: NextRequest) {
           start = startOfMonth(today);
         }
         if (start > today) start = startOfMonth(today); // defensive; shouldn't happen
-        const { error: insError } = await supabase
-          .from("payout_cycles")
-          .insert({
-            campaign_id: campaign.id,
-            cycle_number: nextNumber,
-            period_start: start,
-            period_end: endOfMonth(start),
-            status: "live",
-          });
-        if (insError) throw new Error(`bootstrap cycle failed: ${insError.message}`);
+        const created = await openCycle(start);
         summary.action = "bootstrapped";
-        summary.newCycleNumber = nextNumber;
+        summary.newCycleNumber = created.cycle_number;
         result.bootstrapped += 1;
         result.campaigns.push(summary);
         continue;
       }
 
-      // --- Case 2: live cycle still inside its period → nothing to do. ---
-      if (liveCycle.period_end >= today) {
-        summary.action = "skipped";
-        summary.reason = `cycle #${liveCycle.cycle_number} live until ${liveCycle.period_end}`;
-        result.skipped += 1;
-        result.campaigns.push(summary);
-        continue;
-      }
-
-      // --- Case 3: live cycle's period has ended → close it. ---
-      const runStartedAt = new Date().toISOString();
+      // --- Close it. ---
+      const liveCycle = plan.createCycle
+        ? await openCycle(startOfMonth(plan.cutoff.slice(0, 10)))
+        : latestCycle!;
 
       // Baseline: previous cycle for this campaign with a non-null
       // snapshot_at (highest cycle_number below the closing one). None →
@@ -355,7 +390,8 @@ export async function GET(request: NextRequest) {
           freshnessEnforced: c.freshness_enforced === true,
           submittedAt: (c.submitted_at ?? "") as string,
         })),
-        prevCloseAt
+        prevCloseAt,
+        plan.cutoff
       );
       for (const [clipId, v] of periodViews) {
         viewsNow.set(clipId, v.now);
@@ -602,28 +638,33 @@ export async function GET(request: NextRequest) {
 
       const { error: closeError } = await supabase
         .from("payout_cycles")
-        .update({ status: "awaiting_mark_paid", snapshot_at: new Date().toISOString() })
+        .update({ status: "awaiting_mark_paid", snapshot_at: plan.cutoff })
         .eq("id", liveCycle.id);
       if (closeError) throw new Error(`cycle close failed: ${closeError.message}`);
 
-      const nextNumber = liveCycle.cycle_number + 1;
-      const d = new Date(liveCycle.period_end + "T00:00:00Z");
-      d.setUTCDate(d.getUTCDate() + 1);
-      const nextStart = startOfMonth(d.toISOString().slice(0, 10));
-      const { error: nextError } = await supabase.from("payout_cycles").insert({
-        campaign_id: campaign.id,
-        cycle_number: nextNumber,
-        period_start: nextStart,
-        period_end: endOfMonth(nextStart),
-        status: "live",
-      });
-      if (nextError) throw new Error(`next cycle open failed: ${nextError.message}`);
+      // An ended campaign gets no further cycle.
+      let nextNumber: number | undefined;
+      if (plan.openNext) {
+        nextNumber = liveCycle.cycle_number + 1;
+        const d = new Date(liveCycle.period_end + "T00:00:00Z");
+        d.setUTCDate(d.getUTCDate() + 1);
+        const nextStart = startOfMonth(d.toISOString().slice(0, 10));
+        const { error: nextError } = await supabase.from("payout_cycles").insert({
+          campaign_id: campaign.id,
+          cycle_number: nextNumber,
+          period_start: nextStart,
+          period_end: endOfMonth(nextStart),
+          status: "live",
+        });
+        if (nextError) throw new Error(`next cycle open failed: ${nextError.message}`);
+      }
 
       // P2 — budget_cap: pause the campaign once lifetime accrued payouts
       // reach the cap, and notify the brand owner. Never fails the close.
       try {
         const cap = Number(campaign.budget_cap ?? 0);
-        if (cap > 0) {
+        // Only a running campaign can be paused by its cap.
+        if (cap > 0 && campaign.status === "active") {
           const { data: cycleRows } = await supabase
             .from("payout_cycles")
             .select("id")

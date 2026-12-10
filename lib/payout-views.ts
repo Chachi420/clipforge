@@ -131,9 +131,12 @@ function isFreshSubmission(clip: PayableClip): boolean {
 export async function loadPeriodViews(
   read: SnapshotPageReader,
   clips: readonly PayableClip[],
-  prevCloseAt: string | null
+  prevCloseAt: string | null,
+  /** Ignore snapshots taken after this (an ended campaign's end date). */
+  asOf: string | null = null
 ): Promise<Map<string, ClipPeriodViews>> {
   const closeMs = prevCloseAt === null ? null : Date.parse(prevCloseAt);
+  const asOfMs = asOf === null ? Infinity : Date.parse(asOf);
   const seen = new Map<string, Seen>();
   for (const c of clips) seen.set(c.id, { latest: null, atOrBeforeClose: null, earliest: null });
 
@@ -145,7 +148,7 @@ export async function loadPeriodViews(
     const s = seen.get(row.clip_id);
     if (!s) continue;
     const point = { at: Date.parse(row.scanned_at), views: Number(row.views ?? 0) };
-    if (point.views <= 0) continue;
+    if (point.views <= 0 || point.at > asOfMs) continue;
     // Rows arrive newest first, so on equal timestamps the first one seen
     // wins for "latest" and "at or before close"; strict comparisons keep it.
     if (!s.latest || point.at > s.latest.at) s.latest = point;
