@@ -10,7 +10,7 @@ const STEPS = [
   { title: "Pick a campaign", body: "You're already here. Open any card for the rate and the rules.", done: true },
   {
     title: "Sign up with Discord",
-    body: "One click creates your free clipper account and adds you to our server, where briefs drop and the team answers questions.",
+    body: "Continue with Discord creates your free clipper account and adds you to our server, where briefs drop and the team answers questions.",
     done: false,
   },
   {

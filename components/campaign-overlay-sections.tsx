@@ -110,11 +110,11 @@ function JoinButton({ campaignId, onJoined }: { campaignId: string; onJoined: ()
 
 /**
  * Logged-out visitors have no clipper account yet, so "Join now" goes
- * straight to Discord (new tab) instead of joining the campaign.
+ * straight to Discord (new tab) instead of joining the campaign. The public
+ * page only lists joinable or ended campaigns, so those are the two cases.
  */
 export function PublicJoin({ campaign, ended, href }: { campaign: Campaign; ended: boolean; href: string }) {
   if (ended) return <p className={quietCls}>Campaign ended</p>;
-  if (campaign.status === "paused") return <p className={quietCls}>Not accepting new clippers right now</p>;
   return (
     <>
       <a href={href} target="_blank" rel="noopener noreferrer" className={primaryCls}>

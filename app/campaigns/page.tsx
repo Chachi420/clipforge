@@ -7,7 +7,7 @@ import { JsonLd, SITE_URL } from "@/components/JsonLd";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 import { getFundedBrandIds, getPublicCampaigns } from "@/lib/db";
 import { isEnded } from "@/components/campaign-meta";
-import { rankCampaigns } from "@/lib/public-campaigns";
+import { isJoinable, rankCampaigns } from "@/lib/public-campaigns";
 import type { Campaign } from "@/lib/types";
 import { SignupBrief } from "./signup-brief";
 
@@ -19,8 +19,9 @@ export const metadata: Metadata = {
   title: SEO_TITLE,
   description: SEO_DESCRIPTION,
   alternates: { canonical: "/campaigns" },
-  openGraph: { title: SEO_TITLE, description: SEO_DESCRIPTION, url: "/campaigns" },
-  twitter: { card: "summary_large_image", title: SEO_TITLE, description: SEO_DESCRIPTION },
+  // These replace the root layout's objects wholesale, so siteName/type/images are restated.
+  openGraph: { title: SEO_TITLE, description: SEO_DESCRIPTION, url: "/campaigns", siteName: "Wondeed", type: "website" },
+  twitter: { card: "summary_large_image", title: SEO_TITLE, description: SEO_DESCRIPTION, images: ["/opengraph-image"] },
 };
 
 // Read at build time and refreshed every 5 minutes (ISR).
@@ -64,8 +65,9 @@ export default async function CampaignsPage() {
   const all = await getPublicCampaigns();
   const funded = await getFundedBrandIds(all.map((c) => c.brandId).filter((b): b is string => Boolean(b)));
   const fundedIds = [...funded];
-  // Paused-but-not-ended campaigns are in neither list: not joinable, not finished.
-  const live = rankCampaigns(all.filter((c) => !isEnded(c) && c.status !== "paused"), funded);
+  // Same "live" as the homepage pill. Private (invite-only) and paused campaigns
+  // aren't listed: a visitor can't join them and they aren't finished either.
+  const live = rankCampaigns(all.filter(isJoinable), funded);
   const past = all.filter(isEnded);
 
   return (
@@ -86,6 +88,7 @@ export default async function CampaignsPage() {
             rate and rules, then join through our Discord.
           </Reveal>
 
+          <h2 className="sr-only">Live campaigns</h2>
           <div className="mt-10">
             {live.length > 0 ? (
               <CampaignGrid campaigns={live} fundedBrandIds={fundedIds} joinHref={DISCORD_INVITE_URL} />

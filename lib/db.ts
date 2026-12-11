@@ -132,7 +132,9 @@ export async function getPublicCampaigns(): Promise<Campaign[]> {
   const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data, error } = await anon.from("campaigns").select("*").neq("status", "pending").order("created_at", { ascending: false });
+  const { data, error } = await anon.from("campaigns").select("*").neq("status", "pending").order("created_at", { ascending: false })
+    // ponytail: newest 100 only; paginate /campaigns' past list if it ever outgrows that.
+    .limit(100);
   if (error) console.error("[db] getPublicCampaigns failed:", error.message);
   return (data ?? []).map((r) => toCampaign(r));
 }
