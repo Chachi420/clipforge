@@ -5,7 +5,7 @@ import { ArrowUpRight, Eye, Users } from "lucide-react";
 import { ProgressBar } from "./ui";
 import { PlatformChips, chipCls } from "./campaign-meta";
 import { paidProgress, type CampaignOverview } from "@/lib/campaign-overview-math";
-import { joinCampaign } from "@/lib/eligibility";
+import { joinCampaignAndOpen } from "@/lib/eligibility";
 import { call } from "@/lib/action-result";
 import { formatCompact, formatMoney } from "@/lib/format";
 import type { Campaign } from "@/lib/types";
@@ -76,7 +76,8 @@ export function TopEarners({ overview, ended }: { overview: OverviewState; ended
   );
 }
 
-function JoinButton({ campaignId, onJoined }: { campaignId: string; onJoined: () => void }) {
+/** Joins and redirects to the campaign page (welcome card), so the button stays busy on success. */
+function JoinButton({ campaign }: { campaign: Campaign }) {
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,11 +85,9 @@ function JoinButton({ campaignId, onJoined }: { campaignId: string; onJoined: ()
     setJoining(true);
     setError(null);
     try {
-      await call(joinCampaign(campaignId));
-      onJoined();
+      await call(joinCampaignAndOpen(campaign.id, campaign.slug));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not join campaign.");
-    } finally {
       setJoining(false);
     }
   }
@@ -137,11 +136,10 @@ export function PublicJoin({ campaign, ended, href }: { campaign: Campaign; ende
 
 /** Ended → none · joined → open · private → apply · paused → none · else join. */
 export function PrimaryAction({ campaign, ended }: { campaign: Campaign; ended: boolean }) {
-  const [joined, setJoined] = useState(!!campaign.isJoined);
   const [showPrivate, setShowPrivate] = useState(false);
 
   if (ended) return <p className={quietCls}>Campaign ended</p>;
-  if (joined) {
+  if (campaign.isJoined) {
     return (
       <Link href={`/dashboard/campaigns/${campaign.slug}`} className={primaryCls}>
         Open campaign <ArrowUpRight size={15} aria-hidden />
@@ -163,5 +161,5 @@ export function PrimaryAction({ campaign, ended }: { campaign: Campaign; ended: 
     );
   }
   if (campaign.status !== "active") return <p className={quietCls}>Not accepting new clippers right now</p>;
-  return <JoinButton campaignId={campaign.id} onJoined={() => setJoined(true)} />;
+  return <JoinButton campaign={campaign} />;
 }

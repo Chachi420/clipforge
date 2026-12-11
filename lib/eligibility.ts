@@ -6,6 +6,7 @@ import { requireBrand } from "./brand-actions";
 import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { CampaignInvite, RateTier, EligibilityType } from "./types";
 
 /** Rate tiers for a brand-owned campaign. Exported so the edit form can preload them. */
@@ -336,4 +337,19 @@ export async function revokeInvite(...args: Parameters<typeof revokeInvite__impl
 
 export async function joinCampaign(...args: Parameters<typeof joinCampaign__impl>) {
   return attempt(() => joinCampaign__impl(...args));
+}
+
+/**
+ * Join, then land on the campaign page with its welcome card. One round
+ * trip: the redirect renders the destination, instead of re-rendering the
+ * page the join started from underneath the open overlay.
+ */
+async function joinCampaignAndOpen__impl(campaignId: string, slug: string): Promise<void> {
+  if (typeof slug !== "string" || slug.length === 0 || slug.length > 200) throw new Error("Unknown campaign.");
+  await joinCampaign__impl(campaignId);
+  redirect(`/dashboard/campaigns/${encodeURIComponent(slug)}?joined=1`);
+}
+
+export async function joinCampaignAndOpen(...args: Parameters<typeof joinCampaignAndOpen__impl>) {
+  return attempt(() => joinCampaignAndOpen__impl(...args));
 }
