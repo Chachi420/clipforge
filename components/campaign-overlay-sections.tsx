@@ -121,7 +121,15 @@ export function PublicJoin({ campaign, ended, href }: { campaign: Campaign; ende
         Join now <ArrowUpRight size={15} aria-hidden />
       </a>
       <p className="mt-2 text-center text-xs text-ink-faint">
-        Opens our Discord, where you get the brief and post your first clip.
+        New here?{" "}
+        {/* Lands on this campaign in the dashboard after sign-up, so the intent survives the detour. */}
+        <Link
+          href={`/login?next=${encodeURIComponent(`/dashboard/campaigns/${campaign.slug}`)}`}
+          className="font-semibold text-ink-soft underline underline-offset-2 hover:text-ink"
+        >
+          Create your clipper account
+        </Link>{" "}
+        to post and get paid. Signing up with Discord adds you to the server too.
       </p>
     </>
   );

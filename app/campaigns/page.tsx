@@ -3,11 +3,13 @@ import MarketingNav from "@/components/MarketingNav";
 import { MarketingFooter } from "@/components/marketing";
 import { Reveal } from "@/components/motion";
 import CampaignGrid from "@/components/CampaignGrid";
-import { DiscordCta } from "@/components/DiscordCta";
+import { JsonLd, SITE_URL } from "@/components/JsonLd";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 import { getFundedBrandIds, getPublicCampaigns } from "@/lib/db";
 import { isEnded } from "@/components/campaign-meta";
 import { rankCampaigns } from "@/lib/public-campaigns";
+import type { Campaign } from "@/lib/types";
+import { SignupBrief } from "./signup-brief";
 
 const SEO_TITLE = "Live Clipping Campaigns — Earn Per View | Wondeed";
 const SEO_DESCRIPTION =
@@ -24,6 +26,40 @@ export const metadata: Metadata = {
 // Read at build time and refreshed every 5 minutes (ISR).
 export const revalidate = 300;
 
+/** CollectionPage + breadcrumb, listing the live campaigns (each deep-links its overlay). */
+function campaignsSchema(live: Campaign[]) {
+  const url = `${SITE_URL}/campaigns`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": url,
+        url,
+        name: SEO_TITLE,
+        description: SEO_DESCRIPTION,
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: live.length,
+          itemListElement: live.map((c, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            name: c.name,
+            url: `${url}?campaign=${encodeURIComponent(c.slug)}`,
+          })),
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "Campaigns", item: url },
+        ],
+      },
+    ],
+  };
+}
+
 export default async function CampaignsPage() {
   const all = await getPublicCampaigns();
   const funded = await getFundedBrandIds(all.map((c) => c.brandId).filter((b): b is string => Boolean(b)));
@@ -34,27 +70,21 @@ export default async function CampaignsPage() {
 
   return (
     <div className="min-h-screen text-ink">
+      <JsonLd data={campaignsSchema(live)} />
       <MarketingNav />
 
       <main className="mx-auto max-w-site px-6">
         <section aria-labelledby="campaigns-live" className="py-12 md:py-16">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <Reveal immediate as="p" className="micro-label">
-                {live.length > 0 ? `${live.length} live now` : "Live now"}
-              </Reveal>
-              <Reveal immediate as="h1" delay={80} id="campaigns-live" className="display mt-4 max-w-3xl text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05]">
-                Campaigns paying right now.
-              </Reveal>
-              <Reveal immediate as="p" delay={140} className="mt-4 max-w-xl leading-relaxed text-ink-soft">
-                Open a campaign to see the rate and requirements, then hit Join now. It takes you to our
-                Discord, where you get the brief and post your first clip.
-              </Reveal>
-            </div>
-            <Reveal immediate delay={200} className="shrink-0">
-              <DiscordCta className="glass-btn min-h-[48px] px-6 py-3 text-sm" />
-            </Reveal>
-          </div>
+          <Reveal immediate as="p" className="micro-label">
+            {live.length > 0 ? `${live.length} live now` : "Live now"}
+          </Reveal>
+          <Reveal immediate as="h1" delay={80} id="campaigns-live" className="display mt-4 max-w-3xl text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05]">
+            Clipping campaigns paying right now.
+          </Reveal>
+          <Reveal immediate as="p" delay={140} className="mt-4 max-w-xl leading-relaxed text-ink-soft">
+            Brands pay per verified view on TikTok, Reels, Shorts and X. Open a campaign to see its
+            rate and rules, then join through our Discord.
+          </Reveal>
 
           <div className="mt-10">
             {live.length > 0 ? (
@@ -66,6 +96,8 @@ export default async function CampaignsPage() {
             )}
           </div>
         </section>
+
+        <SignupBrief />
 
         {past.length > 0 && (
           <section aria-labelledby="campaigns-past" className="border-t border-line/10 py-12 md:py-16">
