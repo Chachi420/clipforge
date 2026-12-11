@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { DiscordCta } from "@/components/DiscordCta";
 import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import MarketingNav from "@/components/MarketingNav";
@@ -10,6 +11,9 @@ import { BLOG_POSTS, getBlogPost } from "@/lib/blog-posts";
 export function generateStaticParams() {
   return BLOG_POSTS.map((p) => ({ slug: p.slug }));
 }
+
+// Unknown slugs get a real 404 status (notFound() alone would stream a 200).
+export const dynamicParams = false;
 
 export async function generateMetadata({
   params,
@@ -31,23 +35,7 @@ export async function generateMetadata({
  */
 export default function BlogPostPage({ params }: { params: { slug: string } }) {
   const post = getBlogPost(params.slug);
-  if (!post) {
-    return (
-      <div className="min-h-screen text-ink">
-        <MarketingNav />
-        <main className="mx-auto max-w-3xl px-6 py-24 text-center">
-          <h1 className="display text-3xl">Post not found</h1>
-          <Link
-            href="/blog"
-            className="mt-6 inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-ink-soft hover:text-ink"
-          >
-            <ArrowLeft size={16} aria-hidden /> Back to blog
-          </Link>
-        </main>
-        <MarketingFooter />
-      </div>
-    );
-  }
+  if (!post) notFound();
 
   const idx = BLOG_POSTS.findIndex((p) => p.slug === post.slug);
   const prev = idx > 0 ? BLOG_POSTS[idx - 1] : null;

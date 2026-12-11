@@ -13,6 +13,14 @@ const nextConfig = {
     // Pinned explicitly: Next 15 drops the dynamic default from 30 to 0.
     staleTimes: { dynamic: 60, static: 300 },
   },
+  // Old public URLs that other sites still link to.
+  async redirects() {
+    return [
+      { source: "/terms", destination: "/policies/terms-of-service", permanent: true },
+      { source: "/privacy", destination: "/policies/privacy-policy", permanent: true },
+      { source: "/clippers", destination: "/", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

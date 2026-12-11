@@ -143,9 +143,9 @@ export default function PricingPage() {
                 </Reveal>
                 <Reveal as="p" className="mt-4 text-sm leading-relaxed text-ink-soft md:text-base">
                   No fees to join, no fees to post. Connect your accounts, get
-                  verified, submit clips to live campaigns. Your earnings accumulate
-                  through the month and pay out once they clear $10 — smaller
-                  balances roll into the next month automatically.
+                  verified, submit clips to live campaigns. Request a payout any
+                  time you have at least $10: we review it and send the money within
+                  24 hours. Smaller balances stay until you reach $10.
                 </Reveal>
               </div>
             </div>

@@ -32,7 +32,7 @@ const CLIPPER_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How are my views counted?",
-    a: "YouTube views come straight from the YouTube Data API. Instagram views are fetched through our view-tracking integration. We take a snapshot the moment you upload, then refresh all clips once daily, so only genuine accumulated views count toward your earnings — sudden spikes get flagged for review.",
+    a: "YouTube views come straight from the YouTube Data API. Instagram and TikTok views are read from the public post. We take a snapshot the moment you upload, then refresh all clips once daily, so only genuine accumulated views count toward your earnings — sudden spikes get flagged for review.",
   },
   {
     q: "When do I get paid?",
@@ -59,7 +59,7 @@ const BRAND_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How do I know the views are real?",
-    a: "Three layers. First, clippers can only post from verified accounts — accounts they proved they own with a bio code. Second, views come from official sources — the YouTube Data API for YouTube, our tracking integration for Instagram — not self-reported numbers. Third, spike detection flags unnatural view patterns for manual review before they count toward your spend.",
+    a: "Three layers. First, clippers can only post from verified accounts — accounts they proved they own with a bio code. Second, views are read from the platform — the YouTube Data API for YouTube, the public post for Instagram and TikTok — not self-reported. Third, spike detection flags unnatural view patterns for manual review before they count toward your spend.",
   },
   {
     q: "Who approves the clips?",

@@ -5,11 +5,13 @@ import { getAllDocsSlugs } from "@/lib/docs-articles";
 const SITE_URL = "https://wondeed.com";
 
 // Public marketing routes only — /dashboard, /admin, /login, /auth are excluded.
+// /clip and /docs/welcome are left out: their canonicals are / and /docs.
+// No lastModified: we don't track real edit dates, and a build-time stamp is
+// worse than none (search engines learn to ignore it).
 // Note: /policies has no index page; the four policy documents are listed instead.
 const STATIC_ROUTES = [
   "/",
   "/brands",
-  "/clip",
   "/campaigns",
   "/pricing",
   "/faq",
@@ -25,23 +27,19 @@ const STATIC_ROUTES = [
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date();
   return [
     ...STATIC_ROUTES.map((path) => ({
       url: `${SITE_URL}${path}`,
-      lastModified: now,
       changeFrequency: "weekly" as const,
       priority: path === "/" ? 1 : 0.8,
     })),
     ...BLOG_POSTS.map((post) => ({
       url: `${SITE_URL}/blog/${post.slug}`,
-      lastModified: now,
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),
-    ...getAllDocsSlugs().map((slug) => ({
+    ...getAllDocsSlugs().filter((slug) => slug !== "welcome").map((slug) => ({
       url: `${SITE_URL}/docs/${slug}`,
-      lastModified: now,
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),

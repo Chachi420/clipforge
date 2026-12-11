@@ -34,7 +34,7 @@ export function HomeHero({ clips = [] }: { clips?: ShowcaseClip[] }) {
           style={{ animationDelay: "160ms" }}
         >
           Brands post campaigns with a per-view rate. You clip, post, and earn per
-          verified view — payouts on request via PayPal or crypto.
+          verified view — payouts on request via UPI, PayPal or crypto.
         </p>
         <div
           className="rise mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center"
@@ -117,7 +117,7 @@ const STEPS = [
   {
     n: "02",
     title: "Post clips",
-    body: "Cut clips from the campaign's content, post them on your TikTok, Reels, Shorts, or X, and paste the links in.",
+    body: "Cut clips from the campaign's content, post them on your TikTok, Reels, or Shorts, and paste the links in.",
   },
   {
     n: "03",
@@ -304,11 +304,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do I know the view counts are real?",
-    a: "We pull numbers directly from the platform APIs, strip out bot traffic, and humans spot-check the rest. Brands see the same dashboard you do — if a view didn't happen, nobody pays for it and nobody earns from it.",
+    a: "We read YouTube views from its official API and Instagram and TikTok views from the public post, strip out bot traffic, and humans spot-check the rest. Brands see the same dashboard you do — if a view didn't happen, nobody pays for it and nobody earns from it.",
   },
   {
     q: "When do I actually get paid?",
-    a: "Whenever you ask, once you have at least $10. Your verified views convert to earnings at the campaign's published rate, and after review the money is sent to your PayPal or crypto wallet within 24 hours.",
+    a: "Whenever you ask, once you have at least $10. Your verified views convert to earnings at the campaign's published rate, and after review the money is sent to your UPI, PayPal or crypto wallet within 24 hours.",
   },
   {
     q: "How are views verified?",
@@ -324,7 +324,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Which platforms can I post clips to?",
-    a: "TikTok, Instagram Reels, YouTube Shorts, and X. Every clip link you submit has to come from one of your verified accounts — a link from anywhere else gets rejected.",
+    a: "TikTok, Instagram Reels, and YouTube Shorts. X isn't available yet. Every clip link you submit has to come from one of your verified accounts — a link from anywhere else gets rejected.",
   },
   {
     q: "Can I join more than one campaign at a time?",

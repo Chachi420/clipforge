@@ -6,6 +6,9 @@ export function generateStaticParams() {
   return getAllDocsSlugs().map((slug) => ({ slug }));
 }
 
+// Unknown slugs get a real 404 status (notFound() alone would stream a 200).
+export const dynamicParams = false;
+
 export async function generateMetadata({
   params,
 }: {
@@ -16,7 +19,8 @@ export async function generateMetadata({
   return {
     title: `${article.title} — Wondeed Docs`,
     description: `Wondeed documentation: ${article.title}.`,
-    alternates: { canonical: `/docs/${article.slug}` },
+    // "welcome" is the /docs index.
+    alternates: { canonical: article.slug === "welcome" ? "/docs" : `/docs/${article.slug}` },
   };
 }
 

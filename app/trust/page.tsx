@@ -9,15 +9,15 @@ import { Reveal } from "@/components/motion";
 export const metadata: Metadata = {
   title: "Trust & Safety — Wondeed",
   description:
-    "How Wondeed keeps views honest and money safe: verified accounts, official view sources, admin clip review, fraud detection, and reviewed payouts.",
+    "How Wondeed keeps views honest and money safe: verified accounts, views read from the platform, admin clip review, fraud detection, and reviewed payouts.",
   alternates: { canonical: "/trust" },
 };
 
 /**
  * All claims below reflect real platform behavior:
- * - Bio-code verification; YouTube live via YouTube Data API; IG/TikTok via Apify bio scrape; X manual review — lib/actions.ts
+ * - Bio-code verification; YouTube live via YouTube Data API; IG/TikTok via Apify bio scrape; X not supported — lib/actions.ts
  * - Clips held in pending_review until admin approves — lib/actions.ts (uploadClips)
- * - View sources: YouTube Data API (lib/youtube.ts), Instagram via Apify (lib/apify.ts)
+ * - View sources: YouTube Data API (lib/youtube.ts), Instagram/TikTok via Apify (lib/apify.ts)
  * - Spike detection in the scan route — app/api/cron/scan-clips/route.ts
  * - Payout requests, $10 minimum — lib/payout-actions.ts, lib/payout-math.ts
  */
@@ -30,8 +30,8 @@ const PILLARS = [
   },
   {
     icon: Eye,
-    title: "Views from official sources",
-    body: "YouTube views come from the YouTube Data API. Instagram views come through our tracking integration. Nobody self-reports numbers, and nobody types view counts into a form — the platform reads them directly.",
+    title: "Views read from the platform",
+    body: "YouTube views come from the YouTube Data API. Instagram and TikTok views are read from the public post. Nobody self-reports numbers, and nobody types view counts into a form — the platform reads them directly.",
   },
   {
     icon: ShieldCheck,
@@ -45,7 +45,7 @@ const PILLARS = [
   },
   {
     icon: Wallet,
-    title: "Money moves on a schedule",
+    title: "Paid when you ask",
     body: "Clippers can request a payout once their balance reaches $10. Every request is reviewed before money is sent, within 24 hours. Smaller balances stay until they reach the minimum.",
   },
 ];

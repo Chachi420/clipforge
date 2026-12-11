@@ -1,0 +1,139 @@
+/**
+ * Public copy must agree with what the code actually does. Answer engines
+ * quote our pages (and third-party reviews quote our contradictions), so a
+ * claim the product doesn't back is a bug, not a wording issue.
+ *
+ * Each fact has two halves:
+ *   evidence: proves the fact from the code. If this fails, the product
+ *             changed: update the fact and the copy rule together.
+ *   copy:     scans every public page for lines that contradict the fact.
+ */
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+const read = (path: string) => readFileSync(path, "utf8");
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? walk(path) : path.endsWith(".tsx") ? [path] : [];
+  });
+}
+
+// Pages anyone (or any crawler) can read without logging in.
+const PUBLIC_DIRS = ["faq", "clip", "brands", "pricing", "trust", "policies", "campaigns", "onboard", "contact", "docs", "blog"];
+const PUBLIC_FILES = [
+  "public/llms.txt",
+  "app/page.tsx",
+  "lib/docs-articles.tsx",
+  "lib/blog-posts.tsx",
+  ...PUBLIC_DIRS.flatMap((d) => walk(join("app", d))),
+  ...readdirSync("components").filter((f) => f.endsWith(".tsx")).map((f) => join("components", f)),
+];
+
+/** Copy lines, skipping code comments (they describe code, not the product).
+ *  `next` is the following copy line: JSX wraps sentences across lines. */
+function copyLines(): { where: string; text: string; next: string }[] {
+  return PUBLIC_FILES.flatMap((file) => {
+    const lines = read(file)
+      .split("\n")
+      .map((text, i) => ({ where: `${file}:${i + 1}`, text: text.trim() }))
+      .filter(({ text }) => !/^(\*|\/\/|\/\*)/.test(text));
+    return lines.map((l, i) => ({ ...l, next: lines[i + 1]?.text ?? "" }));
+  });
+}
+
+type Fact = {
+  name: string;
+  evidence: () => void;
+  /** Returns a reason when the line contradicts the fact, else null. */
+  contradicts: (line: string, next: string) => string | null;
+};
+
+// "1,000+ followers", "at least 500 followers", "follower count drops below 1,000".
+const MIN_FOLLOWERS =
+  /\d[\d,]*\s*k?\+\s*followers?|(at least|minimum( of)?|below|under)\s+\d[\d,]*\s*k?\s*followers?|followers?[^.]{0,30}\b(below|under|at least)\s+\d/i;
+
+const NETWORKS = /YouTube|TikTok|Instagram|Reels|Shorts/;
+const X_CAVEAT = /isn['’]t (live|available)|not (live|available)|can['’]t earn|coming soon/i;
+
+const FACTS: Fact[] = [
+  {
+    name: "X clips can't earn yet",
+    evidence: () => {
+      const src = read("lib/actions.ts");
+      assert.match(src, /if \(platform === "x"\) \{\s*throw new Error\("X tracking isn't live yet/);
+    },
+    contradicts: (line) =>
+      /\bX\b/.test(line) && NETWORKS.test(line) && !X_CAVEAT.test(line)
+        ? "lists X as a place to post/earn without saying X tracking isn't live"
+        : null,
+  },
+  {
+    name: "the canonical host is https://wondeed.com (no www)",
+    evidence: () => {
+      assert.match(read("components/JsonLd.tsx"), /SITE_URL = "https:\/\/wondeed\.com"/);
+    },
+    contradicts: (line) => (/www\.wondeed\.com/i.test(line) ? "uses www.wondeed.com" : null),
+  },
+  {
+    name: "Wondeed has no follower minimum (only a campaign can set one)",
+    evidence: () => {
+      const verify = read("lib/verification.ts");
+      // Verification records the count but never compares it.
+      assert.match(verify, /follower_count: profile\.followers \?\? 0/);
+      assert.doesNotMatch(verify, /followers?\s*(<|>|<=|>=)\s*\d/i);
+      // New campaigns are open to everyone unless the brand picks otherwise.
+      assert.match(
+        read("supabase/migrations/015_campaign_eligibility.sql"),
+        /eligibility_type text not null default 'open'/
+      );
+    },
+    contradicts: (line, next) => {
+      const text = `${line} ${next}`;
+      const hit = MIN_FOLLOWERS.exec(text);
+      if (!hit || hit.index >= line.length) return null; // must start on this line
+      if (/campaign|\?/i.test(text)) return null; // a campaign's own rule, or a question
+      return "states a follower minimum, but Wondeed has none (only a campaign can set one)";
+    },
+  },
+  {
+    name: "payouts are on request (no monthly cycle)",
+    evidence: () => {
+      assert.match(read("lib/payout-actions.ts"), /export async function requestPayout\(/);
+      assert.match(read("lib/payout-math.ts"), /MIN_PAYOUT_USD = 10;/);
+    },
+    contradicts: (line) =>
+      /monthly payout|payout cycle|(paid out|processed) in cycles|verified cycles|through the month/i.test(line)
+        ? "describes payout cycles, but clippers request payouts whenever they have $10"
+        : null,
+  },
+  {
+    name: "only YouTube views come from an official API (Instagram/TikTok are read from public posts)",
+    evidence: () => {
+      assert.match(read("app/api/cron/scan-clips/route.ts"), /YouTube is the only platform with a free, keyed stats API/);
+    },
+    contradicts: (line) =>
+      /platform APIs|official sources/i.test(line) ? "implies every platform's views come from an official API" : null,
+  },
+];
+
+describe("public copy agrees with the code", () => {
+  for (const fact of FACTS) {
+    describe(fact.name, () => {
+      it("is still true in the code", fact.evidence);
+      it("no public page contradicts it", () => {
+        const hits = copyLines()
+          .map(({ where, text, next }) => ({ where, text, why: fact.contradicts(text, next) }))
+          .filter((h) => h.why);
+        assert.deepEqual(
+          hits.map((h) => `${h.where}  ${h.why}\n    ${h.text.slice(0, 140)}`),
+          [],
+          `${hits.length} line(s) contradict "${fact.name}"`
+        );
+      });
+    });
+  }
+});

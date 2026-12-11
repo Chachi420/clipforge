@@ -26,7 +26,8 @@
     "dev": "next dev",
     "lint": "next lint",
     "start": "next start",
-    "test": "node --test \"tests/**/*.test.ts\""
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "check:seo": "node scripts/check-live-seo.mjs"
   },
   "version": "0.1.0"
 }

@@ -91,7 +91,7 @@ export default async function CampaignsPage() {
             Clipping campaigns paying right now.
           </Reveal>
           <Reveal immediate as="p" delay={140} className="mt-4 max-w-xl leading-relaxed text-ink-soft">
-            Brands pay per verified view on TikTok, Reels, Shorts and X. Open a campaign to see its
+            Brands pay per verified view on TikTok, Reels and Shorts. Open a campaign to see its
             rate and rules, then join through our Discord.
           </Reveal>
 

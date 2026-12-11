@@ -34,7 +34,7 @@ export const BLOG_POSTS: BlogPost[] = [
       <>
         <p className={p}>
           Clipping is simple: brands want short videos about their products on TikTok,
-          Instagram Reels, YouTube Shorts, and X. Instead of paying influencers with big
+          Instagram Reels, and YouTube Shorts. Instead of paying influencers with big
           followings, they pay <em>clippers</em> — everyday creators — for every verified
           view their clips get. You find a campaign, post clips about it, and earn as the
           views roll in. No brand deals to negotiate, no audience required.
@@ -50,7 +50,7 @@ export const BLOG_POSTS: BlogPost[] = [
           </li>
           <li>
             <strong className="text-ink">Verify your accounts.</strong> Add the social
-            accounts you post from (TikTok, Instagram, YouTube, X). Wondeed gives you a
+            accounts you post from (TikTok, Instagram, YouTube). Wondeed gives you a
             unique verification code to put in each account&apos;s bio; a bot checks the
             bio for the code. Once verified, the account shows as Active.
           </li>
@@ -72,7 +72,7 @@ export const BLOG_POSTS: BlogPost[] = [
           <li>
             <strong className="text-ink">Earn.</strong> Views are re-scanned
             periodically and your earnings climb as they come in. Request a payout once you
-            have $10 and it goes out via PayPal or crypto within 24 hours, after review.
+            have $10 and it goes out via UPI, PayPal or crypto within 24 hours, after review.
           </li>
         </ol>
         <h2 className={h2}>You don&apos;t need a big following</h2>
@@ -95,7 +95,7 @@ export const BLOG_POSTS: BlogPost[] = [
           <li>Sign in and verify at least one account so it shows as Active.</li>
           <li>Join one campaign and read its brief twice before filming.</li>
           <li>Post your first clip, submit the URL, and watch the view tracking page.</li>
-          <li>Add a payout method (PayPal or crypto) now so nothing blocks your first payout.</li>
+          <li>Add a payout method (UPI, PayPal or crypto) now so nothing blocks your first payout.</li>
         </ul>
         <p className={p}>
           Your first clip probably won&apos;t go viral — almost nobody&apos;s does.

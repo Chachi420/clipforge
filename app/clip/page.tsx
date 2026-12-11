@@ -19,15 +19,16 @@ export const revalidate = 300;
 
 const SEO_TITLE = "Get Paid to Clip — Earn Per View | Wondeed";
 const SEO_DESCRIPTION =
-  "Get paid per verified view. Clip brand campaigns or run banners on TikTok, Reels, Shorts and X. Free to join, no following needed. Paid via UPI, PayPal or crypto.";
+  "Get paid per verified view. Clip brand campaigns or run banners on TikTok, Reels and Shorts. Free to join, no following needed. Paid via UPI, PayPal or crypto.";
 
 export const metadata: Metadata = {
   title: SEO_TITLE,
   description: SEO_DESCRIPTION,
-  alternates: { canonical: "/clip" },
+  // Same page as `/`, so search engines credit the home page.
+  alternates: { canonical: "/" },
   // Without these, /clip inherits the home page's share card from the root layout.
-  openGraph: { title: SEO_TITLE, description: SEO_DESCRIPTION, url: "/clip" },
-  twitter: { card: "summary_large_image", title: SEO_TITLE, description: SEO_DESCRIPTION },
+  openGraph: { title: SEO_TITLE, description: SEO_DESCRIPTION, url: "/clip", images: ["/opengraph-image"] },
+  twitter: { card: "summary_large_image", title: SEO_TITLE, description: SEO_DESCRIPTION, images: ["/opengraph-image"] },
 };
 
 // YouTube video ID of the explainer (the part after `v=` in the URL).
@@ -42,7 +43,7 @@ const STEPS = [
   {
     n: "02",
     title: "Connect your accounts",
-    body: "Link the TikTok, Reels, Shorts, or X accounts you post from (each is verified once, with a code in your bio), then link Discord and join the Wondeed server. It's required before you post, and it's where new campaigns drop first.",
+    body: "Link the TikTok, Instagram, or YouTube accounts you post from (each is verified once, with a code in your bio), then link Discord and join the Wondeed server. It's required before you post, and it's where new campaigns drop first.",
   },
   {
     n: "03",

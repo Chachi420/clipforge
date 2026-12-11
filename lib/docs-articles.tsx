@@ -69,8 +69,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <p className={p}>
           Wondeed is a two-sided marketplace: brands run pay-per-view campaigns, and
           clippers post short videos about those campaigns on TikTok, Instagram Reels,
-          YouTube Shorts, and X. Clippers earn for every verified view their clips get —
-          no follower count required beyond account verification.
+          and YouTube Shorts. Clippers earn for every verified view their clips get, and
+          there is no follower minimum (a campaign can set its own).
         </p>
         <h2 className={h2}>How it fits together</h2>
         <ul className={ul}>
@@ -88,8 +88,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             re-scanned periodically and earnings accrue per campaign terms.
           </li>
           <li>
-            <strong className={strong}>Payments</strong> — request a payout once you have $10, paid
-            within 24 hours after review.
+            <strong className={strong}>Payments</strong> — request a payout once you have $10. We
+            review it and send the money within 24 hours.
           </li>
         </ul>
         <h2 className={h2}>Where to go next</h2>
@@ -120,8 +120,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           <li>
             <strong className={strong}>Verify one social account.</strong> In the
             dashboard, open Accounts, add the account you post from, and put the unique
-            verification code in its bio. The checker confirms the code and a 1,000+
-            follower count, then marks the account Active.
+            verification code in its bio. Once the checker finds the code, the
+            account is marked Active. There is no follower minimum.
           </li>
           <li>
             <strong className={strong}>Join a campaign.</strong> Browse campaigns, check
@@ -134,8 +134,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           </li>
           <li>
             <strong className={strong}>Add a payout method.</strong> In Payments, add
-            PayPal or a crypto wallet (USDC/USDT) now — don&apos;t wait until a cycle is
-            closing.
+            UPI, PayPal or a crypto wallet (USDC/USDT). You need one before you can request
+            a payout.
           </li>
         </ol>
         <p className={p}>
@@ -160,7 +160,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <ol className={ol}>
           <li>
             In the dashboard, go to <strong className={strong}>Accounts</strong> and add
-            a social account (TikTok, Instagram, YouTube, or X) with its handle or URL.
+            a social account (TikTok, Instagram, or YouTube) with its handle or URL.
           </li>
           <li>
             Wondeed issues a <strong className={strong}>unique verification code</strong>{" "}
@@ -183,7 +183,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <ul className={ul}>
           <li>Each verification code is unique to one account — don&apos;t reuse codes across accounts.</li>
           <li>Every clip URL you submit must come from an Active account, or it&apos;s rejected automatically.</li>
-          <li>If your follower count drops below 1,000, the account may lose Active status until it recovers.</li>
+          <li>There is no follower minimum to verify an account. A campaign can set its own, shown before you join.</li>
           <li>You can connect multiple accounts across platforms; verify each one separately.</li>
         </ul>
       </>
@@ -289,10 +289,9 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <h2 className={h2}>How view counts are verified</h2>
         <p className={p}>
           Where a platform offers an official API (YouTube does), view counts are pulled
-          directly and recorded as snapshots over time. For platforms without an
-          accessible API, views are counted through Wondeed&apos;s review process
-          rather than estimated or fabricated — what you see in your dashboard is what
-          was actually observed.
+          directly and recorded as snapshots over time. Instagram and TikTok counts are
+          read from the public post, so a count can lag or briefly fail. Views are never
+          estimated: what you see in your dashboard is what was actually observed.
         </p>
         <h2 className={h2}>Tracking statuses</h2>
         <ul className={ul}>
@@ -404,6 +403,10 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         </p>
         <h2 className={h2}>Supported payout methods</h2>
         <ul className={ul}>
+          <li>
+            <strong className={strong}>UPI</strong> — add your UPI ID in the Payments
+            page.
+          </li>
           <li>
             <strong className={strong}>PayPal</strong> — add the email on your PayPal
             account in the Payments page.
