@@ -137,9 +137,11 @@ export function PublicJoin({ campaign, ended, href }: { campaign: Campaign; ende
 }
 
 /** Pops in above "Open campaign" right after joining: confirms it, then says where clips go. */
+const NOTICE_ID = "campaign-joined-notice";
+
 function JoinedNotice({ onDismiss }: { onDismiss: () => void }) {
   return (
-    <div role="status" className="rise relative mb-3 rounded-card border border-status-success/30 bg-status-success/[0.08] p-3 pr-12 text-sm">
+    <div id={NOTICE_ID} role="status" className="rise relative mb-3 rounded-card border border-status-success/30 bg-status-success/[0.08] p-3 pr-12 text-sm">
       <p className="flex items-center gap-2 font-semibold text-ink">
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-status-success text-white" aria-hidden>
           <Check size={12} />
@@ -194,8 +196,21 @@ export function PrimaryAction({
   if (campaign.isJoined) {
     return (
       <>
-        {showNotice && <JoinedNotice onDismiss={() => setShowNotice(false)} />}
-        <Link ref={openRef} href={`/dashboard/campaigns/${campaign.slug}`} className={primaryCls}>
+        {showNotice && (
+          <JoinedNotice
+            onDismiss={() => {
+              setShowNotice(false);
+              openRef.current?.focus({ preventScroll: true }); // the dismiss button is gone
+            }}
+          />
+        )}
+        {/* Focus lands here right after joining; describedby makes screen readers read the notice with it. */}
+        <Link
+          ref={openRef}
+          href={`/dashboard/campaigns/${campaign.slug}`}
+          aria-describedby={showNotice ? NOTICE_ID : undefined}
+          className={primaryCls}
+        >
           Open campaign <ArrowUpRight size={15} aria-hidden />
         </Link>
       </>

@@ -345,9 +345,9 @@ export async function joinCampaign(...args: Parameters<typeof joinCampaign__impl
 
 /**
  * Join without re-rendering anything in the response, so the campaign overlay
- * can confirm straight away. The caller refreshes the router afterwards (in
- * the background), which also clears the client's router cache.
+ * can confirm straight away. Nothing is revalidated: CampaignGrid marks the
+ * campaign joined locally (see the note there on cached dashboard pages).
  */
-export async function joinCampaignInPlace(campaignId: string) {
-  return attempt(() => addMember(campaignId));
+export async function joinCampaignInPlace(...args: Parameters<typeof addMember>) {
+  return attempt(() => addMember(...args));
 }

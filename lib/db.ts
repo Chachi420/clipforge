@@ -135,7 +135,9 @@ export async function getPublicCampaigns(): Promise<Campaign[]> {
   const { data, error } = await anon.from("campaigns").select("*").neq("status", "pending").order("created_at", { ascending: false })
     // ponytail: newest 100 only; paginate /campaigns' past list if it ever outgrows that.
     .limit(100);
-  if (error) console.error("[db] getPublicCampaigns failed:", error.message);
+  // Throw rather than return []: ISR then keeps serving the last good page
+  // instead of caching "no live campaigns" for the next 5 minutes.
+  if (error) throw new Error(`[db] getPublicCampaigns failed: ${error.message}`);
   return (data ?? []).map((r) => toCampaign(r));
 }
 

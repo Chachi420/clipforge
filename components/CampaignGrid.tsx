@@ -67,10 +67,11 @@ function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinH
   // Joined from the overlay during this visit. Applied locally so the card and
   // the overlay switch at once: refreshing the route instead remounted the
   // page (and the overlay, dropping its "Joined" notice) behind the overlay.
-  // ponytail: other cached dashboard pages catch up on their next server render
-  // (Next 14 keeps visited dynamic pages ~30s in the router cache).
+  // ponytail: other dashboard pages already in the router cache (staleTimes.dynamic
+  // = 60s in next.config; Back/Forward reuses them regardless) show the old state
+  // until their next server render. Fix with a refresh on close if it bites.
   const [joinedIds, setJoinedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const markJoined = useCallback((id: string) => setJoinedIds((prev) => new Set(prev).add(id)), []);
+  const markJoined = (id: string) => setJoinedIds((prev) => new Set(prev).add(id));
   const list = joinedIds.size === 0 ? campaigns : campaigns.map((c) => (joinedIds.has(c.id) ? { ...c, isJoined: true } : c));
   useEffect(() => {
     closing.current = false;
