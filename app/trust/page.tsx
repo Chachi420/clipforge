@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 /**
  * All claims below reflect real platform behavior:
- * - Bio-code verification; YouTube live via YouTube Data API; TikTok/IG/X manual review — lib/actions.ts
+ * - Bio-code verification; YouTube live via YouTube Data API; IG/TikTok via Apify bio scrape; X manual review — lib/actions.ts
  * - Clips held in pending_review until admin approves — lib/actions.ts (uploadClips)
  * - View sources: YouTube Data API (lib/youtube.ts), Instagram via Apify (lib/apify.ts)
  * - Spike detection in the scan route — app/api/cron/scan-clips/route.ts

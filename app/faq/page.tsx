@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 const CLIPPER_FAQ: { q: string; a: string }[] = [
   {
     q: "How do I get my account verified?",
-    a: "Connect your account from your dashboard and you'll get a unique verification code. Put that code in the account's bio. For YouTube, our bot checks the bio automatically. For Instagram, our bot checks the bio too. Only YouTube and Instagram are supported at launch — TikTok and X aren't available yet.",
+    a: "Connect your account from your dashboard and you'll get a unique verification code. Put that code in the account's bio. Our bot checks the bio automatically on YouTube, Instagram and TikTok. X isn't available yet.",
   },
   {
     q: "What happens after I submit a clip?",

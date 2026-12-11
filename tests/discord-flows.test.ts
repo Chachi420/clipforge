@@ -163,12 +163,41 @@ describe("/accounts connect", () => {
     assert.deepEqual(choices, CONNECTABLE_PLATFORMS);
   });
 
-  it("refuses TikTok from a server with the old choices", async () => {
+  it("refuses X from a server with old choices", async () => {
     stub();
     const reply = await command("accounts", [
-      { type: 1, name: "connect", options: [{ name: "platform", value: "tiktok" }, { name: "handle", value: "me" }] },
+      { type: 1, name: "connect", options: [{ name: "platform", value: "x" }, { name: "handle", value: "me" }] },
     ]);
     assert.equal(called("connect").length, 0);
-    assert.match(reply.content, /Instagram.*YouTube/);
+    assert.match(reply.content, /Instagram.*YouTube.*TikTok/);
+  });
+});
+
+describe("/submit", () => {
+  const submit = (platform: string | null, links: string) =>
+    command("submit", [
+      { name: "campaign", value: "c1" },
+      ...(platform ? [{ name: "platform", value: platform }] : []),
+      { name: "links", value: links },
+    ]);
+
+  it("offers Instagram, YouTube and TikTok", () => {
+    const commands = JSON.parse(readFileSync(new URL("../lib/discord/commands.json", import.meta.url), "utf8"));
+    const opt = commands.find((c: any) => c.name === "submit").options.find((o: any) => o.name === "platform");
+    assert.deepEqual(opt.choices.map((c: any) => c.value), ["instagram", "youtube", "tiktok"]);
+  });
+
+  it("names the links that aren't on the picked platform, before anything else runs", async () => {
+    stub();
+    const reply = await submit("instagram", "https://www.instagram.com/reel/abc/, https://youtu.be/dQw4w9WgXcQ");
+    assert.match(reply.content, /picked \*\*Instagram\*\*/);
+    assert.match(reply.content, /youtu\.be/);
+    assert.doesNotMatch(reply.content, /instagram\.com\/reel/);
+  });
+
+  it("asks for links when none were pasted", async () => {
+    stub();
+    const reply = await submit("tiktok", "not a link");
+    assert.match(reply.content, /separated by commas/);
   });
 });

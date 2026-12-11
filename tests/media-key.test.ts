@@ -60,8 +60,26 @@ describe("mediaKey: Instagram", () => {
   });
 });
 
-describe("mediaKey: other platforms", () => {
-  it("has no key (their uploads are not accepted yet)", () => {
-    assert.equal(mediaKey("tiktok", "https://www.tiktok.com/@a/video/1"), null);
+describe("mediaKey: TikTok", () => {
+  it("gives one key for every way of writing the same video", () => {
+    for (const u of [
+      "https://www.tiktok.com/@ana/video/7312345678901234567",
+      "https://tiktok.com/@ana/video/7312345678901234567/?is_from_webapp=1",
+      "https://m.tiktok.com/@ana/video/7312345678901234567",
+    ]) {
+      assert.equal(mediaKey("tiktok", u), "tiktok:7312345678901234567", u);
+    }
+  });
+
+  it("has no key for short links, profiles or non-numeric ids", () => {
+    assert.equal(mediaKey("tiktok", "https://vm.tiktok.com/ZMabc123/"), null);
+    assert.equal(mediaKey("tiktok", "https://www.tiktok.com/@ana"), null);
+    assert.equal(mediaKey("tiktok", "https://www.tiktok.com/@ana/video/abc"), null);
+  });
+});
+
+describe("mediaKey: X", () => {
+  it("has no key (X uploads are not accepted yet)", () => {
+    assert.equal(mediaKey("x", "https://x.com/a/status/1"), null);
   });
 });

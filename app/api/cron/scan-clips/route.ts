@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { extractYouTubeVideoId, fetchVideoStats } from "@/lib/youtube";
-import { fetchInstagramStats } from "@/lib/apify";
+import { fetchPostStats, type ScrapedPlatform } from "@/lib/apify";
 import { applyBackfill, type BackfillRow } from "@/lib/clip-freshness";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
+// Apify's own limit per scrape run, leaving room in the 300 s above.
+const SCRAPE_TIMEOUT_SECONDS = 240;
 
 interface ScanResult {
   scanned: number;
   youtubeUpdated: number;
   instagramUpdated: number;
+  tiktokUpdated: number;
   skipped: { tiktok: number; x: number; instagram: number };
   daysLeftTicked: number;
   postedAtBackfilled: number;
@@ -47,6 +50,7 @@ export async function GET(request: NextRequest) {
     scanned: 0,
     youtubeUpdated: 0,
     instagramUpdated: 0,
+    tiktokUpdated: 0,
     skipped: { tiktok: 0, x: 0, instagram: 0 },
     daysLeftTicked: 0,
     postedAtBackfilled: 0,
@@ -124,7 +128,7 @@ export async function GET(request: NextRequest) {
   result.scanned = toScan.length;
 
   const youtubeClips: { id: string; videoId: string }[] = [];
-  const instagramClips: { id: string; url: string }[] = [];
+  const scrapedClips: Record<ScrapedPlatform, { id: string; url: string }[]> = { instagram: [], tiktok: [] };
   // Clips submitted before posted_at existed (or whose date couldn't be read at
   // upload) learn their publish time from the stats fetch below.
   const needsPostedAt = new Map<string, { submitted_at: string; freshness_enforced: boolean }>();
@@ -141,12 +145,10 @@ export async function GET(request: NextRequest) {
       } else {
         result.errors.push(`clip ${clip.id}: could not parse YouTube video id from URL`);
       }
-    } else if (clip.platform === "tiktok") {
-      result.skipped.tiktok += 1;
     } else if (clip.platform === "x") {
       result.skipped.x += 1;
-    } else if (clip.platform === "instagram") {
-      instagramClips.push({ id: clip.id, url: clip.post_url });
+    } else if (clip.platform === "instagram" || clip.platform === "tiktok") {
+      scrapedClips[clip.platform as ScrapedPlatform].push({ id: clip.id, url: clip.post_url });
     }
   }
 
@@ -183,41 +185,43 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Instagram is fetched via Apify's instagram-scraper actor (best-effort
-  // scraping of public posts). Without APIFY_API_TOKEN these clips stay
+  // Instagram and TikTok are fetched via Apify actors (best-effort scraping
+  // of public posts, lib/apify.ts). Without APIFY_API_TOKEN these clips stay
   // skipped — metrics are NEVER fabricated.
-  if (instagramClips.length > 0) {
+  // Both platforms side by side, each capped below the function's 300 s.
+  await Promise.all((Object.keys(scrapedClips) as ScrapedPlatform[]).map(async (platform) => {
+    const list = scrapedClips[platform];
+    if (list.length === 0) return;
     if (!process.env.APIFY_API_TOKEN) {
-      result.skipped.instagram = instagramClips.length;
-      result.errors.push(
-        "Instagram stats skipped: set APIFY_API_TOKEN to enable Apify fetching"
-      );
-    } else {
-      const stats = await fetchInstagramStats(instagramClips.map((c) => c.url));
-      for (const c of instagramClips) {
-        const need = needsPostedAt.get(c.id);
-        if (need) backfillRows.push({ id: c.id, ...need, platformPostedAt: stats.get(c.url)?.postedAt });
-      }
-      const rows = instagramClips
-        .filter((c) => stats.has(c.url))
-        .map((c) => {
-          const s = stats.get(c.url)!;
-          // Columns are NOT NULL — one null poisons the whole batch insert.
-          return { clip_id: c.id, views: s.views ?? 0, likes: s.likes ?? 0, comments: s.comments ?? 0 };
-        });
-      if (rows.length > 0) {
-        const { error: insertError, saved } = await saveSnapshots(rows);
-        if (insertError) result.errors.push(`instagram snapshot insert failed: ${insertError}`);
-        result.instagramUpdated = saved;
-      }
-      const missing = instagramClips.length - rows.length;
-      if (missing > 0) {
-        result.errors.push(
-          `${missing} Instagram clip(s) returned no stats (private/deleted post, or Apify rate limit/breakage)`
-        );
-      }
+      result.skipped[platform] = list.length;
+      result.errors.push(`${platform} stats skipped: set APIFY_API_TOKEN to enable Apify fetching`);
+      return;
     }
-  }
+    const stats = await fetchPostStats(platform, list.map((c) => c.url), SCRAPE_TIMEOUT_SECONDS);
+    for (const c of list) {
+      const need = needsPostedAt.get(c.id);
+      if (need) backfillRows.push({ id: c.id, ...need, platformPostedAt: stats.get(c.url)?.postedAt });
+    }
+    const rows = list
+      .filter((c) => stats.has(c.url))
+      .map((c) => {
+        const s = stats.get(c.url)!;
+        // Columns are NOT NULL — one null poisons the whole batch insert.
+        return { clip_id: c.id, views: s.views ?? 0, likes: s.likes ?? 0, comments: s.comments ?? 0 };
+      });
+    if (rows.length > 0) {
+      const { error: insertError, saved } = await saveSnapshots(rows);
+      if (insertError) result.errors.push(`${platform} snapshot insert failed: ${insertError}`);
+      if (platform === "instagram") result.instagramUpdated = saved;
+      else result.tiktokUpdated = saved;
+    }
+    const missing = list.length - rows.length;
+    if (missing > 0) {
+      result.errors.push(
+        `${missing} ${platform} clip(s) returned no stats (private/deleted post, or Apify failure — see [apify] logs)`
+      );
+    }
+  }));
 
   if (backfillRows.length > 0) {
     const bf = await applyBackfill(supabase, backfillRows);

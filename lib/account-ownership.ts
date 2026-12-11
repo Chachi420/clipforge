@@ -28,3 +28,14 @@ export async function verifiedByAnotherUser(db: Db, platform: string, handle: st
   if (error) throw new Error("Verification is temporarily unavailable. Please try again shortly.");
   return (data ?? []).length > 0;
 }
+
+/**
+ * Is the verification code in this bio? Used by the Instagram bio check.
+ * Forgiving about how it was typed on a phone: casing, spaces, and dashes
+ * (iOS turns "-" into "–"/"—") are ignored, as are full-width letters.
+ * Codes are CF + 6 random characters, so a chance match stays ~1 in 900M.
+ */
+export function codeInBio(bio: string, code: string): boolean {
+  const squash = (s: string) => s.normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return squash(bio).includes(squash(code));
+}
