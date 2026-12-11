@@ -120,6 +120,23 @@ export async function getCampaigns(userId?: string): Promise<Campaign[]> {
   return (data ?? []).map((r) => toCampaign(r, joined));
 }
 
+/**
+ * Live campaigns for the public landing page. Cookie-less anon client (RLS
+ * already hides pending briefs) so the page stays static and ISR-cacheable;
+ * getCampaigns() reads cookies and would make it dynamic.
+ */
+export async function getLiveCampaigns(): Promise<Campaign[]> {
+  const live = (c: Campaign) => c.status === "active" && c.daysLeft > 0;
+  if (!useSupabase) return mock.campaigns.filter(live);
+  const { createClient } = await import("@supabase/supabase-js");
+  const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await anon.from("campaigns").select("*").eq("status", "active").gt("days_left", 0);
+  if (error) console.error("[db] getLiveCampaigns failed:", error.message);
+  return (data ?? []).map((r) => toCampaign(r));
+}
+
 export async function getCampaign(slug: string, userId?: string, includePending = false): Promise<Campaign | null> {
   if (!useSupabase)
     return mock.campaigns.find((c) => c.slug === slug && (includePending || c.status !== "pending")) ?? null;
