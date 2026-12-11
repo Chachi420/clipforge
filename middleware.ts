@@ -25,9 +25,25 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", pathname);
 
-  let response = NextResponse.next({
-    request: { headers: requestHeaders },
-  });
+  // Every cookie change Supabase asks for (a token refresh, or clearing a dead
+  // session). It is applied to the request the page sees AND to whichever
+  // response we return, redirects included: a response without it leaves the
+  // browser on a spent refresh token, and reusing that gets the session revoked.
+  type CookieOptions = Parameters<ReturnType<typeof NextResponse.next>["cookies"]["set"]>[2];
+  const cookieChanges = new Map<string, { value: string; options?: CookieOptions }>();
+  const changeCookie = (name: string, value: string, options?: CookieOptions) => {
+    if (value) request.cookies.set(name, value);
+    else request.cookies.delete(name);
+    requestHeaders.set("cookie", request.headers.get("cookie") ?? "");
+    cookieChanges.set(name, { value, options });
+  };
+  const withCookies = <T extends NextResponse>(res: T): T => {
+    cookieChanges.forEach(({ value, options }, name) => {
+      if (value) res.cookies.set(name, value, options);
+      else res.cookies.delete(name);
+    });
+    return res;
+  };
 
   // Fetch with a hard timeout: a stale/invalid session (e.g. user deleted
   // server-side) makes Supabase's token refresh hang for ~16s, which shows
@@ -46,16 +62,8 @@ export async function middleware(request: NextRequest) {
       },
       cookies: {
         getAll: () => request.cookies.getAll(),
-        setAll: (toSet: { name: string; value: string; options?: Parameters<typeof response.cookies.set>[2] }[]) => {
-          // A token refresh lands here. requestHeaders is a copy taken before
-          // it, so re-sync it and rebuild the response: otherwise the page and
-          // server actions get the expired session and re-use the spent
-          // refresh token, which makes Supabase revoke the session.
-          toSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          requestHeaders.set("cookie", request.headers.get("cookie") ?? "");
-          response = NextResponse.next({ request: { headers: requestHeaders } });
-          toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
-        },
+        setAll: (toSet: { name: string; value: string; options?: CookieOptions }[]) =>
+          toSet.forEach(({ name, value, options }) => changeCookie(name, value, options)),
       },
     }
   );
@@ -76,10 +84,7 @@ export async function middleware(request: NextRequest) {
     // crashing or looping.
     user = null;
     for (const c of request.cookies.getAll()) {
-      if (c.name.startsWith("sb-")) {
-        request.cookies.delete(c.name);
-        response.cookies.delete(c.name);
-      }
+      if (c.name.startsWith("sb-")) changeCookie(c.name, "");
     }
   }
 
@@ -88,7 +93,7 @@ export async function middleware(request: NextRequest) {
     const login = new URL(pathname.startsWith("/brand") ? "/brand/login" : "/login", request.url);
     // Come back to the page they asked for (e.g. /dashboard/agents) after sign-in.
     if (pathname.startsWith("/dashboard") && pathname !== "/dashboard") login.searchParams.set("next", pathname);
-    return NextResponse.redirect(login);
+    return withCookies(NextResponse.redirect(login));
   }
   // Logged-in users hitting the clipper login page go to their home.
   // Brand login is deliberately left alone: a logged-in non-brand user who
@@ -110,9 +115,9 @@ export async function middleware(request: NextRequest) {
     const dest = isBrand
       ? "/brand"
       : next && next.startsWith("/dashboard") ? next : "/dashboard";
-    return NextResponse.redirect(new URL(dest, request.url));
+    return withCookies(NextResponse.redirect(new URL(dest, request.url)));
   }
-  return response;
+  return withCookies(NextResponse.next({ request: { headers: requestHeaders } }));
 }
 
 // Every route whose server components read auth must run the middleware,

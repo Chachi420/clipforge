@@ -163,6 +163,21 @@ describe("middleware token refresh", () => {
   });
 });
 
+describe("middleware token refresh on redirects", () => {
+  // A redirect is a new response: if it doesn't carry the refreshed cookies,
+  // the browser keeps the spent refresh token.
+  it("keeps the refreshed session when /login redirects a signed-in user", async () => {
+    refreshedToken = accessToken();
+    sessionAlive = true;
+    const expired = sessionCookie(sessionJson(accessToken(-60), "r1", -60));
+    const res = await middleware(new NextRequest("http://localhost/login", { headers: { cookie: expired } }));
+    assert.equal(new URL(res.headers.get("location") ?? "", "http://x").pathname, "/dashboard");
+    const setCookie = decodeURIComponent(res.headers.get("set-cookie") ?? "");
+    const stored = JSON.parse(Buffer.from(setCookie.split("base64-")[1].split(";")[0], "base64url").toString());
+    assert.equal(stored.refresh_token, "r2", "redirect dropped the refreshed session");
+  });
+});
+
 describe("middleware coverage", () => {
   // Server components can't save a refreshed session; only middleware can.
   // Any auth-reading route it skips (incl. prefetches) burns the refresh token.
