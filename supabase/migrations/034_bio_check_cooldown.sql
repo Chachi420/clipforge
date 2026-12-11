@@ -1,9 +1,15 @@
--- 034: server-side cooldown for the automated bio check.
+-- 034: server-side cooldown for the automated bio check, and one verified
+-- owner per social account.
 --
 -- Each Instagram check is a paid Apify run, and the 45 s wait between checks
 -- used to live only in the browser. bio_checked_at records the last check;
 -- the server claims it atomically before running one. Only the service role
 -- may write it, so a clipper can't reset it through the API.
+--
+-- The unique index makes the database refuse a second verified owner of the
+-- same handle (capitals ignored), even if two verifications race. If prod
+-- already has such a pair, this migration stops and names them: resolve
+-- those by hand (unverify one), then run it again.
 --
 -- The app keeps working if this hasn't run yet (the check then just has no
 -- server-side cooldown). Safe to re-run.
@@ -47,5 +53,20 @@ create policy "own social accounts insert" on social_accounts
     and platform_user_id is null
     and bio_checked_at is null
   );
+
+do $$
+declare dupes text;
+begin
+  select string_agg(platform || ' ' || h, ', ') into dupes from (
+    select platform::text, lower(handle) h from social_accounts
+    where verified group by 1, 2 having count(*) > 1
+  ) d;
+  if dupes is not null then
+    raise exception 'social accounts verified by more than one user: %', dupes;
+  end if;
+end $$;
+
+create unique index if not exists social_accounts_one_verified_owner
+  on social_accounts (platform, lower(handle)) where verified;
 
 commit;

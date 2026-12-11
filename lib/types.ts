@@ -3,6 +3,9 @@
 export type Platform = "tiktok" | "instagram" | "youtube" | "x";
 /** Platforms a clipper can connect and submit clips from. TikTok and X tracking isn't live. */
 export const CONNECTABLE_PLATFORMS: Platform[] = ["instagram", "youtube"];
+/** Minimum gap between two automated bio checks of one account. The server
+ *  enforces it (lib/actions.ts); the Verify button counts it down. */
+export const BIO_CHECK_COOLDOWN_SECONDS = 45;
 export type CampaignStatus = "active" | "paused" | "private" | "pending";
 export type CampaignType = "per_view" | "bounty" | "pot";
 export type PayoutMethod = "paypal" | "usdt_eth" | "usdc_eth" | "upi";

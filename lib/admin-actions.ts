@@ -7,6 +7,7 @@ import { parseResourceLinks } from "./resource-links";
 import { FEEDBACK_STATUS_LABELS, type AdminFeedbackItem, type FeedbackStatus } from "./feedback";
 import { announceCampaign, announceClipApproved } from "./discord/notify";
 import { adminDb } from "./admin-db";
+import { alreadyOwnedMessage, isUniqueViolation, verifiedByAnotherUser } from "./account-ownership";
 import { insertNotificationInternal, logAdminActionInternal } from "./admin-internal";
 import { revalidatePath } from "next/cache";
 import { getSessionUser } from "./auth";
@@ -67,6 +68,10 @@ async function approveAccount__impl(id: string, followerCount: number) {
     .select("platform, handle, user_id")
     .eq("id", id)
     .single();
+  const owned = acct as { platform: string; handle: string; user_id: string } | null;
+  if (owned && (await verifiedByAnotherUser(db, owned.platform, owned.handle, owned.user_id))) {
+    throw new Error(alreadyOwnedMessage(owned.handle));
+  }
   const { error } = await db
     .from("social_accounts")
     .update({
@@ -75,6 +80,7 @@ async function approveAccount__impl(id: string, followerCount: number) {
       follower_count: Math.max(0, Math.floor(Number(followerCount) || 0)),
     })
     .eq("id", id);
+  if (isUniqueViolation(error)) throw new Error(alreadyOwnedMessage(owned?.handle ?? "This account"));
   if (error) throw new Error(error.message);
   await logAdminActionInternal({
     actor: PANEL_ACTOR,
@@ -89,7 +95,7 @@ async function approveAccount__impl(id: string, followerCount: number) {
       (acct as any).user_id,
       "account_verified",
       `${(acct as any)?.platform ?? "Social"} account verified`,
-      `@${(acct as any)?.handle ?? ""} is now verified and can be used for uploads.`
+      `${(acct as any)?.handle ?? ""} is now verified and can be used for uploads.`
     );
   }
   revalidatePath("/admin/verifications");

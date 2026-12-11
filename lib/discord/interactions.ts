@@ -497,7 +497,7 @@ async function findAccountId(platform: string, handle: string): Promise<string |
     .select("id")
     .eq("user_id", user?.id ?? "")
     .eq("platform", platform)
-    .ilike("handle", ilikeExact(cleanHandle(handle)))
+    .ilike("handle", ilikeExact(cleanHandle(platform as Platform, handle)))
     .limit(1)
     .maybeSingle();
   return ((data as any)?.id as string) ?? null;

@@ -23,6 +23,7 @@ import {
   type AdminAction,
 } from "@/lib/admin-email";
 import { adminDb } from "@/lib/admin-db";
+import { alreadyOwnedMessage, isUniqueViolation, verifiedByAnotherUser } from "@/lib/account-ownership";
 import { announceCampaign, announceClipApproved } from "@/lib/discord/notify";
 import { insertNotificationInternal as insertNotification, logAdminActionInternal as logAdminAction } from "@/lib/admin-internal";
 
@@ -181,10 +182,15 @@ async function doAccount(
   if ((acct as any).verified)
     return { ok: true, message: "Already handled — this account is already verified." };
   if (action === "approve_account") {
+    const a = acct as { platform: string; handle: string; user_id: string };
+    if (await verifiedByAnotherUser(db, a.platform, a.handle, a.user_id)) {
+      return { ok: false, message: alreadyOwnedMessage(a.handle) };
+    }
     const { error } = await db
       .from("social_accounts")
       .update({ verified: true, verified_at: new Date().toISOString() })
       .eq("id", id);
+    if (isUniqueViolation(error)) return { ok: false, message: alreadyOwnedMessage(a.handle) };
     if (error) return { ok: false, message: `Database error: ${error.message}` };
     await logAdminAction({
       actor: EMAIL_ACTOR,

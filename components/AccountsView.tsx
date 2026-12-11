@@ -6,7 +6,7 @@ import Header from "@/components/Header";
 import { Badge, Button, Card, Dialog, EmptyState, Field, PlatformDot, inputCls } from "@/components/ui";
 import { connectSocialAccount, removeSocialAccount, verifySocialAccount } from "@/lib/actions";
 import type { VerifyResult } from "@/lib/actions";
-import { CONNECTABLE_PLATFORMS, PLATFORM_LABELS, type Platform, type SocialAccount } from "@/lib/types";
+import { BIO_CHECK_COOLDOWN_SECONDS, CONNECTABLE_PLATFORMS, PLATFORM_LABELS, type Platform, type SocialAccount } from "@/lib/types";
 import { call } from "@/lib/action-result";
 
 
@@ -81,8 +81,8 @@ function AccountCard({ account }: { account: SocialAccount }) {
         if (r.ok) {
           router.refresh();
         } else if (!r.manual) {
-          // 45s cooldown before the next bio scrape (each check costs an Apify run).
-          setCooldownLeft(45);
+          // Cooldown before the next bio check; the server enforces the same gap.
+          setCooldownLeft(BIO_CHECK_COOLDOWN_SECONDS);
         }
       }
     } catch (e: any) {
