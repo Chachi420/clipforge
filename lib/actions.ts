@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
 import { PLATFORM_LABELS, type Platform, type PayoutMethod } from "./types";
+import { cleanHandle, ilikeExact } from "./handle";
 import {
   extractYouTubeVideoId,
   resolveVideoOwner,
@@ -31,6 +32,9 @@ async function authed() {
  *  check may run. Gives the clipper time to add the code to their bio and
  *  bounds Apify spend on instant re-clicks. */
 const BIO_CHECK_WAIT_MS = 3 * 60 * 1000;
+/** Minimum gap between two bio checks of one account (each Instagram check is
+ *  a paid Apify run). Matches the button's cooldown in AccountsView. */
+const BIO_CHECK_COOLDOWN_MS = 45 * 1000;
 
 /** Reject malformed URLs before they reach platform-specific parsing. */
 function assertValidClipUrl(url: string): void {
@@ -407,32 +411,37 @@ async function setDefaultPaymentMethod__impl(id: string) {
 
 async function connectSocialAccount__impl(platform: Platform, handle: string) {
   const { supabase, userId } = await authed();
-  const h = handle.trim().replace(/^@/, "");
-  if (!h) throw new Error("Enter your handle.");
-  // Never un-verify an already-verified account: re-adding it is a no-op error.
-  const { data: existing } = await supabase
+  const h = cleanHandle(handle);
+  // Case-insensitive: rows saved before handles were lowercased keep their
+  // original casing ("@Buttiememes").
+  const { data: rows, error: findError } = await supabase
     .from("social_accounts")
-    .select("id, verified")
+    .select("id, verified, verification_code")
     .eq("user_id", userId)
     .eq("platform", platform)
-    .eq("handle", `@${h}`)
-    .maybeSingle();
-  if ((existing as any)?.verified) {
+    .ilike("handle", ilikeExact(h))
+    .order("verified", { ascending: false })
+    .limit(1);
+  if (findError) throw new Error(findError.message);
+  const existing = (rows ?? [])[0] as { id: string; verified: boolean; verification_code: string } | undefined;
+  // Never un-verify an already-verified account: re-adding it is a no-op error.
+  if (existing?.verified) {
     throw new Error("This account is already connected and verified.");
   }
+  // Re-adding a pending account keeps its code: the clipper may already have
+  // put it in their bio, and a new one would silently stop matching.
+  if (existing) return { verificationCode: existing.verification_code };
+
   const code = makeVerificationCode();
-  const { data: acct, error } = await supabase.from("social_accounts").upsert(
-    {
-      user_id: userId,
-      platform,
-      handle: `@${h}`,
-      verified: false,
-      verification_code: code,
-      // (Re)starts the 3-minute gate for the automated bio check.
-      verification_requested_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id,platform,handle" }
-  ).select("id").single();
+  const { data: acct, error } = await supabase.from("social_accounts").insert({
+    user_id: userId,
+    platform,
+    handle: h,
+    verified: false,
+    verification_code: code,
+    // Starts the 3-minute gate for the automated bio check.
+    verification_requested_at: new Date().toISOString(),
+  }).select("id").single();
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/accounts");
 
@@ -447,7 +456,7 @@ async function connectSocialAccount__impl(platform: Platform, handle: string) {
     await notifyAccountVerification({
       id: (acct as any)?.id as string,
       platform: String(platform),
-      handle: `@${h}`,
+      handle: h,
       code,
       clipperName: (prof as any)?.display_name ?? "A clipper",
     });
@@ -469,6 +478,54 @@ export type VerifyResult =
  * for 3+ minutes (code must be in bio). TikTok / X have no automated
  * bio source, so those stay pending for manual review.
  */
+/** True when another user already has this handle verified on this platform. */
+async function verifiedByAnotherUser(platform: string, handle: string, userId: string): Promise<boolean> {
+  const { data, error } = await verificationDb()
+    .from("social_accounts")
+    .select("id")
+    .eq("platform", platform)
+    .ilike("handle", ilikeExact(handle))
+    .eq("verified", true)
+    .neq("user_id", userId)
+    .limit(1);
+  if (error) throw new Error("Verification is temporarily unavailable. Please try again shortly.");
+  return (data ?? []).length > 0;
+}
+
+/**
+ * Claim the next bio check for this account (one per BIO_CHECK_COOLDOWN_MS).
+ * Atomic, so double clicks and parallel website/Discord presses run one check.
+ * Returns null when claimed, else the seconds left to wait.
+ */
+async function claimBioCheck(id: string, userId: string): Promise<number | null> {
+  const db = verificationDb();
+  const cutoff = new Date(Date.now() - BIO_CHECK_COOLDOWN_MS).toISOString();
+  const { data, error } = await db
+    .from("social_accounts")
+    .update({ bio_checked_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", userId)
+    .or(`bio_checked_at.is.null,bio_checked_at.lt.${cutoff}`)
+    .select("id");
+  // Migration 034 not applied yet: run the check without the cooldown.
+  if (error) {
+    console.error("[verify] bio check cooldown unavailable:", error.message);
+    return null;
+  }
+  if ((data ?? []).length > 0) return null;
+  const { data: row } = await db.from("social_accounts").select("bio_checked_at").eq("id", id).maybeSingle();
+  const last = (row as { bio_checked_at: string | null } | null)?.bio_checked_at;
+  const left = last ? BIO_CHECK_COOLDOWN_MS - (Date.now() - new Date(last).getTime()) : BIO_CHECK_COOLDOWN_MS;
+  return Math.max(1, Math.ceil(left / 1000));
+}
+
+const waitForCooldown = (waitSeconds: number, code: string): VerifyResult => ({
+  ok: false,
+  waiting: true,
+  waitSeconds,
+  reason: `Checking again in ${waitSeconds}s. Keep ${code} in your bio.`,
+});
+
 async function verifySocialAccount__impl(id: string): Promise<VerifyResult> {
   const { supabase, userId } = await authed();
   const { data: acct } = await supabase
@@ -479,6 +536,15 @@ async function verifySocialAccount__impl(id: string): Promise<VerifyResult> {
     .single();
   if (!acct) return { ok: false, reason: "Account not found." };
   if (acct.verified) return { ok: true };
+
+  // One account, one owner: whoever could edit the bio may have since lost it.
+  if (await verifiedByAnotherUser(acct.platform, acct.handle, userId)) {
+    return {
+      ok: false,
+      manual: true,
+      reason: `${acct.handle} is already verified by another Wondeed account. If it's yours, contact support.`,
+    };
+  }
 
   if (acct.platform === "instagram") {
     return verifyInstagramAccount(supabase, userId, id, acct as any);
@@ -492,6 +558,9 @@ async function verifySocialAccount__impl(id: string): Promise<VerifyResult> {
         "Automated bio checks are only available for YouTube and Instagram right now — TikTok and X don't offer a way to read bios automatically. Add the code to your bio; accounts on these platforms are verified by manual review.",
     };
   }
+
+  const wait = await claimBioCheck(id, userId);
+  if (wait !== null) return waitForCooldown(wait, acct.verification_code);
 
   const result = await verifyYouTubeAccount(acct.handle, acct.verification_code);
   if (!result.ok) return { ok: false, reason: result.reason };
@@ -536,6 +605,9 @@ async function verifyInstagramAccount(
       reason: `The automatic bio check unlocks in about ${Math.max(1, Math.ceil(waitSeconds / 60))} minute(s). Make sure ${acct.verification_code} is in your Instagram bio.`,
     };
   }
+
+  const wait = await claimBioCheck(id, userId);
+  if (wait !== null) return waitForCooldown(wait, acct.verification_code);
 
   const { fetchInstagramProfile } = await import("./apify");
   const profile = await fetchInstagramProfile(acct.handle);
