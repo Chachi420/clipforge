@@ -25,7 +25,7 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", pathname);
 
-  const response = NextResponse.next({
+  let response = NextResponse.next({
     request: { headers: requestHeaders },
   });
 
@@ -47,10 +47,14 @@ export async function middleware(request: NextRequest) {
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (toSet: { name: string; value: string; options?: Parameters<typeof response.cookies.set>[2] }[]) => {
-          toSet.forEach(({ name, value, options }) => {
-            request.cookies.set(name, value);
-            response.cookies.set(name, value, options);
-          });
+          // A token refresh lands here. requestHeaders is a copy taken before
+          // it, so re-sync it and rebuild the response: otherwise the page and
+          // server actions get the expired session and re-use the spent
+          // refresh token, which makes Supabase revoke the session.
+          toSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          requestHeaders.set("cookie", request.headers.get("cookie") ?? "");
+          response = NextResponse.next({ request: { headers: requestHeaders } });
+          toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
     }
@@ -111,23 +115,20 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-// Link prefetches into /dashboard skip the middleware: the dashboard layout
-// does its own getSessionUser() + redirect, so nothing is left unguarded.
-// /brand keeps the middleware on prefetches because its layout reads the
-// x-pathname header set above. (Inline literals only: Next reads this
+// Every route whose server components read auth must run the middleware,
+// prefetches included: it is the only place an expired session can be
+// refreshed AND saved. A layout that renders without it refreshes with the
+// refresh token, can't save the new one, and the spent token later gets the
+// whole session revoked (random logouts). getClaims() is a local JWT check,
+// so the cost per prefetch is small. (Inline literals only: Next reads this
 // config statically at build time and ignores variables.)
 export const config = {
   matcher: [
     // "/" is public and reads neither auth nor x-pathname, so only run here
     // for the stray-OAuth-code forward; plain visits skip the middleware.
     { source: "/", has: [{ type: "query", key: "code" }] },
-    {
-      source: "/dashboard/:path*",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
+    "/dashboard/:path*",
+    "/admin/:path*",
     "/login",
     "/brand/:path*",
   ],
