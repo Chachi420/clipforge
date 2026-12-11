@@ -92,10 +92,13 @@ function Requirements({ campaign, ended, titleId }: { campaign: Campaign; ended:
 export default function CampaignOverlay({
   campaign,
   onClose,
+  onJoined,
   joinHref,
 }: {
   campaign: Campaign;
   onClose: () => void;
+  /** Called after a successful join, so the grid can mark the campaign joined locally. */
+  onJoined: (campaignId: string) => void;
   /** Public page: "Join now" links here (Discord) instead of joining, and stats are hidden. */
   joinHref?: string;
 }) {
@@ -150,7 +153,7 @@ export default function CampaignOverlay({
           {joinHref ? (
             <PublicJoin campaign={campaign} ended={ended} href={joinHref} />
           ) : (
-            <PrimaryAction campaign={campaign} ended={ended} />
+            <PrimaryAction campaign={campaign} ended={ended} onJoined={onJoined} />
           )}
         </div>
       </div>

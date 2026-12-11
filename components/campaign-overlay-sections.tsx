@@ -1,6 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, Eye, Users, X } from "lucide-react";
 import { ProgressBar } from "./ui";
@@ -167,29 +166,32 @@ function JoinedNotice({ onDismiss }: { onDismiss: () => void }) {
 }
 
 /** Ended → none · joined → open · private → apply · paused → none · else join. */
-export function PrimaryAction({ campaign, ended }: { campaign: Campaign; ended: boolean }) {
+export function PrimaryAction({
+  campaign,
+  ended,
+  onJoined,
+}: {
+  campaign: Campaign;
+  ended: boolean;
+  onJoined: (campaignId: string) => void;
+}) {
   const [showPrivate, setShowPrivate] = useState(false);
-  // Set on join, before the background refresh brings campaign.isJoined back as true.
-  const [joinedHere, setJoinedHere] = useState(false);
   const [showNotice, setShowNotice] = useState(false);
   const openRef = useRef<HTMLAnchorElement>(null);
-  const router = useRouter();
-  const [, startTransition] = useTransition();
 
-  // The Join button is gone after joining: move keyboard focus to its replacement.
+  // The Join button is gone after joining: move keyboard focus to its replacement
+  // (preventScroll: no jump inside the dialog).
   useEffect(() => {
-    if (joinedHere) openRef.current?.focus();
-  }, [joinedHere]);
+    if (showNotice) openRef.current?.focus({ preventScroll: true });
+  }, [showNotice]);
 
   function handleJoined() {
-    setJoinedHere(true);
     setShowNotice(true);
-    // Sync the list behind the overlay (and the router cache) without blocking the notice.
-    startTransition(() => router.refresh());
+    onJoined(campaign.id); // the grid flips campaign.isJoined locally, no route refresh
   }
 
   if (ended) return <p className={quietCls}>Campaign ended</p>;
-  if (campaign.isJoined || joinedHere) {
+  if (campaign.isJoined) {
     return (
       <>
         {showNotice && <JoinedNotice onDismiss={() => setShowNotice(false)} />}
