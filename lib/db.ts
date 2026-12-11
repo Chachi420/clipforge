@@ -121,19 +121,21 @@ export async function getCampaigns(userId?: string): Promise<Campaign[]> {
 }
 
 /**
- * Live campaigns for the public landing page. Cookie-less anon client (RLS
- * already hides pending briefs) so the page stays static and ISR-cacheable;
- * getCampaigns() reads cookies and would make it dynamic.
+ * Every public (non-pending) campaign, for the logged-out marketing pages.
+ * Cookie-less anon client (RLS already hides pending briefs) so those pages
+ * stay static and ISR-cacheable; getCampaigns() reads cookies and would make
+ * them dynamic.
  */
-export async function getLiveCampaigns(): Promise<Campaign[]> {
-  const live = (c: Campaign) => c.status === "active" && c.daysLeft > 0;
-  if (!useSupabase) return mock.campaigns.filter(live);
+export async function getPublicCampaigns(): Promise<Campaign[]> {
+  if (!useSupabase) return mock.campaigns.filter((c) => c.status !== "pending");
   const { createClient } = await import("@supabase/supabase-js");
   const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data, error } = await anon.from("campaigns").select("*").eq("status", "active").gt("days_left", 0);
-  if (error) console.error("[db] getLiveCampaigns failed:", error.message);
+  const { data, error } = await anon.from("campaigns").select("*").neq("status", "pending").order("created_at", { ascending: false })
+    // ponytail: newest 100 only; paginate /campaigns' past list if it ever outgrows that.
+    .limit(100);
+  if (error) console.error("[db] getPublicCampaigns failed:", error.message);
   return (data ?? []).map((r) => toCampaign(r));
 }
 

@@ -108,6 +108,33 @@ function JoinButton({ campaignId, onJoined }: { campaignId: string; onJoined: ()
   );
 }
 
+/**
+ * Logged-out visitors have no clipper account yet, so "Join now" goes
+ * straight to Discord (new tab) instead of joining the campaign. The public
+ * page only lists joinable or ended campaigns, so those are the two cases.
+ */
+export function PublicJoin({ campaign, ended, href }: { campaign: Campaign; ended: boolean; href: string }) {
+  if (ended) return <p className={quietCls}>Campaign ended</p>;
+  return (
+    <>
+      <a href={href} target="_blank" rel="noopener noreferrer" className={primaryCls}>
+        Join now <ArrowUpRight size={15} aria-hidden />
+      </a>
+      <p className="mt-2 text-center text-xs text-ink-faint">
+        New here?{" "}
+        {/* Lands on this campaign in the dashboard after sign-up, so the intent survives the detour. */}
+        <Link
+          href={`/login?next=${encodeURIComponent(`/dashboard/campaigns/${campaign.slug}`)}`}
+          className="font-semibold text-ink-soft underline underline-offset-2 hover:text-ink"
+        >
+          Create your clipper account
+        </Link>{" "}
+        to post and get paid. Signing up with Discord adds you to the server too.
+      </p>
+    </>
+  );
+}
+
 /** Ended → none · joined → open · private → apply · paused → none · else join. */
 export function PrimaryAction({ campaign, ended }: { campaign: Campaign; ended: boolean }) {
   const [joined, setJoined] = useState(!!campaign.isJoined);

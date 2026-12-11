@@ -1,12 +1,15 @@
+import { serializeJsonLd } from "@/lib/json-ld";
+
 /**
  * Renders a JSON-LD structured-data block. Facts only — never invent
  * addresses, founding dates, ratings, or other claims for schema.
+ * Serialised by serializeJsonLd, which makes user-written text safe here.
  */
 export function JsonLd({ data }: { data: Record<string, unknown> }) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }}
     />
   );
 }

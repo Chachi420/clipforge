@@ -10,11 +10,11 @@ import { DiscordCta } from "@/components/DiscordCta";
 import { ExplainerVideo } from "./explainer-video";
 import { StartWhereYouAre, TwoWaysToEarn } from "./earn-ways";
 import { PinnedSection } from "./pinned-section";
-import { LiveCampaigns, LiveCampaignsPill } from "./live-campaigns";
-import { pickLandingCampaigns } from "@/lib/landing-campaigns";
-import { getFundedBrandIds, getLiveCampaigns } from "@/lib/db";
+import { LiveCampaignsPill } from "./live-campaigns";
+import { getPublicCampaigns } from "@/lib/db";
+import { isJoinable } from "@/lib/public-campaigns";
 
-// Live campaigns are read at build time and refreshed every 5 minutes (ISR).
+// The live-campaign count is read at build time and refreshed every 5 minutes (ISR).
 export const revalidate = 300;
 
 const SEO_TITLE = "Get Paid to Clip — Earn Per View | Wondeed";
@@ -69,9 +69,7 @@ const FAQ_ITEMS = [
 const TRUST_ROW = ["Free to join", "No following needed", "UPI, PayPal or crypto"];
 
 export default async function ClipLanding() {
-  const live = await getLiveCampaigns();
-  const funded = await getFundedBrandIds(live.map((c) => c.brandId).filter((b): b is string => Boolean(b)));
-  const campaigns = pickLandingCampaigns(live, funded);
+  const liveCount = (await getPublicCampaigns()).filter(isJoinable).length;
   return (
     <div className="min-h-screen text-ink">
       <MarketingNav />
@@ -82,7 +80,7 @@ export default async function ClipLanding() {
         <ClipWall clips={[]} />
         <div className="relative mx-auto max-w-site px-6 py-16 text-center md:py-24">
           <Reveal immediate className="mb-6">
-            <LiveCampaignsPill campaigns={live} />
+            <LiveCampaignsPill count={liveCount} />
           </Reveal>
           <Reveal immediate as="p" className="micro-label">
             For clippers
@@ -117,9 +115,6 @@ export default async function ClipLanding() {
           </Reveal>
         </div>
         </section>
-
-        {/* Live campaigns: real money on the table, straight after the promise */}
-        <LiveCampaigns campaigns={campaigns} fundedBrandIds={funded} />
 
         {/* Explainer video — straight after the promise, while attention is highest */}
         <section aria-labelledby="clip-video" className="mx-auto max-w-5xl px-6 py-12 text-center md:py-16">
