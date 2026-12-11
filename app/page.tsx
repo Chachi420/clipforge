@@ -11,6 +11,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
+// Segment config isn't inherited from the imported page; keep in step with app/clip/page.tsx.
+export const revalidate = 300;
+
 export default function Landing() {
   return (
     <>
