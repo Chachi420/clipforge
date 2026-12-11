@@ -64,12 +64,21 @@ function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinH
   // The URL drives it on load (deep link) and on Back / Forward.
   const [shown, setShown] = useState<string | null>(null);
   const closing = useRef(false);
+  // Joined from the overlay during this visit. Applied locally so the card and
+  // the overlay switch at once: refreshing the route instead remounted the
+  // page (and the overlay, dropping its "Joined" notice) behind the overlay.
+  // ponytail: other dashboard pages already in the router cache (staleTimes.dynamic
+  // = 60s in next.config; Back/Forward reuses them regardless) show the old state
+  // until their next server render. Fix with a refresh on close if it bites.
+  const [joinedIds, setJoinedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const markJoined = (id: string) => setJoinedIds((prev) => new Set(prev).add(id));
+  const list = joinedIds.size === 0 ? campaigns : campaigns.map((c) => (joinedIds.has(c.id) ? { ...c, isJoined: true } : c));
   useEffect(() => {
     closing.current = false;
     setShown(openSlug);
   }, [openSlug]);
   // Deep links to a slug that isn't in this list (pending, removed, typo) are ignored.
-  const open = shown ? campaigns.find((c) => c.slug === shown) ?? null : null;
+  const open = shown ? list.find((c) => c.slug === shown) ?? null : null;
 
   const handleOpen = (c: Campaign) => {
     morph(cardEl(c.slug), true, () => {
@@ -97,11 +106,11 @@ function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinH
   return (
     <>
       <div className={`grid gap-4 ${columns}`}>
-        {campaigns.map((c) => (
+        {list.map((c) => (
           <CampaignCard key={c.id} campaign={c} funded={funded.has(c.brandId ?? "")} onOpen={handleOpen} />
         ))}
       </div>
-      {open && <CampaignOverlay key={open.slug} campaign={open} onClose={handleClose} joinHref={joinHref} />}
+      {open && <CampaignOverlay key={open.slug} campaign={open} onClose={handleClose} onJoined={markJoined} joinHref={joinHref} />}
     </>
   );
 }

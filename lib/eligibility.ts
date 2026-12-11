@@ -245,10 +245,11 @@ async function checkEligibility(
 }
 
 /**
- * Join a campaign. Enforces eligibility — throws a human-readable error
- * when the clipper doesn't qualify. Safe to call repeatedly (upsert).
+ * Add the signed-in clipper to a campaign. Enforces eligibility — throws a
+ * human-readable error when the clipper doesn't qualify. Safe to call
+ * repeatedly (upsert). Doesn't revalidate: the two actions below decide.
  */
-async function joinCampaign__impl(campaignId: string): Promise<void> {
+async function addMember(campaignId: string): Promise<void> {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Please sign in to join this campaign.");
@@ -276,7 +277,11 @@ async function joinCampaign__impl(campaignId: string): Promise<void> {
     .eq("campaign_id", campaignId)
     .eq("clipper_id", user.id)
     .eq("status", "pending");
+}
 
+/** Join and re-render the dashboard in the same response (campaign page, Discord bot). */
+async function joinCampaign__impl(campaignId: string): Promise<void> {
+  await addMember(campaignId);
   revalidatePath("/dashboard", "layout");
 }
 
@@ -336,4 +341,13 @@ export async function revokeInvite(...args: Parameters<typeof revokeInvite__impl
 
 export async function joinCampaign(...args: Parameters<typeof joinCampaign__impl>) {
   return attempt(() => joinCampaign__impl(...args));
+}
+
+/**
+ * Join without re-rendering anything in the response, so the campaign overlay
+ * can confirm straight away. Nothing is revalidated: CampaignGrid marks the
+ * campaign joined locally (see the note there on cached dashboard pages).
+ */
+export async function joinCampaignInPlace(...args: Parameters<typeof addMember>) {
+  return attempt(() => addMember(...args));
 }
