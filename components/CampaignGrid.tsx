@@ -15,6 +15,8 @@ type Props = {
   fundedBrandIds?: string[];
   /** Responsive column classes; replaces the default rather than adding to it. */
   columns?: string;
+  /** Public page: the overlay's join button links here (Discord). See CampaignOverlay. */
+  joinHref?: string;
 };
 
 type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
@@ -55,7 +57,7 @@ function urlWith(pathname: string, slug: string | null): string {
   return qs ? `${pathname}?${qs}` : pathname;
 }
 
-function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, openSlug }: Props & { openSlug: string | null }) {
+function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinHref, openSlug }: Props & { openSlug: string | null }) {
   const pathname = usePathname();
   // Set synchronously inside the transition so the snapshot has the panel;
   // Next applies pushState in a React transition, which would land too late.
@@ -99,7 +101,7 @@ function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, openS
           <CampaignCard key={c.id} campaign={c} funded={funded.has(c.brandId ?? "")} onOpen={handleOpen} />
         ))}
       </div>
-      {open && <CampaignOverlay key={open.slug} campaign={open} onClose={handleClose} />}
+      {open && <CampaignOverlay key={open.slug} campaign={open} onClose={handleClose} joinHref={joinHref} />}
     </>
   );
 }

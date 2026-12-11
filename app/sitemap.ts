@@ -10,6 +10,7 @@ const STATIC_ROUTES = [
   "/",
   "/brands",
   "/clip",
+  "/campaigns",
   "/pricing",
   "/faq",
   "/trust",

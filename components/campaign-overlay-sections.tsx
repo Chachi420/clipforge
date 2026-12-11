@@ -108,6 +108,25 @@ function JoinButton({ campaignId, onJoined }: { campaignId: string; onJoined: ()
   );
 }
 
+/**
+ * Logged-out visitors have no clipper account yet, so "Join now" goes
+ * straight to Discord (new tab) instead of joining the campaign.
+ */
+export function PublicJoin({ campaign, ended, href }: { campaign: Campaign; ended: boolean; href: string }) {
+  if (ended) return <p className={quietCls}>Campaign ended</p>;
+  if (campaign.status === "paused") return <p className={quietCls}>Not accepting new clippers right now</p>;
+  return (
+    <>
+      <a href={href} target="_blank" rel="noopener noreferrer" className={primaryCls}>
+        Join now <ArrowUpRight size={15} aria-hidden />
+      </a>
+      <p className="mt-2 text-center text-xs text-ink-faint">
+        Opens our Discord, where you get the brief and post your first clip.
+      </p>
+    </>
+  );
+}
+
 /** Ended → none · joined → open · private → apply · paused → none · else join. */
 export function PrimaryAction({ campaign, ended }: { campaign: Campaign; ended: boolean }) {
   const [joined, setJoined] = useState(!!campaign.isJoined);

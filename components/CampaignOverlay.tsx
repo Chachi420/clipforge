@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Check, Lock, X } from "lucide-react";
 import CampaignCover from "./CampaignCover";
-import { PaidOut, PrimaryAction, TopEarners, type OverviewState } from "./campaign-overlay-sections";
+import { PaidOut, PrimaryAction, PublicJoin, TopEarners, type OverviewState } from "./campaign-overlay-sections";
 import { cardEl, isEnded, requirementLines, statusLabel } from "./campaign-meta";
 import { getCampaignOverview } from "@/lib/campaign-overview";
 import { formatCompact } from "@/lib/format";
@@ -12,10 +12,15 @@ import type { Campaign } from "@/lib/types";
 /** Shared with CampaignGrid: the card and this panel morph between each other. */
 export const OVERLAY_TRANSITION_NAME = "campaign-card";
 
-/** Aggregates load only once the overlay opens (the list never fetches them). */
-function useOverview(slug: string): OverviewState {
+/**
+ * Aggregates load only once the overlay opens (the list never fetches them).
+ * Disabled on public pages: the stats action needs a session, and those
+ * routes don't run the middleware that refreshes it.
+ */
+function useOverview(slug: string, enabled: boolean): OverviewState {
   const [state, setState] = useState<OverviewState>({ status: "loading" });
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     getCampaignOverview(slug)
       .then((data) => live && setState(data ? { status: "ready", data } : { status: "error" }))
@@ -23,7 +28,7 @@ function useOverview(slug: string): OverviewState {
     return () => {
       live = false;
     };
-  }, [slug]);
+  }, [slug, enabled]);
   return state;
 }
 
@@ -84,14 +89,23 @@ function Requirements({ campaign, ended, titleId }: { campaign: Campaign; ended:
   );
 }
 
-export default function CampaignOverlay({ campaign, onClose }: { campaign: Campaign; onClose: () => void }) {
-  const overview = useOverview(campaign.slug);
+export default function CampaignOverlay({
+  campaign,
+  onClose,
+  joinHref,
+}: {
+  campaign: Campaign;
+  onClose: () => void;
+  /** Public page: "Join now" links here (Discord) instead of joining, and stats are hidden. */
+  joinHref?: string;
+}) {
+  const overview = useOverview(campaign.slug, !joinHref);
   const closeRef = useRef<HTMLButtonElement>(null);
   useDialogChrome(campaign.slug, onClose, closeRef);
   const ended = isEnded(campaign);
   const titleId = `campaign-overlay-${campaign.id}`;
   const blurb = ended
-    ? "This campaign has ended. Final results are below."
+    ? `This campaign has ended.${joinHref ? "" : " Final results are below."}`
     : `${campaign.category} · earn $${formatCompact(campaign.ratePer100k)} per 100K verified views.`;
 
   return createPortal(
@@ -126,14 +140,18 @@ export default function CampaignOverlay({ campaign, onClose }: { campaign: Campa
               <h2 id={titleId} className="display text-2xl font-bold text-ink sm:text-3xl">{campaign.name}</h2>
               <p className="text-sm text-ink-soft">{blurb}</p>
             </header>
-            <PaidOut campaign={campaign} overview={overview} ended={ended} />
+            {!joinHref && <PaidOut campaign={campaign} overview={overview} ended={ended} />}
             <Requirements campaign={campaign} ended={ended} titleId={titleId} />
-            <TopEarners overview={overview} ended={ended} />
+            {!joinHref && <TopEarners overview={overview} ended={ended} />}
           </div>
         </div>
 
         <div className="border-t border-line/10 bg-paper px-5 pt-3 sm:px-8" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
-          <PrimaryAction campaign={campaign} ended={ended} />
+          {joinHref ? (
+            <PublicJoin campaign={campaign} ended={ended} href={joinHref} />
+          ) : (
+            <PrimaryAction campaign={campaign} ended={ended} />
+          )}
         </div>
       </div>
     </div>,

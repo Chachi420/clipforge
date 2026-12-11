@@ -9,6 +9,7 @@ import { Menu, X } from "lucide-react";
 
 const LINKS = [
   { href: "/clip", label: "Clippers" },
+  { href: "/campaigns", label: "Campaigns" },
   { href: "/brands", label: "Brands" },
   { href: "/blog", label: "Blog" },
   { href: "/docs", label: "Docs" },
