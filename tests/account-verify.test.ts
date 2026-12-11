@@ -15,7 +15,7 @@ const STUBBED: Record<string, string[]> = {
   "./supabase/server": ["createClient"],
   "./supabase/service": ["createServiceClient"],
   "./youtube": ["extractYouTubeVideoId", "resolveVideoOwner", "verifyYouTubeAccount"],
-  "./apify": ["fetchInstagramProfile"],
+  "./apify": ["fetchProfile"],
   "./admin-email": ["notifyAccountVerification"],
 };
 registerHooks({
@@ -39,6 +39,9 @@ let rows: Row[] = [];
 let failUpdate: { code: string; message: string } | null = null;
 let raceInsert = false; // simulate a double click: the row appears just before our insert
 let apifyRuns = 0;
+const ok = (bio: string) => ({ status: "ok", username: "me", bio, followers: 9, platformUserId: "17841" });
+let profile: any = ok("hi CF-CODE01");
+let lookedUp: string[] = [];
 
 const unescape = (v: string) => v.replace(/\\(.)/g, "$1").toLowerCase();
 function query(table: string) {
@@ -102,13 +105,14 @@ const client = (userId: string | null) => ({
   extractYouTubeVideoId: () => null,
   resolveVideoOwner: async () => null,
   verifyYouTubeAccount: async () => ({ ok: true, channel: { subscribers: 5, channelId: "UC1" } }),
-  fetchInstagramProfile: async () => ((apifyRuns += 1), { username: "me", bio: "hi CF-CODE01", followers: 9 }),
+  fetchProfile: async (platform: string) => ((apifyRuns += 1), lookedUp.push(platform), profile),
   notifyAccountVerification: async () => {},
 };
 process.env.NEXT_PUBLIC_SUPABASE_URL = "http://fake";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon";
 
 const { connectSocialAccount, verifySocialAccount } = await import("../lib/actions.ts");
+const { codeInBio } = await import("../lib/account-ownership.ts");
 const MIN = 60_000;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const account = (over: Row = {}): Row => ({
@@ -121,6 +125,8 @@ beforeEach(() => {
   failUpdate = null;
   raceInsert = false;
   apifyRuns = 0;
+  profile = ok("hi CF-CODE01");
+  lookedUp = [];
 });
 
 describe("connecting an account", () => {
@@ -179,5 +185,89 @@ describe("verifying an account", () => {
     const r: any = await verifySocialAccount("ig1");
     assert.equal(r.data.ok, false);
     assert.equal(apifyRuns, 0);
+  });
+});
+
+describe("one paid check at a time", () => {
+  it("refuses a second check while one is still running, without paying again", async () => {
+    rows = [account({ bio_checked_at: new Date(Date.now() + 4 * MIN).toISOString() })];
+    const r: any = ((await verifySocialAccount("ig1")) as any).data;
+    assert.equal(r.waiting, true);
+    assert.match(r.reason, /already running/);
+    assert.equal(apifyRuns, 0);
+  });
+
+  it("starts the cooldown when the check ends, not when it started", async () => {
+    rows = [account()];
+    profile = ok("no code");
+    await verifySocialAccount("ig1");
+    const stamp = new Date(rows[0].bio_checked_at).getTime();
+    assert.ok(Math.abs(stamp - Date.now()) < 5_000, "hold released to now");
+  });
+});
+
+describe("telling the clipper why a check failed", () => {
+  const reasonFor = async () => ((await verifySocialAccount("ig1")) as any).data;
+
+  it("says the handle doesn't exist when Instagram has no such profile", async () => {
+    rows = [account()];
+    profile = { status: "not_found" };
+    const r = await reasonFor();
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /couldn't find @me on Instagram/);
+  });
+
+  it("blames our checker, not the clipper, when the scrape fails", async () => {
+    rows = [account()];
+    profile = { status: "unavailable", failure: "credit" };
+    const r = await reasonFor();
+    assert.match(r.reason, /on our side/);
+    assert.equal(rows[0].verified, false);
+  });
+
+  it("says the bio was read but the code is missing", async () => {
+    rows = [account()];
+    profile = ok("just memes");
+    const r = await reasonFor();
+    assert.match(r.reason, /isn't in it yet/);
+  });
+});
+
+describe("TikTok accounts", () => {
+  it("are checked automatically, storing TikTok's numeric account id", async () => {
+    rows = [account({ platform: "tiktok" })];
+    assert.deepEqual(await verifySocialAccount("ig1"), { ok: true, data: { ok: true } });
+    assert.deepEqual(lookedUp, ["tiktok"]);
+    assert.equal(rows[0].platform_user_id, "17841");
+  });
+
+  it("explain that TikTok only shows the bio next to a public video", async () => {
+    rows = [account({ platform: "tiktok" })];
+    profile = { status: "empty" };
+    const r: any = ((await verifySocialAccount("ig1")) as any).data;
+    assert.match(r.reason, /at least one video/);
+  });
+
+  it("leave X to manual review", async () => {
+    rows = [account({ platform: "x" })];
+    const r: any = ((await verifySocialAccount("ig1")) as any).data;
+    assert.equal(r.manual, true);
+    assert.equal(apifyRuns, 0);
+  });
+});
+
+describe("matching the code in a bio", () => {
+  it("finds the code anywhere in the bio, any casing", () => {
+    assert.equal(codeInBio("memes daily 😂 cf-v5csrf dm for promo", "CF-V5CSRF"), true);
+  });
+
+  it("ignores spaces, smart dashes and full-width letters typed on a phone", () => {
+    for (const typed of ["CF V5CSRF", "CF–V5CSRF", "CF—V5CSRF", "cfv5csrf", "ＣＦ-Ｖ5ＣＳＲＦ"]) {
+      assert.equal(codeInBio(`memes ${typed} promo`, "CF-V5CSRF"), true, typed);
+    }
+  });
+
+  it("rejects a bio with only part of the code", () => {
+    assert.equal(codeInBio("CF-V5CSR", "CF-V5CSRF"), false);
   });
 });

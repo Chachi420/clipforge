@@ -92,7 +92,7 @@ function AccountCard({ account }: { account: SocialAccount }) {
     }
   }
 
-  const autoCheck = account.platform === "youtube" || account.platform === "instagram";
+  const autoCheck = account.platform !== "x";
   const busy = verifying || waitLeft !== null || cooldownLeft !== null;
   const verifyLabel = verifying
     ? "Checking bio…"
@@ -143,7 +143,7 @@ function AccountCard({ account }: { account: SocialAccount }) {
               </Button>
             ) : (
               <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-                Our review bot checks YouTube and Instagram automatically. For {PLATFORM_LABELS[account.platform]},
+                Our review bot checks YouTube, Instagram and TikTok automatically. For {PLATFORM_LABELS[account.platform]},
                 add the code to your bio — the account is activated once the code is found.
               </p>
             )}

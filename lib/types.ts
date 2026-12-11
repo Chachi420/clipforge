@@ -1,8 +1,8 @@
 // Domain types for Wondeed. Mirrors the Supabase schema 1:1.
 
 export type Platform = "tiktok" | "instagram" | "youtube" | "x";
-/** Platforms a clipper can connect and submit clips from. TikTok and X tracking isn't live. */
-export const CONNECTABLE_PLATFORMS: Platform[] = ["instagram", "youtube"];
+/** Platforms a clipper can connect and submit clips from. X tracking isn't live. */
+export const CONNECTABLE_PLATFORMS: Platform[] = ["instagram", "youtube", "tiktok"];
 /** Minimum gap between two automated bio checks of one account. The server
  *  enforces it (lib/actions.ts); the Verify button counts it down. */
 export const BIO_CHECK_COOLDOWN_SECONDS = 45;

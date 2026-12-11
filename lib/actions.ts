@@ -5,18 +5,18 @@ import { attempt } from "./action-result";
 import { detectPlatform } from "./clip-platform";
 import { classifyFreshness, freshnessRejection, parsePostedAt } from "./clip-freshness";
 import { mediaKey } from "./media-key";
+import { ALREADY_SUBMITTED, refuseAlreadySubmitted, sharedPostLookup } from "./clip-intake";
 import { revalidatePath } from "next/cache";
+import { waitUntil } from "@vercel/functions";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
-import { BIO_CHECK_COOLDOWN_SECONDS, PLATFORM_LABELS, type Platform, type PayoutMethod } from "./types";
+import { PLATFORM_LABELS, type Platform, type PayoutMethod } from "./types";
 import { cleanHandle, ilikeExact } from "./handle";
-import { alreadyOwnedMessage, isUniqueViolation, verifiedByAnotherUser } from "./account-ownership";
-import {
-  extractYouTubeVideoId,
-  resolveVideoOwner,
-  verifyYouTubeAccount,
-} from "./youtube";
+import { isUniqueViolation } from "./account-ownership";
+import { verifyPendingAccount, type PendingAccount, type VerifyResult } from "./verification";
+export type { VerifyResult } from "./verification";
+import { extractYouTubeVideoId, resolveVideoOwner } from "./youtube";
 
 async function authed() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -29,10 +29,6 @@ async function authed() {
 }
 
 
-/** How long after a verification code is issued before the automated bio
- *  check may run. Gives the clipper time to add the code to their bio and
- *  bounds Apify spend on instant re-clicks. */
-const BIO_CHECK_WAIT_MS = 3 * 60 * 1000;
 
 /** Reject malformed URLs before they reach platform-specific parsing. */
 function assertValidClipUrl(url: string): void {
@@ -62,14 +58,6 @@ function makeVerificationCode(): string {
 
 const norm = (h: string) => h.replace(/^@/, "").toLowerCase();
 
-/** Verification results are written with the service role: since migration
- *  021, users can't set verified/follower_count/platform_user_id on their own
- *  rows. Callers still scope every write by id AND user_id. */
-function verificationDb() {
-  const svc = createServiceClient();
-  if (!svc) throw new Error("Verification is temporarily unavailable. Please try again shortly.");
-  return svc;
-}
 
 /** Submit clip URLs to a campaign. Every link must come from one of the
  *  user's verified accounts for that platform, and every clip waits in
@@ -165,7 +153,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   }
   const byPlatform = (p: Platform) => verified.filter((a: any) => a.platform === p);
 
-  type Prepared = { url: string; platform: Platform; mediaKey: string; verified: boolean; handle: string; status: string; postedAt: Date | null; igStats?: { views: number | null; likes: number | null; comments: number | null } };
+  type Prepared = { url: string; platform: Platform; mediaKey: string; verified: boolean; handle: string; status: string; postedAt: Date | null; stats?: { views: number | null; likes: number | null; comments: number | null } };
   const prepared: Prepared[] = [];
   // Freshness rule: only posts published within 24 h before submitting count.
   // Checked as each link is prepared, so a stale first link fails before we
@@ -184,12 +172,14 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     if (reason) throw new Error(`${reason} (${p.url})`);
     prepared.push(p);
   };
+  const postLookup = sharedPostLookup(clean);
+  await refuseAlreadySubmitted(svc, clean);
   for (const url of clean) {
     assertValidClipUrl(url);
     const platform = detectPlatform(url)!;
-    // TikTok/X view tracking isn't built — reject before any platform handling.
-    if (platform === "tiktok" || platform === "x") {
-      throw new Error("TikTok/X tracking isn't live yet — upload from YouTube, Instagram instead.");
+    // X view tracking isn't built — reject before any platform handling.
+    if (platform === "x") {
+      throw new Error("X tracking isn't live yet — upload from YouTube, Instagram or TikTok instead.");
     }
     const mine = byPlatform(platform);
     if (mine.length === 0) {
@@ -197,8 +187,6 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
         `No verified ${PLATFORM_LABELS[platform]} account. Verify one on the Accounts page before uploading ${PLATFORM_LABELS[platform]} links.`
       );
     }
-    // Note: TikTok/X URLs are rejected above (tracking not built for them), so
-    // only YouTube and Instagram reach the author-matching branches below.
     if (platform === "youtube") {
       const videoId = extractYouTubeVideoId(url);
       if (!videoId) throw new Error(`Could not parse this YouTube link: ${url}`);
@@ -222,42 +210,24 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
         accept({ url, platform, handle: (acct as any).handle, status: "pending_review", postedAt }, true);
       }
     } else {
-      // Instagram: resolve the reel's author via Apify and bind it to one of
-      // the clipper's verified accounts. This is the authorship check — a
-      // clipper can't earn on someone else's viral reel.
-      let owner: string | null = null;
-      let igStats: { views: number | null; likes: number | null; comments: number | null } | undefined;
-      let postedAt: Date | null = null;
-      try {
-        const { fetchInstagramStats } = await import("./apify");
-        // Bound the Apify call: the actor poll can run up to 4 minutes, but
-        // this is a server action — a slow scrape must not hang the upload.
-        // On timeout the clip falls through to manual review below.
-        const stats = await Promise.race([
-          fetchInstagramStats([url]),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error("apify-timeout")), 25000)
-          ),
-        ]);
-        const s = stats.get(url);
-        postedAt = parsePostedAt(s?.postedAt);
-        if (s?.ownerUsername) {
-          owner = s.ownerUsername.toLowerCase();
-          igStats = { views: s.views, likes: s.likes, comments: s.comments };
-        }
-      } catch {
-        /* Apify failure falls through to manual review below */
-      }
+      // Instagram / TikTok: resolve the post's author via Apify and bind it
+      // to one of the clipper's verified accounts. This is the authorship
+      // check — a clipper can't earn on someone else's viral post.
+      const s = (await postLookup(platform)).get(url);
+      const postedAt = parsePostedAt(s?.postedAt);
+      const owner = s?.ownerUsername?.toLowerCase() ?? null;
       if (!owner) {
-        // Couldn't read the author (private/deleted post, Apify hiccup) —
-        // hold for manual review rather than guessing.
+        // Couldn't read the author (private/deleted post, Apify failure —
+        // logged in lib/apify.ts): hold for manual review rather than guess.
         accept({ url, platform, handle: "", status: "pending_review", postedAt });
       } else if (!mine.some((a: any) => norm(a.handle) === owner)) {
+        const label = PLATFORM_LABELS[platform];
         throw new Error(
-          `This reel is from @${owner}, which is not one of your verified Instagram accounts. Connect and verify @${owner} first, or upload from a verified account.`
+          `This post is from @${owner}, which is not one of your verified ${label} accounts. Connect and verify @${owner} first, or upload from a verified account.`
         );
       } else {
-        accept({ url, platform, handle: `@${owner}`, status: "pending_review", postedAt, igStats }, true);
+        const stats = { views: s!.views, likes: s!.likes, comments: s!.comments };
+        accept({ url, platform, handle: `@${owner}`, status: "pending_review", postedAt, stats }, true);
       }
     }
   }
@@ -287,9 +257,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   // 23505 = the one-clip-per-post index (migration 031). The insert is one
   // statement, so none of this batch was saved.
   if (error?.code === "23505") {
-    throw new Error(
-      "One of these posts has already been submitted. Each post can only be submitted once, so none of these links were added."
-    );
+    throw new Error(ALREADY_SUBMITTED);
   }
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard", "layout");
@@ -298,12 +266,13 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   // Initial view snapshot at upload time: fetch stats for the new clips right
   // away so the clipper sees real numbers immediately instead of waiting for
   // the daily scan cron (which only covers tracking-status clips anyway).
-  // Fire-and-forget like the admin email below — the daily cron backstops it.
-  (async () => {
+  // Runs after the reply under waitUntil, so Vercel doesn't freeze it
+  // half-way; the daily cron backstops anything missed.
+  const snapshot = (async () => {
     try {
       const newClips = (inserted ?? []) as any[];
       const yt = newClips.filter((c) => c.platform === "youtube");
-      const ig = newClips.filter((c) => c.platform === "instagram");
+      const scraped = newClips.filter((c) => c.platform === "instagram" || c.platform === "tiktok");
       const snapshots: { clip_id: string; views: number; likes: number; comments: number }[] = [];
       if (yt.length > 0) {
         const { fetchVideoStats } = await import("./youtube");
@@ -316,12 +285,12 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
           if (s) snapshots.push({ clip_id: c.id, views: s.views ?? 0, likes: s.likes ?? 0, comments: s.comments ?? 0 });
         }
       }
-      if (ig.length > 0) {
+      if (scraped.length > 0) {
         // Reuse the stats already fetched during the authorship check above —
-        // no second Apify call. Clips held for review (no igStats) get their
+        // no second Apify call. Clips held for review (no stats) get their
         // first snapshot from the daily scan cron after approval.
-        const byUrl = new Map(prepared.filter((p) => p.igStats).map((p) => [p.url, p.igStats!]));
-        for (const c of ig) {
+        const byUrl = new Map(prepared.filter((p) => p.stats).map((p) => [p.url, p.stats!]));
+        for (const c of scraped) {
           const s = byUrl.get(c.post_url as string);
           if (s) snapshots.push({ clip_id: c.id as string, views: s.views ?? 0, likes: s.likes ?? 0, comments: s.comments ?? 0 });
         }
@@ -333,10 +302,16 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
         const { error: snapError } = await svc.from("clip_metric_snapshots").insert(snapshots);
         if (snapError) throw snapError;
       }
-    } catch {
-      /* best-effort; the daily scan cron picks up anything missed */
+    } catch (e) {
+      // Best-effort; the daily scan cron picks up anything missed.
+      console.error("[upload] first view snapshot failed:", e instanceof Error ? e.message : JSON.stringify(e));
     }
   })();
+  try {
+    waitUntil(snapshot);
+  } catch {
+    /* not on Vercel: the promise still runs */
+  }
 
   // Email the admin one-click review links (fire-and-forget for the user).
   try {
@@ -472,74 +447,7 @@ async function connectSocialAccount__impl(platform: Platform, handle: string) {
   return { verificationCode: code };
 }
 
-export type VerifyResult =
-  | { ok: true }
-  | { ok: false; reason: string; manual?: boolean; waiting?: boolean; waitSeconds?: number };
-
-let warnedNoCooldownColumn = false;
-
-/**
- * Server-side cooldown for the automated bio check: one per
- * BIO_CHECK_COOLDOWN_SECONDS per account. The claim is one atomic update, so
- * double clicks and parallel website/Discord presses run a single check.
- * Returns the reply to send when the check must not run now, else undefined.
- */
-async function bioCheckBlocked(id: string, userId: string, code: string): Promise<VerifyResult | undefined> {
-  const db = verificationDb();
-  const cooldownMs = BIO_CHECK_COOLDOWN_SECONDS * 1000;
-  const cutoff = new Date(Date.now() - cooldownMs).toISOString();
-  const { data, error } = await db
-    .from("social_accounts")
-    .update({ bio_checked_at: new Date().toISOString() })
-    .eq("id", id)
-    .eq("user_id", userId)
-    .or(`bio_checked_at.is.null,bio_checked_at.lt.${cutoff}`)
-    .select("id");
-  if (error) {
-    // Only a missing column (migration 034 not run yet) lets the check run
-    // without a cooldown; any other error must not open up paid checks.
-    const missingColumn = error.code === "42703" || error.code === "PGRST204";
-    if (!missingColumn) return { ok: false, reason: "Verification is busy right now. Please try again in a minute." };
-    if (!warnedNoCooldownColumn) console.error("[verify] bio check cooldown off: run migration 034");
-    warnedNoCooldownColumn = true;
-    return undefined;
-  }
-  if ((data ?? []).length > 0) return undefined;
-  const { data: row } = await db.from("social_accounts").select("bio_checked_at").eq("id", id).maybeSingle();
-  const last = (row as { bio_checked_at: string | null } | null)?.bio_checked_at;
-  const leftMs = last ? cooldownMs - (Date.now() - new Date(last).getTime()) : cooldownMs;
-  const waitSeconds = Math.max(1, Math.ceil(leftMs / 1000));
-  return { ok: false, waiting: true, waitSeconds, reason: `Checking again in ${waitSeconds}s. Keep ${code} in your bio.` };
-}
-
-/** Mark the account verified. Migration 034's unique index refuses a second
- *  owner if two verifications of one handle race past the earlier check. */
-async function markVerified(
-  id: string,
-  userId: string,
-  handle: string,
-  found: { follower_count: number; platform_user_id: string }
-): Promise<VerifyResult> {
-  const { error } = await verificationDb()
-    .from("social_accounts")
-    .update({ verified: true, verified_at: new Date().toISOString(), ...found })
-    .eq("id", id)
-    .eq("user_id", userId);
-  if (isUniqueViolation(error)) return { ok: false, manual: true, reason: alreadyOwnedMessage(handle) };
-  if (error) return { ok: false, reason: error.message };
-  revalidatePath("/dashboard/accounts");
-  return { ok: true };
-}
-
-type PendingAccount = { platform: Platform; handle: string; verification_code: string; verification_requested_at: string | null };
-
-/**
- * Verify a social account with the bio-code bot.
- * YouTube is checked live via the YouTube Data API (bio must contain the code).
- * Instagram is checked via an Apify bio scrape once the code has been issued
- * for 3+ minutes (code must be in bio). TikTok / X have no automated
- * bio source, so those stay pending for manual review.
- */
+/** Verify a social account with the bio-code bot (lib/verification.ts). */
 async function verifySocialAccount__impl(id: string): Promise<VerifyResult> {
   const { supabase, userId } = await authed();
   const { data } = await supabase
@@ -550,77 +458,7 @@ async function verifySocialAccount__impl(id: string): Promise<VerifyResult> {
     .single();
   if (!data) return { ok: false, reason: "Account not found." };
   if (data.verified) return { ok: true };
-  const acct = data as PendingAccount;
-
-  // One account, one owner: whoever could edit the bio may have since lost it.
-  // Checked before the paid bio check, so a taken handle costs nothing.
-  if (await verifiedByAnotherUser(verificationDb(), acct.platform, acct.handle, userId)) {
-    return { ok: false, manual: true, reason: alreadyOwnedMessage(acct.handle) };
-  }
-  if (acct.platform === "instagram") return verifyInstagramAccount(userId, id, acct);
-  if (acct.platform !== "youtube") {
-    return {
-      ok: false,
-      manual: true,
-      reason:
-        "Automated bio checks are only available for YouTube and Instagram right now — TikTok and X don't offer a way to read bios automatically. Add the code to your bio; accounts on these platforms are verified by manual review.",
-    };
-  }
-
-  // YouTube API calls spend a daily quota, so they get the same cooldown.
-  const blocked = await bioCheckBlocked(id, userId, acct.verification_code);
-  if (blocked) return blocked;
-  const result = await verifyYouTubeAccount(acct.handle, acct.verification_code);
-  if (!result.ok) return { ok: false, reason: result.reason };
-  return markVerified(id, userId, acct.handle, {
-    follower_count: result.channel.subscribers,
-    platform_user_id: result.channel.channelId,
-  });
-}
-
-/**
- * Instagram bio-code verification via Apify.
- * The check only runs once the code has been issued for BIO_CHECK_WAIT_MS —
- * the clipper needs time to actually add it to their bio — and then at most
- * once per cooldown, since each check is a paid Apify run.
- */
-async function verifyInstagramAccount(userId: string, id: string, acct: PendingAccount): Promise<VerifyResult> {
-  const requestedAt = acct.verification_requested_at
-    ? new Date(acct.verification_requested_at).getTime()
-    : 0;
-  const elapsed = Date.now() - requestedAt;
-  if (elapsed < BIO_CHECK_WAIT_MS) {
-    const waitSeconds = Math.ceil((BIO_CHECK_WAIT_MS - elapsed) / 1000);
-    return {
-      ok: false,
-      waiting: true,
-      waitSeconds,
-      reason: `The automatic bio check unlocks in about ${Math.max(1, Math.ceil(waitSeconds / 60))} minute(s). Make sure ${acct.verification_code} is in your Instagram bio.`,
-    };
-  }
-
-  const blocked = await bioCheckBlocked(id, userId, acct.verification_code);
-  if (blocked) return blocked;
-
-  const { fetchInstagramProfile } = await import("./apify");
-  const profile = await fetchInstagramProfile(acct.handle);
-  if (!profile || profile.bio === null) {
-    return {
-      ok: false,
-      reason:
-        "Couldn't read the Instagram bio right now. Keep the code in your bio and try again in a minute — if it keeps failing, the account will be picked up by manual review.",
-    };
-  }
-  if (!profile.bio.toLowerCase().includes(acct.verification_code.toLowerCase())) {
-    return {
-      ok: false,
-      reason: `The code ${acct.verification_code} wasn't found in the Instagram bio for ${acct.handle}. Add it to your bio and try again.`,
-    };
-  }
-  return markVerified(id, userId, acct.handle, {
-    follower_count: profile.followers ?? 0,
-    platform_user_id: profile.username ?? acct.handle,
-  });
+  return verifyPendingAccount(userId, id, data as PendingAccount);
 }
 
 async function removeSocialAccount__impl(id: string) {

@@ -1,0 +1,57 @@
+/**
+ * Helpers for uploadClips (lib/actions.ts) that run before a clip is saved:
+ * the duplicate-post check and the shared Apify lookup of post authors and
+ * views. Plain module (no "use server"), so it can export sync helpers.
+ */
+import { detectPlatform } from "./clip-platform";
+import { mediaKey } from "./media-key";
+import type { PostStats, ScrapedPlatform } from "./apify";
+
+export const ALREADY_SUBMITTED =
+  "One of these posts has already been submitted. Each post can only be submitted once, so none of these links were added.";
+
+/** Cap on the one Apify run that reads the author and views of an upload's
+ *  links per platform. A run usually takes 20-60 s; past this Apify stops it
+ *  and the links are held for manual review. */
+const LOOKUP_TIMEOUT_SECONDS = 90;
+
+type Db = { from: (table: string) => any };
+
+/** Refuse posts that already hold a live clip, before any paid lookup runs.
+ *  Mirrors the clips_one_per_post index (migration 031), which stays the
+ *  authority if two uploads race. */
+export async function refuseAlreadySubmitted(svc: Db, urls: string[]): Promise<void> {
+  const keys = urls.flatMap((u) => {
+    const platform = detectPlatform(u);
+    const key = platform ? mediaKey(platform, u) : null;
+    return key ? [key] : [];
+  });
+  if (keys.length === 0) return;
+  const { data, error } = await svc
+    .from("clips")
+    .select("id")
+    .in("media_key", keys)
+    .or("tracking_status.in.(tracking,flagged),and(tracking_status.eq.pending_review,media_verified.eq.true)")
+    .limit(1);
+  if (error) throw new Error("We couldn't check these links right now. Please try again.");
+  if ((data ?? []).length > 0) throw new Error(ALREADY_SUBMITTED);
+}
+
+/**
+ * One Apify run per platform for all of an upload's links, started the first
+ * time a link of that platform needs it (so a bad earlier link costs nothing).
+ * The answer is shared, failures included: a failed run sends the remaining
+ * links to manual review instead of starting more paid runs.
+ */
+export function sharedPostLookup(urls: string[]): (platform: ScrapedPlatform) => Promise<Map<string, PostStats>> {
+  const runs = new Map<ScrapedPlatform, Promise<Map<string, PostStats>>>();
+  return (platform) => {
+    let run = runs.get(platform);
+    if (!run) {
+      const mine = urls.filter((u) => detectPlatform(u) === platform && mediaKey(platform, u));
+      run = import("./apify").then(({ fetchPostStats }) => fetchPostStats(platform, mine, LOOKUP_TIMEOUT_SECONDS));
+      runs.set(platform, run);
+    }
+    return run;
+  };
+}

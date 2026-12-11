@@ -34,6 +34,7 @@ import { canRequestPayout, MIN_PAYOUT_USD } from "../payout-math";
 import { payoutHint } from "./payout-hint";
 import { call } from "../action-result";
 import { cleanHandle, ilikeExact } from "../handle";
+import { detectPlatform } from "../clip-platform";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -235,7 +236,9 @@ async function runCommand(i: Interaction, du: DiscordUser) {
     case "join":
       return asLinked(du, (uid) => doJoin(uid, String(values.campaign ?? "")));
     case "submit":
-      return asLinked(du, (uid) => cmdSubmit(uid, String(values.campaign ?? ""), String(values.links ?? "")));
+      return asLinked(du, (uid) =>
+        cmdSubmit(uid, String(values.campaign ?? ""), values.platform ? String(values.platform) : null, String(values.links ?? ""))
+      );
     case "clips":
       return asLinked(du, cmdClips);
     case "earnings":
@@ -352,11 +355,21 @@ async function doJoin(_uid: string, campaign: string) {
   ]);
 }
 
-async function cmdSubmit(_uid: string, campaign: string, links: string) {
+/** `platform` is null from a server whose /submit predates the option. */
+async function cmdSubmit(_uid: string, campaign: string, platform: string | null, links: string) {
+  const urls = links.split(/[\s,]+/).map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u));
+  if (urls.length === 0) return note("Paste at least one full post link (https://…), separated by commas.");
+  if (platform) {
+    // The website reads each link's platform itself; this catches a clipper
+    // pasting the wrong account's links before anything is checked or paid for.
+    const label = PLATFORM_LABELS[platform as Platform] ?? platform;
+    const others = urls.filter((u) => detectPlatform(u) !== platform);
+    if (others.length > 0) {
+      return note(`You picked **${label}**, but ${others.length === 1 ? "this link isn't" : "these links aren't"} ${label}:\n${others.map((u) => `• ${cut(u, 100)}`).join("\n")}\nSubmit each platform's links separately.`);
+    }
+  }
   const c = await resolveCampaignId(campaign);
   if (!c) return note("Campaign not found. Use `/campaigns` to see the ones you've joined.");
-  const urls = links.split(/[\s,]+/).map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u));
-  if (urls.length === 0) return note("Paste at least one full post link (https://…).");
   const { uploadClips } = await actions();
   const res = await call(uploadClips(c.id, urls));
   return note(
@@ -483,7 +496,7 @@ async function cmdConnect(platform: string, handle: string) {
   const acctId = await findAccountId(platform, handle);
   return note(
     `Add this code to your ${PLATFORM_LABELS[platform as Platform] ?? platform} bio: **\`${verificationCode}\`**\n` +
-      (platform === "instagram" ? "Wait ~3 minutes after adding it, then press Verify." : "Then press Verify."),
+      (platform === "youtube" ? "Then press Verify." : "Wait ~3 minutes after adding it, then press Verify."),
     acctId ? [row(button("Verify", `verify:${acctId}`, Style.success))] : []
   );
 }

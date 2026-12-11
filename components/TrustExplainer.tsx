@@ -20,7 +20,7 @@ const STEPS = [
   {
     icon: FileWarning,
     title: "What we don't do (yet)",
-    body: "We're honest about the gaps: TikTok and X view tracking isn't live yet, so clips there can't earn. Automated bot-detection is on our roadmap — today, fraud prevention is human review plus API-verified counts. We'd rather tell you what's missing than pretend it's solved.",
+    body: "We're honest about the gaps: X view tracking isn't live yet, so clips there can't earn. Instagram and TikTok views are read from the public post by a scraper, so a count can lag or briefly fail. Automated bot-detection is on our roadmap — today, fraud prevention is human review plus API-verified counts. We'd rather tell you what's missing than pretend it's solved.",
   },
 ];
 
