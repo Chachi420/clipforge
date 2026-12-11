@@ -20,7 +20,14 @@ export const metadata: Metadata = {
   description: SEO_DESCRIPTION,
   alternates: { canonical: "/campaigns" },
   // These replace the root layout's objects wholesale, so siteName/type/images are restated.
-  openGraph: { title: SEO_TITLE, description: SEO_DESCRIPTION, url: "/campaigns", siteName: "Wondeed", type: "website" },
+  openGraph: {
+    title: SEO_TITLE,
+    description: SEO_DESCRIPTION,
+    url: "/campaigns",
+    siteName: "Wondeed",
+    type: "website",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Wondeed — Clip. Post. Get Paid." }],
+  },
   twitter: { card: "summary_large_image", title: SEO_TITLE, description: SEO_DESCRIPTION, images: ["/opengraph-image"] },
 };
 
