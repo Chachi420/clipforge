@@ -22,7 +22,7 @@ const STEPS = [
   {
     n: "02",
     title: "Managed",
-    body: "Clippers post across Reels and Shorts. Viewbot detection plus manual review keeps the numbers honest.",
+    body: "Clippers post across Reels and Shorts. Our team approves every clip before its views count.",
   },
   {
     n: "03",
@@ -73,7 +73,7 @@ const WONDEED_WAY = [
 const FAQ_ITEMS = [
   { q: "How much does it cost?", a: "You set the budget and the per-view rate — priced per 100K verified views — with a hard cap. There is no fixed pricing: you spend exactly what you approve, and the campaign never goes over your cap." },
   { q: "Do I need to manage anything?", a: "No — campaigns are managed. You submit a brief, we run it with the clipper community, and you watch results on a live dashboard. You can check in any time, but there is nothing you have to operate." },
-  { q: "How are views verified?", a: "View counts come straight from the platforms, are filtered through viewbot detection, and are spot-checked by manual review. You only pay for views that survive all three layers." },
+  { q: "How are views verified?", a: "View counts are read straight from the platforms, never self-reported. Our team approves every clip before its views count, can pause a suspicious one, and reviews every payout request before money is sent." },
 ];
 
 const TRUST_ROW = ["Pay per verified view", "Hard budget caps", "Cancel anytime"];

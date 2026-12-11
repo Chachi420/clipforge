@@ -11,7 +11,7 @@ Brands run clipping campaigns: they set a budget cap and a per-view rate, fund t
 - Connect social accounts (YouTube, TikTok, Instagram; X isn't available yet) and verify ownership with a unique code placed in the account bio. There is no minimum follower count to verify an account; individual campaigns may set their own eligibility rules, such as minimum followers or average views.
 - Browse live campaigns, submit clip links from verified accounts.
 - Every clip is reviewed by an admin before view tracking starts.
-- Views are verified: YouTube via the YouTube Data API, Instagram and TikTok from the public post. Spike detection flags unnatural view patterns for manual review.
+- Views are verified: YouTube via the YouTube Data API, Instagram and TikTok from the public post. Admins can flag and pause any clip with suspicious views.
 - Payouts are on request: once a clipper has at least $10, they request a payout, the team reviews it, and the money is sent within 24 hours by UPI, PayPal, or crypto (USDC/USDT).
 
 ## For brands
@@ -25,7 +25,7 @@ Brands run clipping campaigns: they set a budget cap and a per-view rate, fund t
 
 - Admin review on every clip before tracking.
 - View counts are read from the platform, never self-reported.
-- Fraud detection for fake engagement (viewbots, engagement pods, bought views).
+- Fake engagement (viewbots, engagement pods, bought views) is banned. Admins review every clip and every payout request.
 - Grievance Officer page with complaint process under India's IT Act 2000 and DPDP Act 2023: https://wondeed.com/policies/grievance-officer
 
 ## Key pages

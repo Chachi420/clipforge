@@ -118,6 +118,16 @@ const FACTS: Fact[] = [
     contradicts: (line) =>
       /platform APIs|official sources/i.test(line) ? "implies every platform's views come from an official API" : null,
   },
+  {
+    name: "fraud checks are manual (no automatic spike or bot detection)",
+    evidence: () => {
+      assert.doesNotMatch(read("app/api/cron/scan-clips/route.ts"), /spike|viewbot|anomal/i);
+    },
+    contradicts: (line) =>
+      /spike detection|viewbot detection|view spikes|sudden spikes|strip out bot|fraud detection/i.test(line)
+        ? "promises automatic detection that isn't built"
+        : null,
+  },
 ];
 
 describe("public copy agrees with the code", () => {

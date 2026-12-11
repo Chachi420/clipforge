@@ -9,7 +9,7 @@ import { Reveal } from "@/components/motion";
 export const metadata: Metadata = {
   title: "Trust & Safety — Wondeed",
   description:
-    "How Wondeed keeps views honest and money safe: verified accounts, views read from the platform, admin clip review, fraud detection, and reviewed payouts.",
+    "How Wondeed keeps views honest and money safe: verified accounts, views read from the platform, admin clip review, and reviewed payouts.",
   alternates: { canonical: "/trust" },
 };
 
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
  * - Bio-code verification; YouTube live via YouTube Data API; IG/TikTok via Apify bio scrape; X not supported — lib/actions.ts
  * - Clips held in pending_review until admin approves — lib/actions.ts (uploadClips)
  * - View sources: YouTube Data API (lib/youtube.ts), Instagram/TikTok via Apify (lib/apify.ts)
- * - Spike detection in the scan route — app/api/cron/scan-clips/route.ts
+ * - Flagging is manual (admins) — lib/admin-actions.ts. There is no automatic spike or bot detection.
  * - Payout requests, $10 minimum — lib/payout-actions.ts, lib/payout-math.ts
  */
 
@@ -40,8 +40,8 @@ const PILLARS = [
   },
   {
     icon: Zap,
-    title: "Spike detection",
-    body: "View snapshots are recorded over time, and sudden spikes that don't match real viewing patterns get flagged for manual review before they count toward anyone's earnings or a brand's spend.",
+    title: "Suspicious clips get paused",
+    body: "We record view counts over time. If a clip's views look wrong, an admin can flag it, which pauses its earnings while we review it.",
   },
   {
     icon: Wallet,

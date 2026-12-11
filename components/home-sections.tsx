@@ -304,7 +304,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do I know the view counts are real?",
-    a: "We read YouTube views from its official API and Instagram and TikTok views from the public post, strip out bot traffic, and humans spot-check the rest. Brands see the same dashboard you do — if a view didn't happen, nobody pays for it and nobody earns from it.",
+    a: "We read YouTube views from its official API and Instagram and TikTok views from the public post, and our team approves every clip before it earns. Brands see the same dashboard you do — if a view didn't happen, nobody pays for it and nobody earns from it.",
   },
   {
     q: "When do I actually get paid?",
@@ -312,7 +312,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How are views verified?",
-    a: "View counts are pulled directly from the platforms, filtered through viewbot detection, and spot-checked by manual review. Only verified views count toward earnings and brand billing.",
+    a: "View counts are read directly from the platforms, and our team approves every clip before its views count. Only verified views count toward earnings and brand billing.",
   },
   {
     q: "What does it cost brands?",
