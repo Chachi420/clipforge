@@ -15,7 +15,9 @@ import { editOriginal } from "@/lib/discord/rest";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+// Instagram bio checks wait on an Apify run (up to 4 min, lib/apify.ts), and
+// deferred replies run inside this function: 60 s cut them off silently.
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const raw = await request.text();

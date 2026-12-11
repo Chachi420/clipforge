@@ -33,6 +33,7 @@ import { CONNECTABLE_PLATFORMS, PAYOUT_METHOD_LABELS, PLATFORM_LABELS, type Plat
 import { canRequestPayout, MIN_PAYOUT_USD } from "../payout-math";
 import { payoutHint } from "./payout-hint";
 import { call } from "../action-result";
+import { cleanHandle, ilikeExact } from "../handle";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -496,7 +497,8 @@ async function findAccountId(platform: string, handle: string): Promise<string |
     .select("id")
     .eq("user_id", user?.id ?? "")
     .eq("platform", platform)
-    .eq("handle", `@${handle.trim().replace(/^@/, "")}`)
+    .ilike("handle", ilikeExact(cleanHandle(platform as Platform, handle)))
+    .limit(1)
     .maybeSingle();
   return ((data as any)?.id as string) ?? null;
 }

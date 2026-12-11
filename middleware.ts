@@ -25,9 +25,25 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", pathname);
 
-  const response = NextResponse.next({
-    request: { headers: requestHeaders },
-  });
+  // Every cookie change Supabase asks for (a token refresh, or clearing a dead
+  // session). It is applied to the request the page sees AND to whichever
+  // response we return, redirects included: a response without it leaves the
+  // browser on a spent refresh token, and reusing that gets the session revoked.
+  type CookieOptions = Parameters<ReturnType<typeof NextResponse.next>["cookies"]["set"]>[2];
+  const cookieChanges = new Map<string, { value: string; options?: CookieOptions }>();
+  const changeCookie = (name: string, value: string, options?: CookieOptions) => {
+    if (value) request.cookies.set(name, value);
+    else request.cookies.delete(name);
+    requestHeaders.set("cookie", request.headers.get("cookie") ?? "");
+    cookieChanges.set(name, { value, options });
+  };
+  const withCookies = <T extends NextResponse>(res: T): T => {
+    cookieChanges.forEach(({ value, options }, name) => {
+      if (value) res.cookies.set(name, value, options);
+      else res.cookies.delete(name);
+    });
+    return res;
+  };
 
   // Fetch with a hard timeout: a stale/invalid session (e.g. user deleted
   // server-side) makes Supabase's token refresh hang for ~16s, which shows
@@ -46,12 +62,8 @@ export async function middleware(request: NextRequest) {
       },
       cookies: {
         getAll: () => request.cookies.getAll(),
-        setAll: (toSet: { name: string; value: string; options?: Parameters<typeof response.cookies.set>[2] }[]) => {
-          toSet.forEach(({ name, value, options }) => {
-            request.cookies.set(name, value);
-            response.cookies.set(name, value, options);
-          });
-        },
+        setAll: (toSet: { name: string; value: string; options?: CookieOptions }[]) =>
+          toSet.forEach(({ name, value, options }) => changeCookie(name, value, options)),
       },
     }
   );
@@ -72,10 +84,7 @@ export async function middleware(request: NextRequest) {
     // crashing or looping.
     user = null;
     for (const c of request.cookies.getAll()) {
-      if (c.name.startsWith("sb-")) {
-        request.cookies.delete(c.name);
-        response.cookies.delete(c.name);
-      }
+      if (c.name.startsWith("sb-")) changeCookie(c.name, "");
     }
   }
 
@@ -84,7 +93,7 @@ export async function middleware(request: NextRequest) {
     const login = new URL(pathname.startsWith("/brand") ? "/brand/login" : "/login", request.url);
     // Come back to the page they asked for (e.g. /dashboard/agents) after sign-in.
     if (pathname.startsWith("/dashboard") && pathname !== "/dashboard") login.searchParams.set("next", pathname);
-    return NextResponse.redirect(login);
+    return withCookies(NextResponse.redirect(login));
   }
   // Logged-in users hitting the clipper login page go to their home.
   // Brand login is deliberately left alone: a logged-in non-brand user who
@@ -106,28 +115,25 @@ export async function middleware(request: NextRequest) {
     const dest = isBrand
       ? "/brand"
       : next && next.startsWith("/dashboard") ? next : "/dashboard";
-    return NextResponse.redirect(new URL(dest, request.url));
+    return withCookies(NextResponse.redirect(new URL(dest, request.url)));
   }
-  return response;
+  return withCookies(NextResponse.next({ request: { headers: requestHeaders } }));
 }
 
-// Link prefetches into /dashboard skip the middleware: the dashboard layout
-// does its own getSessionUser() + redirect, so nothing is left unguarded.
-// /brand keeps the middleware on prefetches because its layout reads the
-// x-pathname header set above. (Inline literals only: Next reads this
+// Every route whose server components read auth must run the middleware,
+// prefetches included: it is the only place an expired session can be
+// refreshed AND saved. A layout that renders without it refreshes with the
+// refresh token, can't save the new one, and the spent token later gets the
+// whole session revoked (random logouts). getClaims() is a local JWT check,
+// so the cost per prefetch is small. (Inline literals only: Next reads this
 // config statically at build time and ignores variables.)
 export const config = {
   matcher: [
     // "/" is public and reads neither auth nor x-pathname, so only run here
     // for the stray-OAuth-code forward; plain visits skip the middleware.
     { source: "/", has: [{ type: "query", key: "code" }] },
-    {
-      source: "/dashboard/:path*",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
+    "/dashboard/:path*",
+    "/admin/:path*",
     "/login",
     "/brand/:path*",
   ],

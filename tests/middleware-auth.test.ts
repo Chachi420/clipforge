@@ -25,9 +25,9 @@ const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "test-kid", alg: "ES256", use: "sig" };
 
 const b64url = (s: string | Buffer) => Buffer.from(s).toString("base64url");
-function accessToken() {
+function accessToken(ttl = 3600) {
   const header = b64url(JSON.stringify({ alg: "ES256", kid: "test-kid", typ: "JWT" }));
-  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const exp = Math.floor(Date.now() / 1000) + ttl;
   const payload = b64url(JSON.stringify({ sub: USER_ID, exp, aud: "authenticated", role: "authenticated" }));
   const sig = sign("sha256", Buffer.from(`${header}.${payload}`), { key: privateKey, dsaEncoding: "ieee-p1363" });
   return `${header}.${payload}.${b64url(sig)}`;
@@ -39,6 +39,20 @@ let sessionAlive = true;
 let middleware: (req: any) => Promise<Response>;
 let NextRequest: any;
 let cookie: string;
+let refreshCalls = 0;
+let refreshedToken = "";
+
+function sessionJson(access_token: string, refresh_token: string, ttl = 3600) {
+  return {
+    access_token,
+    refresh_token,
+    token_type: "bearer",
+    expires_in: ttl,
+    expires_at: Math.floor(Date.now() / 1000) + ttl,
+    user: { id: USER_ID, aud: "authenticated", role: "authenticated" },
+  };
+}
+const sessionCookie = (s: object) => `sb-127-auth-token=base64-${b64url(JSON.stringify(s))}`;
 
 before(async () => {
   server = createServer((req, res) => {
@@ -51,6 +65,10 @@ before(async () => {
         return res.end(JSON.stringify({ code: 403, error_code: "session_not_found", msg: "Session not found" }));
       }
       return res.end(JSON.stringify({ id: USER_ID, aud: "authenticated", role: "authenticated" }));
+    }
+    if (req.url?.startsWith("/auth/v1/token")) {
+      refreshCalls++;
+      return res.end(JSON.stringify(sessionJson(refreshedToken, "r2")));
     }
     if (req.url?.startsWith("/rest/v1/profiles")) return res.end(JSON.stringify({ role: "clipper" }));
     res.statusCode = 404;
@@ -116,5 +134,58 @@ describe("middleware auth", () => {
     sessionAlive = false;
     const res = await hit("/login");
     assert.equal(res.headers.get("location"), null);
+  });
+});
+
+describe("middleware token refresh", () => {
+  // Access tokens expire hourly. Middleware is the only place that can refresh
+  // and write cookies, so the page and server actions behind it must see the
+  // refreshed token. If they get the old one, getUser() fails and the user is
+  // bounced to /login (or an action like "Verify now" redirects to /login).
+  it("forwards the refreshed token to the page, not the expired one", async () => {
+    refreshedToken = accessToken();
+    refreshCalls = 0;
+    const expired = sessionCookie(sessionJson(accessToken(-60), "r1", -60));
+    const res = await middleware(
+      new NextRequest("http://localhost/dashboard/accounts", { headers: { cookie: expired } })
+    );
+    assert.equal(res.headers.get("location"), null, "expired-but-refreshable session must not be sent to /login");
+    assert.equal(refreshCalls, 1);
+    // What the page/server action receives vs what the browser is told to store.
+    const refreshTokenIn = (c: string) =>
+      JSON.parse(Buffer.from(decodeURIComponent(c).split("base64-")[1].split(";")[0], "base64url").toString()).refresh_token;
+    assert.equal(refreshTokenIn(res.headers.get("set-cookie") ?? ""), "r2");
+    assert.equal(
+      refreshTokenIn(res.headers.get("x-middleware-request-cookie") ?? ""),
+      "r2",
+      "page request still carries the expired session"
+    );
+  });
+});
+
+describe("middleware token refresh on redirects", () => {
+  // A redirect is a new response: if it doesn't carry the refreshed cookies,
+  // the browser keeps the spent refresh token.
+  it("keeps the refreshed session when /login redirects a signed-in user", async () => {
+    refreshedToken = accessToken();
+    sessionAlive = true;
+    const expired = sessionCookie(sessionJson(accessToken(-60), "r1", -60));
+    const res = await middleware(new NextRequest("http://localhost/login", { headers: { cookie: expired } }));
+    assert.equal(new URL(res.headers.get("location") ?? "", "http://x").pathname, "/dashboard");
+    const setCookie = decodeURIComponent(res.headers.get("set-cookie") ?? "");
+    const stored = JSON.parse(Buffer.from(setCookie.split("base64-")[1].split(";")[0], "base64url").toString());
+    assert.equal(stored.refresh_token, "r2", "redirect dropped the refreshed session");
+  });
+});
+
+describe("middleware coverage", () => {
+  // Server components can't save a refreshed session; only middleware can.
+  // Any auth-reading route it skips (incl. prefetches) burns the refresh token.
+  it("runs on every auth-reading area, prefetches included", async () => {
+    const { config } = await import("../middleware.ts");
+    const matchers = config.matcher as unknown[];
+    for (const area of ["/dashboard/:path*", "/admin/:path*", "/brand/:path*", "/login"]) {
+      assert.ok(matchers.includes(area), `${area} must be a plain matcher (no prefetch exclusion)`);
+    }
   });
 });

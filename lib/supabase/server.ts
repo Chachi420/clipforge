@@ -32,9 +32,17 @@ export function createClient() {
         setAll: (
           toSet: { name: string; value: string; options?: CookieOptions }[]
         ) => {
-          toSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options)
-          );
+          // Server components can't write cookies. Without this catch the
+          // throw escapes getUser() and a signed-in user reads as signed out.
+          // Middleware refreshes first on every route that reads auth, so
+          // nothing is lost here.
+          try {
+            toSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            );
+          } catch {
+            /* render-time call: middleware owns the refresh */
+          }
         },
       },
     }

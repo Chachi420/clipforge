@@ -9,7 +9,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
-import { PLATFORM_LABELS, type Platform, type PayoutMethod } from "./types";
+import { BIO_CHECK_COOLDOWN_SECONDS, PLATFORM_LABELS, type Platform, type PayoutMethod } from "./types";
+import { cleanHandle, ilikeExact } from "./handle";
+import { alreadyOwnedMessage, isUniqueViolation, verifiedByAnotherUser } from "./account-ownership";
 import {
   extractYouTubeVideoId,
   resolveVideoOwner,
@@ -405,62 +407,131 @@ async function setDefaultPaymentMethod__impl(id: string) {
   revalidatePath("/dashboard/payments");
 }
 
-async function connectSocialAccount__impl(platform: Platform, handle: string) {
-  const { supabase, userId } = await authed();
-  const h = handle.trim().replace(/^@/, "");
-  if (!h) throw new Error("Enter your handle.");
-  // Never un-verify an already-verified account: re-adding it is a no-op error.
-  const { data: existing } = await supabase
+type OwnAccount = { id: string; verified: boolean; verification_code: string };
+
+/** The user's own row for this handle, if any. Case-insensitive: rows saved
+ *  before handles were lowercased keep their casing ("@Buttiememes"). */
+async function findOwnAccount(supabase: any, userId: string, platform: Platform, handle: string): Promise<OwnAccount | undefined> {
+  const { data, error } = await supabase
     .from("social_accounts")
-    .select("id, verified")
+    .select("id, verified, verification_code")
     .eq("user_id", userId)
     .eq("platform", platform)
-    .eq("handle", `@${h}`)
-    .maybeSingle();
-  if ((existing as any)?.verified) {
-    throw new Error("This account is already connected and verified.");
-  }
-  const code = makeVerificationCode();
-  const { data: acct, error } = await supabase.from("social_accounts").upsert(
-    {
-      user_id: userId,
-      platform,
-      handle: `@${h}`,
-      verified: false,
-      verification_code: code,
-      // (Re)starts the 3-minute gate for the automated bio check.
-      verification_requested_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id,platform,handle" }
-  ).select("id").single();
+    .ilike("handle", ilikeExact(handle))
+    .order("verified", { ascending: false })
+    .limit(1);
   if (error) throw new Error(error.message);
-  revalidatePath("/dashboard/accounts");
+  return (data ?? [])[0];
+}
 
-  // Email the admin one-click verify/reject links (best-effort).
+/** Email the admin one-click verify/reject links (best-effort). */
+async function notifyAdminOfNewAccount(supabase: any, userId: string, acct: { id: string; platform: Platform; handle: string; code: string }) {
   try {
-    const { data: prof } = await supabase
-      .from("profiles")
-      .select("display_name")
-      .eq("id", userId)
-      .single();
+    const { data: prof } = await supabase.from("profiles").select("display_name").eq("id", userId).single();
     const { notifyAccountVerification } = await import("./admin-email");
     await notifyAccountVerification({
-      id: (acct as any)?.id as string,
-      platform: String(platform),
-      handle: `@${h}`,
-      code,
-      clipperName: (prof as any)?.display_name ?? "A clipper",
+      id: acct.id,
+      platform: String(acct.platform),
+      handle: acct.handle,
+      code: acct.code,
+      clipperName: (prof as { display_name?: string } | null)?.display_name ?? "A clipper",
     });
   } catch {
     /* admin email is best-effort; the account is already saved */
   }
+}
 
+async function connectSocialAccount__impl(platform: Platform, handle: string) {
+  const { supabase, userId } = await authed();
+  const h = cleanHandle(platform, handle);
+  const existing = await findOwnAccount(supabase, userId, platform, h);
+  // Never un-verify an already-verified account: re-adding it is a no-op error.
+  if (existing?.verified) throw new Error("This account is already connected and verified.");
+  // Re-adding a pending account keeps its code: the clipper may already have
+  // put it in their bio, and a new one would silently stop matching.
+  if (existing) return { verificationCode: existing.verification_code };
+
+  const code = makeVerificationCode();
+  const { data: acct, error } = await supabase.from("social_accounts").insert({
+    user_id: userId,
+    platform,
+    handle: h,
+    verified: false,
+    verification_code: code,
+    // Starts the 3-minute gate for the automated bio check.
+    verification_requested_at: new Date().toISOString(),
+  }).select("id").single();
+  if (isUniqueViolation(error)) {
+    // A double click inserted it a moment ago: answer with that row's code.
+    const raced = await findOwnAccount(supabase, userId, platform, h);
+    if (raced) return { verificationCode: raced.verification_code };
+  }
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/accounts");
+  await notifyAdminOfNewAccount(supabase, userId, { id: (acct as { id: string }).id, platform, handle: h, code });
   return { verificationCode: code };
 }
 
 export type VerifyResult =
   | { ok: true }
   | { ok: false; reason: string; manual?: boolean; waiting?: boolean; waitSeconds?: number };
+
+let warnedNoCooldownColumn = false;
+
+/**
+ * Server-side cooldown for the automated bio check: one per
+ * BIO_CHECK_COOLDOWN_SECONDS per account. The claim is one atomic update, so
+ * double clicks and parallel website/Discord presses run a single check.
+ * Returns the reply to send when the check must not run now, else undefined.
+ */
+async function bioCheckBlocked(id: string, userId: string, code: string): Promise<VerifyResult | undefined> {
+  const db = verificationDb();
+  const cooldownMs = BIO_CHECK_COOLDOWN_SECONDS * 1000;
+  const cutoff = new Date(Date.now() - cooldownMs).toISOString();
+  const { data, error } = await db
+    .from("social_accounts")
+    .update({ bio_checked_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", userId)
+    .or(`bio_checked_at.is.null,bio_checked_at.lt.${cutoff}`)
+    .select("id");
+  if (error) {
+    // Only a missing column (migration 034 not run yet) lets the check run
+    // without a cooldown; any other error must not open up paid checks.
+    const missingColumn = error.code === "42703" || error.code === "PGRST204";
+    if (!missingColumn) return { ok: false, reason: "Verification is busy right now. Please try again in a minute." };
+    if (!warnedNoCooldownColumn) console.error("[verify] bio check cooldown off: run migration 034");
+    warnedNoCooldownColumn = true;
+    return undefined;
+  }
+  if ((data ?? []).length > 0) return undefined;
+  const { data: row } = await db.from("social_accounts").select("bio_checked_at").eq("id", id).maybeSingle();
+  const last = (row as { bio_checked_at: string | null } | null)?.bio_checked_at;
+  const leftMs = last ? cooldownMs - (Date.now() - new Date(last).getTime()) : cooldownMs;
+  const waitSeconds = Math.max(1, Math.ceil(leftMs / 1000));
+  return { ok: false, waiting: true, waitSeconds, reason: `Checking again in ${waitSeconds}s. Keep ${code} in your bio.` };
+}
+
+/** Mark the account verified. Migration 034's unique index refuses a second
+ *  owner if two verifications of one handle race past the earlier check. */
+async function markVerified(
+  id: string,
+  userId: string,
+  handle: string,
+  found: { follower_count: number; platform_user_id: string }
+): Promise<VerifyResult> {
+  const { error } = await verificationDb()
+    .from("social_accounts")
+    .update({ verified: true, verified_at: new Date().toISOString(), ...found })
+    .eq("id", id)
+    .eq("user_id", userId);
+  if (isUniqueViolation(error)) return { ok: false, manual: true, reason: alreadyOwnedMessage(handle) };
+  if (error) return { ok: false, reason: error.message };
+  revalidatePath("/dashboard/accounts");
+  return { ok: true };
+}
+
+type PendingAccount = { platform: Platform; handle: string; verification_code: string; verification_requested_at: string | null };
 
 /**
  * Verify a social account with the bio-code bot.
@@ -471,19 +542,22 @@ export type VerifyResult =
  */
 async function verifySocialAccount__impl(id: string): Promise<VerifyResult> {
   const { supabase, userId } = await authed();
-  const { data: acct } = await supabase
+  const { data } = await supabase
     .from("social_accounts")
     .select("id, platform, handle, verification_code, verified, verification_requested_at")
     .eq("id", id)
     .eq("user_id", userId)
     .single();
-  if (!acct) return { ok: false, reason: "Account not found." };
-  if (acct.verified) return { ok: true };
+  if (!data) return { ok: false, reason: "Account not found." };
+  if (data.verified) return { ok: true };
+  const acct = data as PendingAccount;
 
-  if (acct.platform === "instagram") {
-    return verifyInstagramAccount(supabase, userId, id, acct as any);
+  // One account, one owner: whoever could edit the bio may have since lost it.
+  // Checked before the paid bio check, so a taken handle costs nothing.
+  if (await verifiedByAnotherUser(verificationDb(), acct.platform, acct.handle, userId)) {
+    return { ok: false, manual: true, reason: alreadyOwnedMessage(acct.handle) };
   }
-
+  if (acct.platform === "instagram") return verifyInstagramAccount(userId, id, acct);
   if (acct.platform !== "youtube") {
     return {
       ok: false,
@@ -493,36 +567,24 @@ async function verifySocialAccount__impl(id: string): Promise<VerifyResult> {
     };
   }
 
+  // YouTube API calls spend a daily quota, so they get the same cooldown.
+  const blocked = await bioCheckBlocked(id, userId, acct.verification_code);
+  if (blocked) return blocked;
   const result = await verifyYouTubeAccount(acct.handle, acct.verification_code);
   if (!result.ok) return { ok: false, reason: result.reason };
-
-  const { error } = await verificationDb()
-    .from("social_accounts")
-    .update({
-      verified: true,
-      verified_at: new Date().toISOString(),
-      follower_count: result.channel.subscribers,
-      platform_user_id: result.channel.channelId,
-    })
-    .eq("id", id)
-    .eq("user_id", userId);
-  if (error) return { ok: false, reason: error.message };
-  revalidatePath("/dashboard/accounts");
-  return { ok: true };
+  return markVerified(id, userId, acct.handle, {
+    follower_count: result.channel.subscribers,
+    platform_user_id: result.channel.channelId,
+  });
 }
 
 /**
  * Instagram bio-code verification via Apify.
  * The check only runs once the code has been issued for BIO_CHECK_WAIT_MS —
- * the clipper needs time to actually add it to their bio, and the gate
- * bounds Apify spend on instant re-clicks.
+ * the clipper needs time to actually add it to their bio — and then at most
+ * once per cooldown, since each check is a paid Apify run.
  */
-async function verifyInstagramAccount(
-  supabase: any,
-  userId: string,
-  id: string,
-  acct: { handle: string; verification_code: string; verification_requested_at: string | null }
-): Promise<VerifyResult> {
+async function verifyInstagramAccount(userId: string, id: string, acct: PendingAccount): Promise<VerifyResult> {
   const requestedAt = acct.verification_requested_at
     ? new Date(acct.verification_requested_at).getTime()
     : 0;
@@ -537,6 +599,9 @@ async function verifyInstagramAccount(
     };
   }
 
+  const blocked = await bioCheckBlocked(id, userId, acct.verification_code);
+  if (blocked) return blocked;
+
   const { fetchInstagramProfile } = await import("./apify");
   const profile = await fetchInstagramProfile(acct.handle);
   if (!profile || profile.bio === null) {
@@ -546,26 +611,16 @@ async function verifyInstagramAccount(
         "Couldn't read the Instagram bio right now. Keep the code in your bio and try again in a minute — if it keeps failing, the account will be picked up by manual review.",
     };
   }
-  if (!profile.bio.toLowerCase().includes(String(acct.verification_code).toLowerCase())) {
+  if (!profile.bio.toLowerCase().includes(acct.verification_code.toLowerCase())) {
     return {
       ok: false,
       reason: `The code ${acct.verification_code} wasn't found in the Instagram bio for ${acct.handle}. Add it to your bio and try again.`,
     };
   }
-  const followers = profile.followers ?? 0;
-  const { error } = await verificationDb()
-    .from("social_accounts")
-    .update({
-      verified: true,
-      verified_at: new Date().toISOString(),
-      follower_count: followers,
-      platform_user_id: profile.username ?? acct.handle,
-    })
-    .eq("id", id)
-    .eq("user_id", userId);
-  if (error) return { ok: false, reason: error.message };
-  revalidatePath("/dashboard/accounts");
-  return { ok: true };
+  return markVerified(id, userId, acct.handle, {
+    follower_count: profile.followers ?? 0,
+    platform_user_id: profile.username ?? acct.handle,
+  });
 }
 
 async function removeSocialAccount__impl(id: string) {
