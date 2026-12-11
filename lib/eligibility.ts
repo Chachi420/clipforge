@@ -6,7 +6,6 @@ import { requireBrand } from "./brand-actions";
 import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import type { CampaignInvite, RateTier, EligibilityType } from "./types";
 
 /** Rate tiers for a brand-owned campaign. Exported so the edit form can preload them. */
@@ -246,10 +245,11 @@ async function checkEligibility(
 }
 
 /**
- * Join a campaign. Enforces eligibility — throws a human-readable error
- * when the clipper doesn't qualify. Safe to call repeatedly (upsert).
+ * Add the signed-in clipper to a campaign. Enforces eligibility — throws a
+ * human-readable error when the clipper doesn't qualify. Safe to call
+ * repeatedly (upsert). Doesn't revalidate: the two actions below decide.
  */
-async function joinCampaign__impl(campaignId: string): Promise<void> {
+async function addMember(campaignId: string): Promise<void> {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Please sign in to join this campaign.");
@@ -277,7 +277,11 @@ async function joinCampaign__impl(campaignId: string): Promise<void> {
     .eq("campaign_id", campaignId)
     .eq("clipper_id", user.id)
     .eq("status", "pending");
+}
 
+/** Join and re-render the dashboard in the same response (campaign page, Discord bot). */
+async function joinCampaign__impl(campaignId: string): Promise<void> {
+  await addMember(campaignId);
   revalidatePath("/dashboard", "layout");
 }
 
@@ -340,16 +344,10 @@ export async function joinCampaign(...args: Parameters<typeof joinCampaign__impl
 }
 
 /**
- * Join, then land on the campaign page with its welcome card. One round
- * trip: the redirect renders the destination, instead of re-rendering the
- * page the join started from underneath the open overlay.
+ * Join without re-rendering anything in the response, so the campaign overlay
+ * can confirm straight away. The caller refreshes the router afterwards (in
+ * the background), which also clears the client's router cache.
  */
-async function joinCampaignAndOpen__impl(campaignId: string, slug: string): Promise<void> {
-  if (typeof slug !== "string" || slug.length === 0 || slug.length > 200) throw new Error("Unknown campaign.");
-  await joinCampaign__impl(campaignId);
-  redirect(`/dashboard/campaigns/${encodeURIComponent(slug)}?joined=1`);
-}
-
-export async function joinCampaignAndOpen(...args: Parameters<typeof joinCampaignAndOpen__impl>) {
-  return attempt(() => joinCampaignAndOpen__impl(...args));
+export async function joinCampaignInPlace(campaignId: string) {
+  return attempt(() => addMember(campaignId));
 }

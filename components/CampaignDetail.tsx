@@ -11,7 +11,6 @@ import { CAMPAIGN_STATUS_LABELS, PAYOUT_METHOD_LABELS, type Bounty, type Campaig
 import { formatCompact, formatMoney } from "@/lib/format";
 import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
 import CampaignResources from "@/components/CampaignResources";
-import JoinedWelcome from "@/components/JoinedWelcome";
 import { call } from "@/lib/action-result";
 
 /** "Need 5K followers — your biggest verified account has 2.1K…" */
@@ -33,12 +32,10 @@ function statusTone(status: Campaign["status"]) {
 }
 
 export default function CampaignDetail({
-  campaign, bounties, clips, cycles, eligibility, justJoined = false,
+  campaign, bounties, clips, cycles, eligibility,
 }: {
   campaign: Campaign; bounties: Bounty[]; clips: Clip[]; cycles: PayoutCycle[];
   eligibility?: EligibilityCheck | null;
-  /** Arrived from the overlay's join redirect: open with the welcome card. */
-  justJoined?: boolean;
 }) {
   const [showUpload, setShowUpload] = useState(false);
   const [bountyQuery, setBountyQuery] = useState("");
@@ -46,7 +43,6 @@ export default function CampaignDetail({
   const [joining, setJoining] = useState(false);
   const [joined, setJoined] = useState(!!campaign.isJoined);
   const [joinError, setJoinError] = useState<string | null>(null);
-  const [showWelcome, setShowWelcome] = useState(justJoined);
   const [copied, setCopied] = useState(false);
 
   async function handleJoin() {
@@ -55,18 +51,11 @@ export default function CampaignDetail({
     try {
       await call(joinCampaign(campaign.id));
       setJoined(true);
-      setShowWelcome(true);
     } catch (e: any) {
       setJoinError(e.message ?? "Could not join campaign.");
     } finally {
       setJoining(false);
     }
-  }
-
-  function dismissWelcome() {
-    setShowWelcome(false);
-    // Drop ?joined=1 so a refresh doesn't bring the card back.
-    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
   }
 
   async function copyLink() {
@@ -125,9 +114,6 @@ export default function CampaignDetail({
             </span>
           )}
         </div>
-        {showWelcome && joined && (
-          <JoinedWelcome campaign={campaign} onUpload={() => setShowUpload(true)} onDismiss={dismissWelcome} />
-        )}
         {eligibility && !eligibility.eligible && !joined && (
           <p role="alert" className="rounded-card border border-status-warning/25 bg-status-warning/10 px-4 py-3 text-sm text-ink">
             {missingMessage(eligibility)}{" "}

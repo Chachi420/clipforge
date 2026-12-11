@@ -1,11 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowUpRight, Eye, Users } from "lucide-react";
+import { ArrowUpRight, Check, Eye, Users, X } from "lucide-react";
 import { ProgressBar } from "./ui";
 import { PlatformChips, chipCls } from "./campaign-meta";
 import { paidProgress, type CampaignOverview } from "@/lib/campaign-overview-math";
-import { joinCampaignAndOpen } from "@/lib/eligibility";
+import { joinCampaignInPlace } from "@/lib/eligibility";
+import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 import { call } from "@/lib/action-result";
 import { formatCompact, formatMoney } from "@/lib/format";
 import type { Campaign } from "@/lib/types";
@@ -76,8 +78,7 @@ export function TopEarners({ overview, ended }: { overview: OverviewState; ended
   );
 }
 
-/** Joins and redirects to the campaign page (welcome card), so the button stays busy on success. */
-function JoinButton({ campaign }: { campaign: Campaign }) {
+function JoinButton({ campaignId, onJoined }: { campaignId: string; onJoined: () => void }) {
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,9 +86,11 @@ function JoinButton({ campaign }: { campaign: Campaign }) {
     setJoining(true);
     setError(null);
     try {
-      await call(joinCampaignAndOpen(campaign.id, campaign.slug));
+      await call(joinCampaignInPlace(campaignId));
+      onJoined();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not join campaign.");
+    } finally {
       setJoining(false);
     }
   }
@@ -134,16 +137,66 @@ export function PublicJoin({ campaign, ended, href }: { campaign: Campaign; ende
   );
 }
 
+/** Pops in above "Open campaign" right after joining: confirms it, then says where clips go. */
+function JoinedNotice({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <div role="status" className="rise relative mb-3 rounded-card border border-status-success/30 bg-status-success/[0.08] p-3 pr-12 text-sm">
+      <p className="flex items-center gap-2 font-semibold text-ink">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-status-success text-white" aria-hidden>
+          <Check size={12} />
+        </span>
+        Joined successfully!
+      </p>
+      <p className="mt-1 leading-relaxed text-ink-soft">
+        Open the campaign to read the brief and upload your clips, or submit them in our{" "}
+        <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline underline-offset-2">
+          Discord
+        </a>{" "}
+        with <code className="rounded bg-ink/[0.06] px-1 py-0.5 text-xs">/submit</code>.
+      </p>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss"
+        className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-ink/5 hover:text-ink"
+      >
+        <X size={14} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
 /** Ended → none · joined → open · private → apply · paused → none · else join. */
 export function PrimaryAction({ campaign, ended }: { campaign: Campaign; ended: boolean }) {
   const [showPrivate, setShowPrivate] = useState(false);
+  // Set on join, before the background refresh brings campaign.isJoined back as true.
+  const [joinedHere, setJoinedHere] = useState(false);
+  const [showNotice, setShowNotice] = useState(false);
+  const openRef = useRef<HTMLAnchorElement>(null);
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+
+  // The Join button is gone after joining: move keyboard focus to its replacement.
+  useEffect(() => {
+    if (joinedHere) openRef.current?.focus();
+  }, [joinedHere]);
+
+  function handleJoined() {
+    setJoinedHere(true);
+    setShowNotice(true);
+    // Sync the list behind the overlay (and the router cache) without blocking the notice.
+    startTransition(() => router.refresh());
+  }
 
   if (ended) return <p className={quietCls}>Campaign ended</p>;
-  if (campaign.isJoined) {
+  if (campaign.isJoined || joinedHere) {
     return (
-      <Link href={`/dashboard/campaigns/${campaign.slug}`} className={primaryCls}>
-        Open campaign <ArrowUpRight size={15} aria-hidden />
-      </Link>
+      <>
+        {showNotice && <JoinedNotice onDismiss={() => setShowNotice(false)} />}
+        <Link ref={openRef} href={`/dashboard/campaigns/${campaign.slug}`} className={primaryCls}>
+          Open campaign <ArrowUpRight size={15} aria-hidden />
+        </Link>
+      </>
     );
   }
   if (campaign.status === "private") {
@@ -161,5 +214,5 @@ export function PrimaryAction({ campaign, ended }: { campaign: Campaign; ended: 
     );
   }
   if (campaign.status !== "active") return <p className={quietCls}>Not accepting new clippers right now</p>;
-  return <JoinButton campaign={campaign} />;
+  return <JoinButton campaignId={campaign.id} onJoined={handleJoined} />;
 }
