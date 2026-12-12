@@ -14,12 +14,16 @@ function walk(dir: string): string[] {
   });
 }
 
+/** Elements that render a <button>. Add a component here when it wraps one
+ *  (ContentRequirementsSection's Chip does). */
+const BUTTONS = ["button", "Button", "Chip"];
+
 /** <Field> blocks whose first focusable control is a button. */
 function buttonFields(source: string): number[] {
   const lines: number[] = [];
   for (const m of source.matchAll(/<Field\b[^>]*>([\s\S]*?)<\/Field>/g)) {
-    const first = m[1].match(/<(button|Button|input|select|textarea)\b/);
-    if (first && /^(button|Button)$/.test(first[1])) {
+    const first = m[1].match(new RegExp(`<(${[...BUTTONS, "input", "select", "textarea"].join("|")})\\b`));
+    if (first && BUTTONS.includes(first[1])) {
       lines.push(source.slice(0, m.index).split("\n").length);
     }
   }
@@ -29,6 +33,7 @@ function buttonFields(source: string): number[] {
 describe("<Field> never wraps a button group", () => {
   it("finds the pattern it guards against", () => {
     assert.deepEqual(buttonFields(`<Field label="x">\n<div>{a.map(() => <button />)}</div></Field>`), [1]);
+    assert.deepEqual(buttonFields(`<Field label="x"><div>{a.map(() => <Chip />)}</div></Field>`), [1]);
     assert.deepEqual(buttonFields(`<Field label="x"><input /><Button>Go</Button></Field>`), []);
   });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Field } from "@/components/ui";
+import { Field, FieldGroup } from "@/components/ui";
 import { PROMO_FORMATS } from "@/lib/content-options";
 import type { ResourceLink } from "@/lib/types";
 import ResourceLinksEditor from "./ResourceLinksEditor";
@@ -88,7 +88,7 @@ export default function ContentRequirementsSection({
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="space-y-5">
-          <Field label="Promotion format">
+          <FieldGroup label="Promotion format">
             <div className="flex flex-wrap gap-2">
               {PROMO_FORMATS.map((f) => (
                 <Chip
@@ -100,9 +100,9 @@ export default function ContentRequirementsSection({
                 </Chip>
               ))}
             </div>
-          </Field>
+          </FieldGroup>
 
-          <Field label="Aspect ratio">
+          <FieldGroup label="Aspect ratio">
             <div className="flex flex-wrap gap-2">
               {ASPECT_RATIOS.map((r) => (
                 <Chip
@@ -114,7 +114,7 @@ export default function ContentRequirementsSection({
                 </Chip>
               ))}
             </div>
-          </Field>
+          </FieldGroup>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
             <Field label="Min length (sec)">
