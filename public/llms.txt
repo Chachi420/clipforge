@@ -40,3 +40,8 @@ Brands run clipping campaigns: they set a budget cap and a per-view rate, fund t
 - Blog: https://wondeed.com/blog
 - Docs: https://wondeed.com/docs
 - Contact: https://wondeed.com/contact
+
+## Plain-text versions
+
+- Pricing facts: https://wondeed.com/pricing.md
+- All docs and guides in one file: https://wondeed.com/llms-full.txt

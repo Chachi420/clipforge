@@ -26,6 +26,7 @@ function walk(dir: string): string[] {
 const PUBLIC_DIRS = ["faq", "clip", "brands", "pricing", "trust", "policies", "campaigns", "onboard", "contact", "docs", "blog"];
 const PUBLIC_FILES = [
   "public/llms.txt",
+  "public/pricing.md",
   "app/page.tsx",
   "lib/docs-articles.tsx",
   "lib/blog-posts.tsx",
