@@ -34,7 +34,7 @@ export function HomeHero({ clips = [] }: { clips?: ShowcaseClip[] }) {
           style={{ animationDelay: "160ms" }}
         >
           Brands post campaigns with a per-view rate. You clip, post, and earn per
-          verified view — payouts on request via UPI, PayPal or crypto.
+          verified view — payouts on request via UPI or crypto.
         </p>
         <div
           className="rise mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center"
@@ -308,7 +308,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "When do I actually get paid?",
-    a: "Whenever you ask, once you have at least $10. Your verified views convert to earnings at the campaign's published rate, and after review the money is sent to your UPI, PayPal or crypto wallet within 24 hours.",
+    a: "Whenever you ask, once you have at least $10. Your verified views convert to earnings at the campaign's published rate, and after review the money is sent to your UPI or crypto wallet within 24 hours.",
   },
   {
     q: "How are views verified?",

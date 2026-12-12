@@ -19,7 +19,7 @@ export const revalidate = 300;
 
 const SEO_TITLE = "Get Paid to Clip — Earn Per View | Wondeed";
 const SEO_DESCRIPTION =
-  "Get paid per verified view. Clip brand campaigns or run banners on TikTok, Reels and Shorts. Free to join, no following needed. Paid via UPI, PayPal or crypto.";
+  "Get paid per verified view. Clip brand campaigns or run banners on TikTok, Reels and Shorts. Free to join, no following needed. Paid via UPI or crypto.";
 
 export const metadata: Metadata = {
   title: SEO_TITLE,
@@ -48,7 +48,7 @@ const STEPS = [
   {
     n: "03",
     title: "Add your payout method",
-    body: "UPI, PayPal, or crypto (USDC / USDT). Add it once and every payout goes there.",
+    body: "UPI or crypto (USDC / USDT). Add it once and every payout goes there.",
   },
   {
     n: "04",
@@ -60,14 +60,14 @@ const STEPS = [
 const FAQ_ITEMS = [
   { q: "Is joining free?", a: "Yes. No sign-up fee, no subscription. Wondeed takes a platform fee from campaign payouts (set per campaign, standard rate 20%) and you keep the rest of the published rate." },
   { q: "How much can I earn?", a: "Each campaign sets its own rate per 100K verified views, and you see it before you join. At an example rate of $40 per 100K, a clip with 100K verified views earns $40 before the platform fee." },
-  { q: "When do I get paid?", a: "Whenever you like, once you have at least $10. Request a payout from your dashboard, our team reviews it, and the money goes to your UPI, PayPal, or crypto wallet within 24 hours." },
+  { q: "When do I get paid?", a: "Whenever you like, once you have at least $10. Request a payout from your dashboard, our team reviews it, and the money goes to your UPI or crypto wallet within 24 hours." },
   { q: "What counts as a verified view?", a: "Views read directly from the platform, on a clip our team has approved. Every payout request is reviewed before money is sent, and fake views don't earn." },
   { q: "Can I do both banner promotion and content clipping?", a: "Yes. If a campaign offers both formats, you can run both on the same page or on different pages." },
   { q: "Do I need to join the Discord?", a: "Yes. You need to link your Discord account and join the Wondeed server before you can post clips. It's also where new campaigns are announced and where you can ask the team and other clippers for help." },
   { q: "Do I need to mark banner posts as ads?", a: "Yes. Banner promotions are paid brand placements, so use your platform's paid partnership or ad label. It keeps your page safe and the brand happy." },
 ];
 
-const TRUST_ROW = ["Free to join", "No following needed", "UPI, PayPal or crypto"];
+const TRUST_ROW = ["Free to join", "No following needed", "UPI or crypto"];
 
 export default async function ClipLanding() {
   const liveCount = (await getPublicCampaigns()).filter(isJoinable).length;

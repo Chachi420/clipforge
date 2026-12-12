@@ -10,7 +10,7 @@ export const HOW_IT_WORKS = [
   { title: "Payout Calculation", body: "Payrate-based campaigns pay a flat rate per view. Pot-style campaigns split a fixed pot proportionally by each clipper's share of total views." },
   { title: "Minimum View Requirements", body: "Per-post minimums (e.g. 1,000 views per post) and total minimums (e.g. 25,000 combined views) decide which clips qualify." },
   { title: "Payout Timeline", body: "Payouts are not instant. Every cycle goes through a review step to verify post quality before money moves." },
-  { title: "Payment Method", body: "You are paid only via the campaign's specified method (PayPal or crypto). Payments sent to valid details cannot be re-sent." },
+  { title: "Payment Method", body: "You are paid only via the campaign's specified method (UPI or crypto). Payments sent to valid details cannot be re-sent." },
   { title: "View Tracking", body: "Tracking begins when you submit a post. Views are rescanned roughly every 12 hours until the campaign ends. YouTube counts engaged views, not impressions." },
 ];
 

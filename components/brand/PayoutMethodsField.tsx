@@ -1,5 +1,4 @@
 "use client";
-import { Field } from "@/components/ui";
 import { PAYOUT_METHOD_LABELS, type PayoutMethod } from "@/lib/types";
 import { PAYOUT_METHODS } from "@/lib/campaign-payout-methods";
 
@@ -15,7 +14,12 @@ export default function PayoutMethodsField({ value, onChange }: PayoutMethodsFie
   }
 
   return (
-    <Field label="Payout methods (to clippers)">
+    // A fieldset, not <Field>: Field is a <label>, and a label around buttons
+    // makes a tap on the heading toggle the first one.
+    <fieldset>
+      <legend className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ink-faint">
+        Payout methods (to clippers)
+      </legend>
       <div className="flex flex-wrap gap-2">
         {PAYOUT_METHODS.map((m) => (
           <button
@@ -33,6 +37,6 @@ export default function PayoutMethodsField({ value, onChange }: PayoutMethodsFie
           </button>
         ))}
       </div>
-    </Field>
+    </fieldset>
   );
 }

@@ -132,16 +132,18 @@ const FACTS: Fact[] = [
         : null,
   },
   {
-    name: "payouts go by UPI, PayPal, or USDT/USDC on Ethereum only",
+    name: "payouts go by UPI or USDT/USDC on Ethereum only (no PayPal)",
     evidence: () => {
       assert.match(
         read("lib/types.ts"),
-        /export type PayoutMethod = "paypal" \| "usdt_eth" \| "usdc_eth" \| "upi";/
+        /export type PayoutMethod = "upi" \| "usdt_eth" \| "usdc_eth";/
       );
     },
     contradicts: (line) =>
-      /bitcoin|\bBTC\b|bank transfer|wire transfer|venmo|cash app|\bTRC-?20\b|\bSOL\b/i.test(line) &&
-      !/does not pay|doesn['’]t pay|not supported/i.test(line)
+      /paypal|bitcoin|\bBTC\b|bank transfer|wire transfer|venmo|cash app|\bTRC-?20\b|\bSOL\b/i.test(line) &&
+      !/does not pay|doesn['’]t pay|not supported/i.test(line) &&
+      // A competitor's cell in components/ComparisonTable.tsx describes them, not us.
+      !/^(clipaffiliates|whop|vyro): /.test(line)
         ? "offers a payout method the code doesn't support"
         : null,
   },

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
 import { markPayoutPaid, rejectPayoutRequest, type PendingPayout } from "@/lib/admin-actions";
-import { PAYOUT_METHOD_LABELS } from "@/lib/types";
+import { payoutMethodLabel } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
 import { call } from "@/lib/action-result";
 
@@ -91,7 +91,7 @@ export default function PayoutsClient({ initial }: { initial: PendingPayout[] })
                 <td className="px-4 py-3">
                   {p.method ? (
                     <Badge tone="blue">
-                      {PAYOUT_METHOD_LABELS[p.method as keyof typeof PAYOUT_METHOD_LABELS] ?? p.method}
+                      {payoutMethodLabel(p.method)}
                     </Badge>
                   ) : (
                     <span className="text-xs text-ink-faint">Not set</span>

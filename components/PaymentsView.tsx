@@ -5,15 +5,14 @@ import { Download, Plus, Trash2 } from "lucide-react";
 import Header from "@/components/Header";
 import { Badge, Button, Card, Dialog, EmptyState, Field, NightCard, Stat, inputCls } from "@/components/ui";
 import { addPaymentMethod, deletePaymentMethod, setDefaultPaymentMethod } from "@/lib/actions";
-import { PAYOUT_METHOD_LABELS, type PaymentMethodRow, type PayoutCycle, type PayoutMethod } from "@/lib/types";
+import { PAYOUT_METHOD_LABELS, payoutMethodLabel, type PaymentMethodRow, type PayoutCycle, type PayoutMethod } from "@/lib/types";
+import { PAYOUT_METHODS } from "@/lib/campaign-payout-methods";
 import { formatMoney } from "@/lib/format";
 import { call } from "@/lib/action-result";
 
 const STATUS_LABEL: Record<PayoutCycle["status"], string> = {
   live: "Live", pending_review: "Pending", awaiting_mark_paid: "Awaiting admin Mark Paid", paid: "Paid",
 };
-
-const METHOD_OPTIONS: PayoutMethod[] = ["paypal", "upi", "usdt_eth", "usdc_eth"];
 
 export default function PaymentsView({
   cycles, methods,
@@ -22,7 +21,7 @@ export default function PaymentsView({
 }) {
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
-  const [mType, setMType] = useState<PayoutMethod>("paypal");
+  const [mType, setMType] = useState<PayoutMethod>("upi");
   const [mId, setMId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +119,7 @@ export default function PaymentsView({
           {methods.length === 0 ? (
             <EmptyState
               title="No payment methods yet"
-              body="Add one to receive payouts — UPI, PayPal or crypto (USDT/USDC on Ethereum)."
+              body="Add one to receive payouts — UPI or crypto (USDT/USDC on Ethereum)."
             />
           ) : (
             <div className="space-y-2">
@@ -128,7 +127,7 @@ export default function PaymentsView({
                 <div key={m.id} className="flex items-center justify-between gap-3 rounded-card border border-line/10 p-4">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 font-semibold text-ink">
-                      {PAYOUT_METHOD_LABELS[m.type]}
+                      {payoutMethodLabel(m.type)}
                       {m.isDefault && <Badge tone="default">Default</Badge>}
                     </div>
                     <div className="mt-0.5 truncate font-mono text-xs text-ink-faint">{m.masked}</div>
@@ -228,17 +227,17 @@ export default function PaymentsView({
           <div className="space-y-4">
             <Field label="Method">
               <select className={inputCls} value={mType} onChange={(e) => setMType(e.target.value as PayoutMethod)}>
-                {METHOD_OPTIONS.map((o) => (
+                {PAYOUT_METHODS.map((o) => (
                   <option key={o} value={o}>{PAYOUT_METHOD_LABELS[o]}</option>
                 ))}
               </select>
             </Field>
-            <Field label={mType === "paypal" ? "PayPal email" : mType === "upi" ? "UPI ID" : "Wallet address (Ethereum)"}>
+            <Field label={mType === "upi" ? "UPI ID" : "Wallet address (Ethereum)"}>
               <input
                 className={inputCls}
                 value={mId}
                 onChange={(e) => setMId(e.target.value)}
-                placeholder={mType === "paypal" ? "you@example.com" : mType === "upi" ? "name@upi" : "0x…"}
+                placeholder={mType === "upi" ? "name@upi" : "0x…"}
               />
             </Field>
             {error && <p className="rounded-md bg-status-error/10 px-3 py-2 text-sm text-status-error">{error}</p>}

@@ -49,7 +49,7 @@ const ROWS: Row[] = [
   },
   {
     label: "Clipper payout methods",
-    wondeed: { text: "PayPal, crypto", tone: "neutral" },
+    wondeed: { text: "UPI, crypto", tone: "neutral" },
     clipaffiliates: { text: "Crypto", tone: "neutral" },
     whop: { text: "Varies", tone: "neutral" },
     vyro: { text: "Stripe, PayPal", tone: "good" },

@@ -89,7 +89,7 @@ async function checkPrivatePagesNoindex() {
 
 async function checkOldUrlsRedirect() {
   // Third-party reviews link these; a 404 throws their links away.
-  for (const path of ["/terms", "/privacy", "/clippers"]) {
+  for (const path of ["/terms", "/privacy", "/clippers", "/blog/get-paid-for-clipping-upi-paypal-crypto"]) {
     const { res } = await get(path, { redirect: "manual" });
     const ok = res.status >= 300 && res.status < 400;
     record(ok, `old URL ${path} redirects`, `HTTP ${res.status} ${res.headers.get("location") ?? ""}`.trim());

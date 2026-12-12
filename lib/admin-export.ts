@@ -5,7 +5,7 @@
  * Server-only (service-role database access). Called from the admin-only
  * route app/admin/export/route.ts, which checks the admin session first.
  *
- * Privacy: payout identifiers (UPI IDs, PayPal emails, wallet addresses)
+ * Privacy: payout identifiers (UPI IDs, wallet addresses)
  * are never selected from the database — the workbook only says whether a
  * payout method is set up and of which type(s).
  */
@@ -185,7 +185,7 @@ export function buildExportSheets(data: ExportData): Sheet<any>[] {
     ["Callback requests", callbackRows.length],
     ["Social accounts connected", accountRows.length],
     ["Exported at", new Date()],
-    ["Note", "Payout identifiers (UPI IDs, PayPal emails, wallets) are intentionally not included."],
+    ["Note", "Payout identifiers (UPI IDs, wallets) are intentionally not included."],
   ];
 
   return [

@@ -99,7 +99,6 @@ export default function TopupDialog({
           <Field label="Method">
             <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value)} disabled={recorded}>
               <option value="">Not specified</option>
-              <option value="paypal">PayPal</option>
               <option value="crypto">Crypto</option>
               <option value="wire">Wire</option>
             </select>

@@ -66,7 +66,7 @@ export default function TopupRequestForm() {
             maxLength={120}
             value={reference}
             onChange={(e) => setReference(e.target.value)}
-            placeholder="e.g. wire ref, PayPal txn id"
+            placeholder="e.g. wire ref, crypto txn hash"
           />
         </Field>
       </div>

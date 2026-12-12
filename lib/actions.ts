@@ -12,6 +12,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
 import { PLATFORM_LABELS, type Platform, type PayoutMethod } from "./types";
+import { isPayoutMethod } from "./campaign-payout-methods";
 import { cleanHandle, ilikeExact } from "./handle";
 import { isUniqueViolation } from "./account-ownership";
 import { verifyPendingAccount, type PendingAccount, type VerifyResult } from "./verification";
@@ -348,13 +349,12 @@ export async function joinCampaign(campaignId: string) {
 
 async function addPaymentMethod__impl(type: PayoutMethod, identifier: string) {
   const { supabase, userId } = await authed();
+  // The type comes from the client (form or Discord): PayPal is no longer paid.
+  if (!isPayoutMethod(type)) throw new Error("Wondeed pays by UPI or crypto (USDT/USDC on Ethereum).");
   const id = identifier.trim();
   if (!id) throw new Error("Enter your payment identifier.");
   if (type === "upi" && !id.includes("@")) {
     throw new Error("Enter a valid UPI ID (e.g. name@upi).");
-  }
-  if (type === "paypal" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id)) {
-    throw new Error("Enter a valid PayPal email.");
   }
   // USDT/USDC on Ethereum: payouts go to this exact string, so reject typos
   // and wrong-chain addresses before money is sent to them.

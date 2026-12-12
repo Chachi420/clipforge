@@ -57,7 +57,7 @@ Without Supabase env vars the app runs in **demo mode** against a built-in datas
 
 1. View-tracking worker (platform APIs, 12h cadence, fraud heuristics).
 2. Cycle engine (close cycles → snapshot → compute estimates).
-3. Admin "Mark Paid" queue + PayPal / crypto payout execution.
+3. Admin "Mark Paid" queue + UPI / crypto payout execution.
 4. Brand-side dashboard (campaign creation, analytics, clipper applications).
 
 See `../clipping-rebuild/RESEARCH_NOTES.md` (workspace) for the full teardown.

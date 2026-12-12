@@ -11,12 +11,12 @@ values
    1000,25000,46,'2026-10-03','budget','payrate',5,
    'Botting and fake engagement is not allowed, in any capacity. Keep posts public until payment is received.'),
   ('clix-and-lacy','Clix & Lacy','active','per_view','Gaming',
-   '{tiktok,instagram,youtube,x}','paypal',100,
+   '{tiktok,instagram,youtube,x}','upi',100,
    '{"tiktok":100,"instagram":100,"youtube":100,"x":100}',
    1000,100000,46,'2026-09-20','deadline','payrate',null,
    'Follow campaign requirements. Do not hide engagement metrics.'),
   ('rumble','Rumble','active','pot','Sports',
-   '{tiktok,instagram,youtube,x}','paypal',0,null,
+   '{tiktok,instagram,youtube,x}','upi',0,null,
    1000,5000,28,'2026-09-10','budget','pot',null,
    'Pot-style payout: earnings are a proportional share of total campaign views.')
 on conflict (slug) do nothing;
