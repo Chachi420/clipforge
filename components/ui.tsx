@@ -147,12 +147,26 @@ export function Dialog({ title, subtitle, onClose, children, wide }: {
   );
 }
 
+const fieldLabelCls = "mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ink-faint";
+
+/** A labelled single control (input, select, textarea). */
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ink-faint">{label}</span>
+      <span className={fieldLabelCls}>{label}</span>
       {children}
     </label>
+  );
+}
+
+/** A labelled group of buttons (chips, segmented choices). Not a <label>:
+ *  that would make a tap on the heading press the first button (#47). */
+export function FieldGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <fieldset>
+      <legend className={fieldLabelCls}>{label}</legend>
+      {children}
+    </fieldset>
   );
 }
 

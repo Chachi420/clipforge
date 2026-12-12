@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Copy, Plus } from "lucide-react";
 import Header from "@/components/Header";
-import { Badge, Button, Card, Dialog, EmptyState, Field, PlatformDot, inputCls } from "@/components/ui";
+import { Badge, Button, Card, Dialog, EmptyState, Field, FieldGroup, PlatformDot, inputCls } from "@/components/ui";
 import { connectSocialAccount, removeSocialAccount, verifySocialAccount } from "@/lib/actions";
 import type { VerifyResult } from "@/lib/actions";
 import { BIO_CHECK_COOLDOWN_SECONDS, CONNECTABLE_PLATFORMS, PLATFORM_LABELS, type Platform, type SocialAccount } from "@/lib/types";
@@ -229,7 +229,7 @@ export default function AccountsView({ initial }: { initial: SocialAccount[] }) 
       {showAdd && (
         <Dialog title="Connect account" subtitle="You'll get a verification code for its bio" onClose={() => setShowAdd(false)}>
           <div className="space-y-4">
-            <Field label="Platform">
+            <FieldGroup label="Platform">
               <div className="flex flex-wrap gap-2">
                 {CONNECTABLE_PLATFORMS.map((p) => (
                   <button key={p} onClick={() => setPlatform(p)}
@@ -238,7 +238,7 @@ export default function AccountsView({ initial }: { initial: SocialAccount[] }) 
                   </button>
                 ))}
               </div>
-            </Field>
+            </FieldGroup>
             <Field label="Handle">
               <input className={inputCls} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@yourhandle" />
             </Field>

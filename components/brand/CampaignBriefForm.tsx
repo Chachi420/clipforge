@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Field, inputCls } from "@/components/ui";
+import { Button, Card, Field, FieldGroup, inputCls } from "@/components/ui";
 import { createCampaignBrief, type CampaignBriefInput } from "@/lib/brand-actions";
 import { PLATFORM_LABELS, type Platform, type PayoutMethod } from "@/lib/types";
 import PayoutMethodsField from "./PayoutMethodsField";
@@ -135,7 +135,7 @@ export default function CampaignBriefForm() {
           <PayoutMethodsField value={payoutMethods} onChange={setPayoutMethods} />
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <Field label="Campaign type">
+            <FieldGroup label="Campaign type">
               <div className="flex flex-wrap gap-2">
                 {TYPES.map((t) => (
                   <button
@@ -152,9 +152,9 @@ export default function CampaignBriefForm() {
                   </button>
                 ))}
               </div>
-            </Field>
+            </FieldGroup>
 
-            <Field label="Platforms">
+            <FieldGroup label="Platforms">
               <div className="flex flex-wrap gap-2">
                 {PLATFORMS.map((p) => (
                   <button
@@ -172,7 +172,7 @@ export default function CampaignBriefForm() {
                   </button>
                 ))}
               </div>
-            </Field>
+            </FieldGroup>
           </div>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -203,7 +203,7 @@ export default function CampaignBriefForm() {
 
         {/* Timing & rules */}
         <Card className="space-y-5 p-6">
-          <Field label="Campaign ends by">
+          <FieldGroup label="Campaign ends by">
             <div className="flex gap-2">
               {(["deadline", "budget"] as const).map((m) => (
                 <button
@@ -220,7 +220,7 @@ export default function CampaignBriefForm() {
                 </button>
               ))}
             </div>
-          </Field>
+          </FieldGroup>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
             <Field label="Days left">
