@@ -153,6 +153,14 @@ function resourceLinksError(message: string): string {
     : message;
 }
 
+/** Settings save errors in plain words. The database (migration 021) only
+ *  lets a live campaign lower its view minimums. */
+function settingsSaveError(message: string): string {
+  return /view minimums can only be lowered/.test(message)
+    ? "This campaign is live, so view minimums can only be lowered, not raised. Nothing was saved."
+    : resourceLinksError(message);
+}
+
 /** Sales-led brief: creates the campaign as status='pending' for admin review. */
 async function createCampaignBrief__impl(input: CampaignBriefInput) {
   const { supabase, brandId } = await requireBrand();
@@ -361,7 +369,7 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
       delete update.resource_links;
       ({ error } = Object.keys(update).length > 0 ? await supabase.from("campaigns").update(update).eq("id", id) : { error: null });
     }
-    if (error) throw new Error(resourceLinksError(error.message));
+    if (error) throw new Error(settingsSaveError(error.message));
   }
   // Replace rate tiers wholesale (simplest correct semantics for an edit form).
   if (patch.rateTiers !== undefined) {

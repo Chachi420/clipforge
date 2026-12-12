@@ -24,7 +24,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
   const [name, setName] = useState(campaign.name);
   const [coverUrl, setCoverUrl] = useState(campaign.coverUrl ?? "");
   const [ratePer100k, setRatePer100k] = useState(String(campaign.ratePer100k));
-  const rateLocked = campaign.status !== "pending";
+  const isLive = campaign.status !== "pending";
   const [budgetCap, setBudgetCap] = useState(campaign.budgetCap ? String(campaign.budgetCap) : "");
   const [minViewsPerPost, setMinViewsPerPost] = useState(String(campaign.minViewsPerPost));
   const [minViewsTotal, setMinViewsTotal] = useState(String(campaign.minViewsTotal));
@@ -89,6 +89,17 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       setBusy(false);
       return setMessage({ tone: "err", text: "Pick at least one payout method." });
     }
+    // A live campaign's view minimums can only go down (migration 021).
+    if (
+      isLive &&
+      (Number(minViewsPerPost) > campaign.minViewsPerPost || Number(minViewsTotal) > campaign.minViewsTotal)
+    ) {
+      setBusy(false);
+      return setMessage({
+        tone: "err",
+        text: `This campaign is live, so view minimums can only be lowered: at most ${campaign.minViewsPerPost} per post and ${campaign.minViewsTotal} total.`,
+      });
+    }
     const patch: CampaignSettingsPatch = {
       name,
       // Only sent when changed, so unrelated edits never touch cover_url.
@@ -96,7 +107,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       // The database locks the rate once a campaign is approved (migration
       // 021), so a live campaign never sends it: one rate edit would fail the
       // whole save.
-      ...(rateLocked ? {} : { ratePer100k: Number(ratePer100k) }),
+      ...(isLive ? {} : { ratePer100k: Number(ratePer100k) }),
       budgetCap: budgetCap.trim() === "" ? null : Number(budgetCap),
       minViewsPerPost: Number(minViewsPerPost),
       minViewsTotal: Number(minViewsTotal),
@@ -147,18 +158,18 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
         <div>
           <Field label="Rate per 100K views (USD)">
             <input
-              className={rateLocked ? `${inputCls} cursor-not-allowed opacity-60` : inputCls}
+              className={isLive ? `${inputCls} cursor-not-allowed opacity-60` : inputCls}
               type="number"
               min="0.01"
               step="0.01"
               value={ratePer100k}
               onChange={(e) => setRatePer100k(e.target.value)}
-              readOnly={rateLocked}
-              aria-describedby={rateLocked ? "rate-locked-note" : undefined}
+              readOnly={isLive}
+              aria-describedby={isLive ? "rate-locked-note" : undefined}
               required
             />
           </Field>
-          {rateLocked && (
+          {isLive && (
             <p id="rate-locked-note" className="mt-1.5 text-xs text-ink-faint">
               Locked after approval: clippers joined at this rate. Contact the team to change it.
             </p>
@@ -181,6 +192,8 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
             type="number"
             min="0"
             step="1"
+            max={isLive ? campaign.minViewsPerPost : undefined}
+            aria-describedby={isLive ? "min-views-note" : undefined}
             value={minViewsPerPost}
             onChange={(e) => setMinViewsPerPost(e.target.value)}
           />
@@ -191,10 +204,17 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
             type="number"
             min="0"
             step="1"
+            max={isLive ? campaign.minViewsTotal : undefined}
+            aria-describedby={isLive ? "min-views-note" : undefined}
             value={minViewsTotal}
             onChange={(e) => setMinViewsTotal(e.target.value)}
           />
         </Field>
+        {isLive && (
+          <p id="min-views-note" className="-mt-3 text-xs text-ink-faint sm:col-span-2">
+            Live campaign: view minimums can only be lowered, since clippers joined under the current ones.
+          </p>
+        )}
         <Field label="Category">
           <input className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)} />
         </Field>
