@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Field, FieldGroup, inputCls } from "@/components/ui";
+import { Button, Card, Field, FieldGroup, inputCls, chipStateCls } from "@/components/ui";
 import { createCampaignBrief, type CampaignBriefInput } from "@/lib/brand-actions";
 import { CONNECTABLE_PLATFORMS, PLATFORM_LABELS, type Platform, type PayoutMethod } from "@/lib/types";
 import PayoutMethodsField from "./PayoutMethodsField";
@@ -142,11 +142,7 @@ export default function CampaignBriefForm() {
                     key={t.value}
                     type="button"
                     onClick={() => setType(t.value)}
-                    className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${
-                      type === t.value
-                        ? "border-electric-deep/60 bg-electric/20 text-ink"
-                        : "border-line/10 bg-surface text-ink-soft hover:text-ink"
-                    }`}
+                    className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${chipStateCls(type === t.value)}`}
                   >
                     {t.label}
                   </button>
@@ -162,11 +158,7 @@ export default function CampaignBriefForm() {
                     type="button"
                     onClick={() => togglePlatform(p)}
                     aria-pressed={platforms.includes(p)}
-                    className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${
-                      platforms.includes(p)
-                        ? "border-electric-deep/60 bg-electric/20 text-ink"
-                        : "border-line/10 bg-surface text-ink-soft hover:text-ink"
-                    }`}
+                    className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${chipStateCls(platforms.includes(p))}`}
                   >
                     {PLATFORM_LABELS[p]}
                   </button>
@@ -210,11 +202,7 @@ export default function CampaignBriefForm() {
                   key={m}
                   type="button"
                   onClick={() => setDurationMode(m)}
-                  className={`flex-1 rounded-xl border px-4 py-2 text-sm font-semibold transition ${
-                    durationMode === m
-                      ? "border-electric-deep/60 bg-electric/20 text-ink"
-                      : "border-line/10 bg-surface text-ink-soft hover:text-ink"
-                  }`}
+                  className={`flex-1 rounded-xl border px-4 py-2 text-sm font-semibold transition ${chipStateCls(durationMode === m)}`}
                 >
                   {m === "deadline" ? "Deadline" : "Budget runs out"}
                 </button>

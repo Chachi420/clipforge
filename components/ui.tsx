@@ -149,6 +149,14 @@ export function Dialog({ title, subtitle, onClose, children, wide }: {
 
 const fieldLabelCls = "mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ink-faint";
 
+/** Colours for a toggle chip. Selected is solid ink, like the eligibility
+ *  cards, so it reads clearly in dark mode (a 20% tint did not). */
+export function chipStateCls(selected: boolean): string {
+  return selected
+    ? "border-ink bg-ink text-paper"
+    : "border-line/10 bg-surface text-ink-soft hover:text-ink";
+}
+
 /** A labelled single control (input, select, textarea). */
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
