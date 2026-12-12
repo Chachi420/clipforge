@@ -588,6 +588,101 @@ export const BLOG_POSTS: BlogPost[] = [
       </>
     ),
   },
+  {
+    slug: "is-wondeed-legit",
+    title: "Is Wondeed Legit? How It Works and How You Get Paid",
+    category: "Getting Started",
+    readTime: "5 min read",
+    published: "2026-12-12",
+    excerpt:
+      "What Wondeed checks before money moves, how payouts work, what's still limited, and how to check any clipping platform before you put time into it.",
+    content: (
+      <>
+        <p className={p}>
+          <strong className="text-ink">Short answer:</strong> Wondeed is a real clipping
+          marketplace: brands fund campaigns, clippers post short videos about them, and
+          clippers are paid per verified view. It&apos;s free to join, you can request a
+          payout from $10, and the team sends it by UPI, PayPal or crypto within 24 hours.
+          It is also a young platform with a small number of live campaigns, so read the
+          limits below too.
+        </p>
+        <h2 className={h2}>Corrections to older reviews</h2>
+        <p className={p}>
+          Some review sites describe Wondeed using our own outdated pages. Here is what is
+          true today:
+        </p>
+        <ul className={ul}>
+          <li>
+            <strong className="text-ink">No follower minimum.</strong> Wondeed itself doesn&apos;t
+            require any following. An individual campaign can set its own requirement, and
+            it shows on the campaign.
+          </li>
+          <li>
+            <strong className="text-ink">Payouts are on request, not on a schedule.</strong>{" "}
+            Once you have $10 you can ask for it, and it is sent within 24 hours.
+          </li>
+          <li>
+            <strong className="text-ink">X clips can&apos;t earn yet.</strong> Wondeed pays for
+            TikTok, Instagram and YouTube clips.
+          </li>
+        </ul>
+        <h2 className={h2}>What Wondeed checks before money moves</h2>
+        <ul className={ul}>
+          <li>
+            <strong className="text-ink">Brand campaigns are reviewed.</strong> A new
+            campaign starts as pending and only goes live after our team approves the brief.
+          </li>
+          <li>
+            <strong className="text-ink">Funding is shown.</strong> A campaign card shows a
+            Verified funds badge when its brand has deposited money with Wondeed.
+          </li>
+          <li>
+            <strong className="text-ink">Clippers prove they own their accounts.</strong> You
+            put a one-time code in your bio and a bot checks it. Clips from unverified
+            accounts are rejected.
+          </li>
+          <li>
+            <strong className="text-ink">Views come from the platform.</strong> YouTube views
+            come from YouTube&apos;s official API, and Instagram and TikTok views are read from
+            the public post. Nothing is self-reported.
+          </li>
+          <li>
+            <strong className="text-ink">People review clips and payouts.</strong> Our team
+            approves every clip before its views count and reviews every payout request.
+            Bought or botted views are removed.
+          </li>
+        </ul>
+        <h2 className={h2}>How you get paid</h2>
+        <p className={p}>
+          Save a payout method (a UPI ID, a PayPal email, or an Ethereum address for USDT or
+          USDC), reach $10, and press Request payout. You get a notification when it&apos;s
+          marked as paid. The{" "}
+          <a className="underline" href="/blog/get-paid-for-clipping-upi-paypal-crypto">payout guide</a>{" "}
+          has the full steps and what can delay a payout.
+        </p>
+        <h2 className={h2}>What&apos;s still limited</h2>
+        <ul className={ul}>
+          <li>Wondeed is new, and few campaigns run at once. Check the live list before you plan around it.</li>
+          <li>Only YouTube has an official stats API. Instagram and TikTok numbers depend on reading the public post, so a private or deleted post can&apos;t be counted.</li>
+          <li>The standard fee is 20%, higher than some other platforms. Our <a className="underline" href="/blog/wondeed-vs-content-rewards-vs-vyro">comparison</a> shows where others are cheaper.</li>
+        </ul>
+        <h2 className={h2}>How to check any clipping platform</h2>
+        <ul className={ul}>
+          <li>It should never charge you to join or to receive a payout you earned.</li>
+          <li>It should say how views are counted and who checks them.</li>
+          <li>It should publish its payout minimum, methods and timing before you sign up.</li>
+          <li>It should have terms you can read and a way to raise a complaint.</li>
+          <li>Start small: post a few clips and request your first payout before you invest hours.</li>
+        </ul>
+        <p className={p}>
+          Wondeed&apos;s <a className="underline" href="/policies/clipper-terms">clipper terms</a>,{" "}
+          <a className="underline" href="/policies/privacy-policy">privacy policy</a> and{" "}
+          <a className="underline" href="/policies/grievance-officer">grievance page</a> are
+          public. For anything else, write to support@wondeed.com or ask in our Discord.
+        </p>
+      </>
+    ),
+  },
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {
