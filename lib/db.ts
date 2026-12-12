@@ -4,6 +4,7 @@
 import { cache } from "react";
 import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
+import { bestVerifiedFollowers, hiddenFrom } from "./campaign-visibility";
 import * as mock from "./mock";
 import type {
   AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, PaymentMethodRow,
@@ -37,6 +38,7 @@ export function toCampaign(row: any, joinedIds?: Set<string>): Campaign {
     eligibilityType: (row.eligibility_type as EligibilityType) ?? "open",
     minFollowers: row.min_followers ?? undefined,
     minAvgViews: row.min_avg_views ?? undefined,
+    visibilityMinFollowers: row.visibility_min_followers ?? null,
     promoFormats: row.promo_formats ?? ["video"],
     aspectRatios: row.aspect_ratios ?? ["9:16"],
     minDurationSec: row.min_duration_sec ?? null,
@@ -118,7 +120,20 @@ export async function getCampaigns(userId?: string): Promise<Campaign[]> {
     const { data: m } = await supabase.from("campaign_members").select("campaign_id").eq("user_id", userId);
     joined = new Set((m ?? []).map((r: any) => r.campaign_id));
   }
-  return (data ?? []).map((r) => toCampaign(r, joined));
+  const campaigns = (data ?? []).map((r) => toCampaign(r, joined));
+  if (!userId) return campaigns;
+  const best = await followersOrZero(supabase, userId);
+  return campaigns.filter((c) => !hiddenFrom(c, best, Boolean(c.isJoined)));
+}
+
+/** Best verified follower count; 0 on a failed read, so gated campaigns stay hidden. */
+async function followersOrZero(supabase: { from: (table: string) => any }, userId: string): Promise<number> {
+  try {
+    return await bestVerifiedFollowers(supabase, userId);
+  } catch (e) {
+    console.error("[db] follower count failed:", userId, e);
+    return 0;
+  }
 }
 
 /**
@@ -158,7 +173,12 @@ export async function getCampaign(slug: string, userId?: string, includePending 
     const { data: m } = await supabase.from("campaign_members").select("campaign_id").eq("user_id", userId);
     joined = new Set((m ?? []).map((r: any) => r.campaign_id));
   }
-  return toCampaign(data, joined);
+  const campaign = toCampaign(data, joined);
+  // Brand/admin previews (includePending) see everything; clippers get the follower rule.
+  if (userId && !includePending && hiddenFrom(campaign, await followersOrZero(supabase, userId), Boolean(campaign.isJoined))) {
+    return null;
+  }
+  return campaign;
 }
 
 export async function getBounties(campaignId: string): Promise<Bounty[]> {

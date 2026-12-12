@@ -7,6 +7,7 @@ import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
 import { revalidatePath } from "next/cache";
 import type { CampaignInvite, RateTier, EligibilityType } from "./types";
+import { bestVerifiedFollowers, hiddenFrom } from "./campaign-visibility";
 
 /** Rate tiers for a brand-owned campaign. Exported so the edit form can preload them. */
 export async function getCampaignRateTiers(campaignId: string): Promise<RateTier[]> {
@@ -159,7 +160,7 @@ async function checkEligibility(
 
   const { data: campaign } = await supabase
     .from("campaigns")
-    .select("id, status, days_left, eligibility_type, min_followers, min_avg_views")
+    .select("id, status, days_left, eligibility_type, min_followers, min_avg_views, visibility_min_followers")
     .eq("id", campaignId)
     .single();
   if (!campaign) return { eligible: false, reason: "Campaign not found." };
@@ -169,6 +170,18 @@ async function checkEligibility(
   }
   if ((campaign as any).status !== "active" && (campaign as any).status !== "private") {
     return { eligible: false, reason: "This campaign isn't accepting new clippers right now." };
+  }
+
+  // A campaign hidden from this clipper by the follower rule can't be joined by link either.
+  const visibilityMin = (campaign as any).visibility_min_followers as number | null;
+  if (
+    visibilityMin &&
+    hiddenFrom({ visibilityMinFollowers: visibilityMin }, await bestVerifiedFollowers(supabase, userId), false)
+  ) {
+    return {
+      eligible: false,
+      reason: `This campaign is only open to clippers with ${visibilityMin.toLocaleString()}+ followers on a verified account.`,
+    };
   }
 
   // Private campaigns are invite-only whatever their eligibility type says.

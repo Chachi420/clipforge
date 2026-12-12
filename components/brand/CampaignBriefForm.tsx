@@ -6,7 +6,12 @@ import { createCampaignBrief, type CampaignBriefInput } from "@/lib/brand-action
 import { CONNECTABLE_PLATFORMS, PLATFORM_LABELS, type Platform, type PayoutMethod } from "@/lib/types";
 import PayoutMethodsField from "./PayoutMethodsField";
 import { DEFAULT_PAYOUT_METHODS } from "@/lib/campaign-payout-methods";
-import EligibilitySection, { emptyEligibility, type EligibilityState } from "./EligibilitySection";
+import EligibilitySection, {
+  emptyEligibility,
+  visibilityError,
+  visibilityValue,
+  type EligibilityState,
+} from "./EligibilitySection";
 import CoverUrlField from "./CoverUrlField";
 import ContentRequirementsSection, { emptyContentRequirements, type ContentRequirementsState } from "./ContentRequirementsSection";
 import { call } from "@/lib/action-result";
@@ -54,6 +59,8 @@ export default function CampaignBriefForm() {
     if (payoutMethods.length === 0) return setError("Pick at least one payout method.");
     if (eligibility.type === "followers" && !(Number(eligibility.minFollowers) > 0))
       return setError("Set a minimum follower count.");
+    const visibilityProblem = visibilityError(eligibility);
+    if (visibilityProblem) return setError(visibilityProblem);
     if (eligibility.type === "engagement" && !(Number(eligibility.minAvgViews) > 0))
       return setError("Set a minimum average view count.");
     if (content.promoFormats.length === 0)
@@ -83,6 +90,7 @@ export default function CampaignBriefForm() {
         minFollowers: eligibility.type === "followers" ? Number(eligibility.minFollowers) : null,
         minAvgViews: eligibility.type === "engagement" ? Number(eligibility.minAvgViews) : null,
         rateTiers: eligibility.rateTiers,
+        visibilityMinFollowers: visibilityValue(eligibility),
         promoFormats: content.promoFormats,
         aspectRatios: content.aspectRatios.length > 0 ? content.aspectRatios : ["9:16"],
         minDurationSec: content.minDurationSec.trim() === "" ? null : Number(content.minDurationSec) || null,

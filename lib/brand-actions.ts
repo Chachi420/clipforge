@@ -13,6 +13,7 @@ import { insertNotificationInternal } from "./admin-internal";
 import { CONNECTABLE_PLATFORMS, type Platform, type PayoutMethod, type EligibilityType, type RateTier, type ResourceLink } from "./types";
 import { cleanResourceLinks } from "./resource-links";
 import { cleanPayoutMethods, payoutMethodColumns } from "./campaign-payout-methods";
+import { cleanVisibilityMinFollowers } from "./campaign-visibility";
 import { brandSpend, campaignSpend } from "./brand-spend";
 
 /** A campaign can only ask for platforms clippers can post from. */
@@ -133,6 +134,8 @@ export interface CampaignBriefInput {
   eligibilityType?: EligibilityType;
   minFollowers?: number | null;
   minAvgViews?: number | null;
+  /** Only clippers with this many verified followers see the campaign; null = everyone. */
+  visibilityMinFollowers?: number | null;
   rateTiers?: RateTier[];
   promoFormats?: string[];
   aspectRatios?: string[];
@@ -207,6 +210,10 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
       eligibility_type: input.eligibilityType ?? "open",
       min_followers: input.minFollowers ?? null,
       min_avg_views: input.minAvgViews ?? null,
+      // Only sent when the rule is on, so campaigns without it never touch the column.
+      ...(input.visibilityMinFollowers != null
+        ? { visibility_min_followers: cleanVisibilityMinFollowers(input.visibilityMinFollowers) }
+        : {}),
       promo_formats: input.promoFormats ?? ["video"],
       aspect_ratios: input.aspectRatios ?? ["9:16"],
       min_duration_sec: input.minDurationSec ?? null,
@@ -290,6 +297,7 @@ export interface CampaignSettingsPatch {
   eligibilityType?: EligibilityType;
   minFollowers?: number | null;
   minAvgViews?: number | null;
+  visibilityMinFollowers?: number | null;
   rateTiers?: RateTier[];
   promoFormats?: string[];
   aspectRatios?: string[];
@@ -341,6 +349,8 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
     update.min_followers = patch.minFollowers == null ? null : Math.max(0, Math.floor(patch.minFollowers));
   if (patch.minAvgViews !== undefined)
     update.min_avg_views = patch.minAvgViews == null ? null : Math.max(0, Math.floor(patch.minAvgViews));
+  if (patch.visibilityMinFollowers !== undefined)
+    update.visibility_min_followers = cleanVisibilityMinFollowers(patch.visibilityMinFollowers);
   if (patch.promoFormats !== undefined) {
     if (patch.promoFormats.length === 0) throw new Error("Pick at least one promotion format.");
     update.promo_formats = patch.promoFormats;
