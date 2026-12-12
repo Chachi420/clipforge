@@ -6,7 +6,7 @@ import { JsonLd, faqPageSchema } from "@/components/JsonLd";
 import { FaqGroup } from "./FaqGroup";
 
 export const metadata: Metadata = {
-  title: "FAQ — Wondeed",
+  title: "Wondeed FAQ: Payouts, Views and Fees",
   description:
     "Straight answers about how Wondeed works — for clippers and brands. Verification, payouts, pricing, and view tracking.",
   alternates: { canonical: "/faq" },

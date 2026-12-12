@@ -22,6 +22,7 @@ export function organizationSchema() {
     "@type": "Organization",
     name: "Wondeed",
     url: SITE_URL,
+    logo: `${SITE_URL}/apple-icon`,
     description:
       "Wondeed is a pay-per-view clipping marketplace. Brands run clipping campaigns; clippers post clips and earn per verified view.",
   };
@@ -45,5 +46,41 @@ export function faqPageSchema(items: { q: string; a: string }[]) {
       name: it.q,
       acceptedAnswer: { "@type": "Answer", text: it.a },
     })),
+  };
+}
+
+/** `path` of each crumb is site-relative, home first. */
+export function breadcrumbSchema(crumbs: { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((c, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: c.name,
+      item: `${SITE_URL}${c.path}`,
+    })),
+  };
+}
+
+export function blogPostingSchema(post: {
+  slug: string;
+  title: string;
+  excerpt: string;
+  published: string;
+  updated?: string;
+}) {
+  const organization = { "@type": "Organization", name: "Wondeed", url: SITE_URL };
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    description: post.excerpt,
+    url: `${SITE_URL}/blog/${post.slug}`,
+    mainEntityOfPage: `${SITE_URL}/blog/${post.slug}`,
+    datePublished: post.published,
+    dateModified: post.updated ?? post.published,
+    author: organization,
+    publisher: organization,
   };
 }

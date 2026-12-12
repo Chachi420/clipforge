@@ -9,6 +9,8 @@ export type DocsArticle = {
   slug: string;
   section: string;
   title: string;
+  /** Meta description: the article's answer in one or two sentences. */
+  description: string;
   body: ReactNode;
 };
 
@@ -64,6 +66,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "welcome",
     section: "Getting Started",
     title: "Welcome to Wondeed",
+    description: "Wondeed is a pay-per-view clipping marketplace: brands run campaigns, clippers post short videos and earn for every verified view.",
     body: (
       <>
         <p className={p}>
@@ -106,6 +109,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "quickstart",
     section: "Getting Started",
     title: "Quickstart: first payout",
+    description: "How to get your first Wondeed payout: sign up, verify one social account, join a campaign, post and submit a clip, and add a payout method.",
     body: (
       <>
         <p className={p}>
@@ -149,6 +153,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "connecting-verifying",
     section: "Accounts",
     title: "Connecting & verifying accounts",
+    description: "Verify a TikTok, Instagram or YouTube account on Wondeed by putting a unique code in your bio. There is no follower minimum.",
     body: (
       <>
         <p className={p}>
@@ -193,6 +198,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "browsing-campaigns",
     section: "Campaigns",
     title: "Browsing & joining campaigns",
+    description: "How to find and join a Wondeed campaign: the rate per 100K views, accepted platforms, view thresholds and rules on each campaign card.",
     body: (
       <>
         <p className={p}>
@@ -240,6 +246,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "submit-a-clip",
     section: "Clips",
     title: "Submit a clip",
+    description: "How to submit a clip on Wondeed: post it from a verified account, paste the link within 24 hours, and wait for our team to approve it.",
     body: (
       <>
         <p className={p}>
@@ -249,6 +256,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <h2 className={h2}>The submission flow</h2>
         <ol className={ol}>
           <li>Post your clip on the platform, from one of your verified accounts.</li>
+          <li>Submit it within 24 hours of posting. Older posts are held for review and don&apos;t earn until an admin approves them.</li>
           <li>Copy the post&apos;s URL (the share link from the app works).</li>
           <li>
             In the dashboard, open the campaign and paste the URL into the submit box.
@@ -278,6 +286,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "tracking-views",
     section: "Clips",
     title: "Tracking & view verification",
+    description: "How Wondeed counts views: clips are re-scanned about once a day, from YouTube's official API or the public Instagram or TikTok post.",
     body: (
       <>
         <p className={p}>
@@ -320,12 +329,13 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "campaign-rules",
     section: "Rules",
     title: "Campaign rules",
+    description: "The rules for every Wondeed campaign: which clips and accounts qualify, what counts as a verified view, and what gets an account banned.",
     body: (
       <>
         <p className={p}>
-          These rules apply to every campaign on Wondeed. Break them and the
-          system enforces itself — most violations are caught automatically,
-          and the rest go to manual review.
+          These rules apply to every campaign on Wondeed. Links from
+          unverified accounts are rejected automatically, and our team reviews every
+          clip before it can earn.
         </p>
         <h2 className={h2}>Your clips</h2>
         <ul className={ul}>
@@ -364,7 +374,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <ul className={ul}>
           <li>
             Only genuine, organically served views count. Bought, botted, or
-            otherwise fake engagement is stripped out — and faking it can get
+            otherwise fake engagement doesn&apos;t earn, and faking it can get
             your account banned.
           </li>
           <li>
@@ -395,6 +405,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "payouts",
     section: "Payments",
     title: "How payouts work",
+    description: "Request a Wondeed payout any time you have at least $10. We review it and send the money within 24 hours by UPI, PayPal, USDC or USDT.",
     body: (
       <>
         <p className={p}>
@@ -437,6 +448,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "teams",
     section: "Teams",
     title: "Teams",
+    description: "Teams let clippers organize under a captain who shares what is working. Joining a team is optional and never reduces your pay.",
     body: (
       <>
         <p className={p}>
@@ -465,6 +477,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "settings",
     section: "Settings",
     title: "Profile & public page",
+    description: "How to update your Wondeed profile details, your public clipper page and your session from the Settings page.",
     body: (
       <>
         <p className={p}>

@@ -7,7 +7,7 @@ import { Reveal } from "@/components/motion";
 import { ClipWall } from "@/components/showcase";
 
 export const metadata: Metadata = {
-  title: "Wondeed for Brands — Pay Per Verified View",
+  title: "Clipping Campaigns for Brands: Pay Per View | Wondeed",
   description:
     "Run clipping campaigns and pay only for verified views. Set your rate, cap your budget, and track every clip on a live dashboard.",
   alternates: { canonical: "/brands" },

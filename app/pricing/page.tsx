@@ -8,9 +8,9 @@ import { Card, Stat } from "@/components/ui";
 import { Reveal } from "@/components/motion";
 
 export const metadata: Metadata = {
-  title: "Pricing — Wondeed",
+  title: "Wondeed Pricing: 20% Fee, No Subscription",
   description:
-    "How Wondeed pricing works: brands fund campaigns, clippers earn per verified view, and the platform take is agreed per campaign. No subscriptions, no hidden fees.",
+    "Wondeed's standard fee is 20%, agreed per campaign. No subscription or setup cost. Clippers join free and can request a payout from $10.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -74,9 +74,9 @@ export default function PricingPage() {
             when views do.
           </Reveal>
           <Reveal immediate as="p" className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-ink-soft md:text-lg">
-            Brands pay for verified views. Clippers earn for producing them. Wondeed
-            keeps a standard cut for running the marketplace. That&apos;s the entire
-            pricing model.
+            Wondeed&apos;s standard fee is 20%, agreed per campaign, with no subscription
+            or setup cost. On a campaign paying $40 per 100K verified views, the clipper
+            receives $32. Clippers join free and can request a payout from $10.
           </Reveal>
         </section>
 

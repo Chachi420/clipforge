@@ -7,7 +7,7 @@ import { Card } from "@/components/ui";
 import { Reveal } from "@/components/motion";
 
 export const metadata: Metadata = {
-  title: "Trust & Safety — Wondeed",
+  title: "Wondeed Trust & Safety: How Views and Payouts Work",
   description:
     "How Wondeed keeps views honest and money safe: verified accounts, views read from the platform, admin clip review, and reviewed payouts.",
   alternates: { canonical: "/trust" },

@@ -7,6 +7,9 @@ export type BlogPost = {
   title: string;
   category: BlogCategory;
   readTime: string;
+  /** Real dates from git history (YYYY-MM-DD). Change `updated` only when the facts or advice change. */
+  published: string;
+  updated?: string;
   excerpt: string;
   content: ReactNode;
 };
@@ -28,6 +31,8 @@ export const BLOG_POSTS: BlogPost[] = [
     title: "How to Become a Clipper (and Get Your First Payout)",
     category: "Getting Started",
     readTime: "6 min read",
+    published: "2026-10-08",
+    updated: "2026-12-12",
     excerpt:
       "What clipping actually is, the six-step path from sign-up to payout, and why you don't need a big following — or even a computer — to start.",
     content: (
@@ -112,6 +117,7 @@ export const BLOG_POSTS: BlogPost[] = [
     title: "How Much Do Clippers Actually Make?",
     category: "Earnings",
     readTime: "7 min read",
+    published: "2026-10-08",
     excerpt:
       "Real industry rate ranges per 100K views, how minimum view thresholds and bounties work, and an honest look at the timeline to your first real payout.",
     content: (
@@ -198,6 +204,7 @@ export const BLOG_POSTS: BlogPost[] = [
     title: "The Best Editing Tools for Clippers (Most Are Free)",
     category: "Tools",
     readTime: "5 min read",
+    published: "2026-10-08",
     excerpt:
       "CapCut, DaVinci Resolve, InShot, and Premiere compared honestly — plus the three things that actually make clips earn, regardless of which app you use.",
     content: (
@@ -277,6 +284,8 @@ export const BLOG_POSTS: BlogPost[] = [
     title: "The TikTok Clipper's Playbook",
     category: "Platform Guides",
     readTime: "6 min read",
+    published: "2026-10-08",
+    updated: "2026-12-10",
     excerpt:
       "Why TikTok is the highest-upside platform for clippers, how posting cadence and sounds work, and the one rule that protects your payout.",
     content: (
