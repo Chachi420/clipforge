@@ -683,6 +683,107 @@ export const BLOG_POSTS: BlogPost[] = [
       </>
     ),
   },
+  {
+    slug: "what-a-clipping-campaign-costs",
+    title: "What a Clipping Campaign Costs (and How Many Views You Get)",
+    category: "Getting Started",
+    readTime: "4 min read",
+    published: "2026-12-12",
+    excerpt:
+      "For brands: how per-view pricing works on Wondeed, what the 20% fee covers, how far a budget goes at real campaign rates, and how the budget cap protects you.",
+    content: (
+      <>
+        <p className={p}>
+          <strong className="text-ink">Short answer:</strong> on Wondeed you choose a rate per
+          100,000 views and a budget cap. You pay only for verified views, the cap includes
+          Wondeed&apos;s fee, and there is no minimum budget, setup fee or subscription. A
+          $1,000 budget at $40 per 100K views buys about 2.5 million views.
+        </p>
+        <h2 className={h2}>The three numbers you set</h2>
+        <ul className={ul}>
+          <li>
+            <strong className="text-ink">Rate per 100K views.</strong> What you pay for every
+            100,000 verified views. Clippers receive this rate minus the platform fee.
+          </li>
+          <li>
+            <strong className="text-ink">Budget cap.</strong> The most the campaign can cost
+            you, fee included. The campaign pauses when its spend reaches the cap.
+          </li>
+          <li>
+            <strong className="text-ink">Minimum views per post (optional).</strong> Clips
+            below it don&apos;t earn, which filters out low-effort posts.
+          </li>
+        </ul>
+        <h2 className={h2}>Where the money goes</h2>
+        <p className={p}>
+          Wondeed&apos;s standard fee is 20% of campaign spend, agreed per campaign. It is
+          part of your budget, not added on: with a $1,000 cap at the standard fee, up to
+          $800 goes to clippers and $200 to Wondeed. You top up your balance before a
+          campaign goes live, and anything you don&apos;t spend stays in your balance for
+          your next campaign.
+        </p>
+        <h2 className={h2}>How far a budget goes</h2>
+        <p className={p}>
+          Views bought = budget ÷ rate × 100,000. Two campaigns on Wondeed have set rates of
+          $3 and $40 per 100K; the middle row is an example.
+        </p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[480px] text-left text-sm text-ink-soft">
+            <thead>
+              <tr className="border-b border-line/10 text-ink">
+                <th className="py-2 pr-4 font-semibold">Rate per 100K views</th>
+                <th className="py-2 pr-4 font-semibold">Per 1,000 views</th>
+                <th className="py-2 pr-4 font-semibold">Views for $1,000</th>
+                <th className="py-2 font-semibold">To clippers (20% fee)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-b border-line/10">
+                <td className="py-2 pr-4">$3</td>
+                <td className="py-2 pr-4">$0.03</td>
+                <td className="py-2 pr-4">about 33.3 million</td>
+                <td className="py-2">$2.40 per 100K</td>
+              </tr>
+              <tr className="border-b border-line/10">
+                <td className="py-2 pr-4">$10 (example)</td>
+                <td className="py-2 pr-4">$0.10</td>
+                <td className="py-2 pr-4">10 million</td>
+                <td className="py-2">$8 per 100K</td>
+              </tr>
+              <tr>
+                <td className="py-2 pr-4">$40</td>
+                <td className="py-2 pr-4">$0.40</td>
+                <td className="py-2 pr-4">2.5 million</td>
+                <td className="py-2">$32 per 100K</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className={p}>
+          A lower rate stretches the budget further, but only if clippers choose your
+          campaign; a higher rate costs more per view and pays clippers more for each clip.
+        </p>
+        <h2 className={h2}>What you only pay for</h2>
+        <ul className={ul}>
+          <li>Views on clips our team approved, from accounts the clipper verified.</li>
+          <li>Views read from the platform: YouTube&apos;s official API, or the public Instagram or TikTok post.</li>
+          <li>Not bought or botted views: our team reviews every clip and every payout request and removes fake engagement.</li>
+        </ul>
+        <h2 className={h2}>Compared with other platforms</h2>
+        <p className={p}>
+          Vyro and Content Rewards (for its CPM, per-post and retainer campaigns) ask brands
+          for at least $1,000 per campaign; Wondeed
+          has no minimum, so you can test with a small budget first. Our{" "}
+          <a className="underline" href="/blog/wondeed-vs-content-rewards-vs-vyro">comparison</a>{" "}
+          has the sources and the trade-offs.
+        </p>
+        <p className={p}>
+          Ready to run one? <a className="underline" href="/brands">Start on the brands page</a>, or
+          see <a className="underline" href="/pricing">pricing</a> for the full fee details.
+        </p>
+      </>
+    ),
+  },
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {
