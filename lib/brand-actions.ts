@@ -10,10 +10,19 @@ import { isAdminUser, ADMIN_EMAIL } from "./admin";
 import { cleanOptionalUrl } from "./safe-url";
 import { adminDb } from "./admin-db";
 import { insertNotificationInternal } from "./admin-internal";
-import type { Platform, PayoutMethod, EligibilityType, RateTier, ResourceLink } from "./types";
+import { CONNECTABLE_PLATFORMS, type Platform, type PayoutMethod, type EligibilityType, type RateTier, type ResourceLink } from "./types";
 import { cleanResourceLinks } from "./resource-links";
 import { cleanPayoutMethods, payoutMethodColumns } from "./campaign-payout-methods";
 import { brandSpend, campaignSpend } from "./brand-spend";
+
+/** A campaign can only ask for platforms clippers can post from. */
+function checkPlatforms(platforms: Platform[]): Platform[] {
+  if (platforms.length === 0) throw new Error("Pick at least one platform.");
+  if (platforms.some((p) => !CONNECTABLE_PLATFORMS.includes(p))) {
+    throw new Error("Pick from YouTube, Instagram or TikTok.");
+  }
+  return platforms;
+}
 
 /**
  * Throws/redirects unless the caller is a signed-in user with
@@ -150,7 +159,7 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
   const name = input.name.trim();
   if (name.length < 3) throw new Error("Give the campaign a name (3+ characters).");
   if (!(input.ratePer100k > 0)) throw new Error("Set a rate per 100k views.");
-  if (input.platforms.length === 0) throw new Error("Pick at least one platform.");
+  checkPlatforms(input.platforms);
 
   // Validate before any DB work; the key is only sent when set, so a live DB
   // that hasn't run migration 025 still accepts briefs without a cover.
@@ -309,8 +318,7 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
   if (patch.minViewsTotal !== undefined)
     update.min_views_total = Math.max(0, Math.floor(patch.minViewsTotal));
   if (patch.platforms !== undefined) {
-    if (patch.platforms.length === 0) throw new Error("Pick at least one platform.");
-    update.platforms = patch.platforms;
+    update.platforms = checkPlatforms(patch.platforms);
   }
   if (patch.rules !== undefined) update.rules = patch.rules;
   if (patch.category !== undefined) update.category = patch.category || "Other";

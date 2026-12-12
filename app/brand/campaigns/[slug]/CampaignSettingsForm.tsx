@@ -15,10 +15,9 @@ import ContentRequirementsSection, {
 } from "@/components/brand/ContentRequirementsSection";
 import CoverUrlField from "@/components/brand/CoverUrlField";
 import PayoutMethodsField from "@/components/brand/PayoutMethodsField";
-import { PLATFORM_LABELS, type BrandCampaign, type EligibilityType, type PayoutMethod, type Platform } from "@/lib/types";
+import { CONNECTABLE_PLATFORMS, PLATFORM_LABELS, type BrandCampaign, type EligibilityType, type PayoutMethod, type Platform } from "@/lib/types";
 import { call } from "@/lib/action-result";
 
-const PLATFORMS: Platform[] = ["instagram", "youtube"];
 
 export default function CampaignSettingsForm({ campaign }: { campaign: BrandCampaign }) {
   const router = useRouter();
@@ -31,7 +30,11 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
   const [minViewsTotal, setMinViewsTotal] = useState(String(campaign.minViewsTotal));
   const [daysLeft, setDaysLeft] = useState(String(campaign.daysLeft));
   const [category, setCategory] = useState(campaign.category);
-  const [platforms, setPlatforms] = useState<Platform[]>(campaign.platforms);
+  const [platforms, setPlatforms] = useState<Platform[]>(
+    // Old campaigns can hold X, which clippers can't post to: drop it so the
+    // form only sends platforms it shows (the server rejects the rest).
+    campaign.platforms.filter((p) => CONNECTABLE_PLATFORMS.includes(p)),
+  );
   const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(campaign.payoutMethods);
   const [rules, setRules] = useState(campaign.rules);
   const [eligibility, setEligibility] = useState<EligibilityState>({
@@ -211,7 +214,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
             Platforms
           </span>
           <div className="flex flex-wrap gap-3">
-            {PLATFORMS.map((p) => (
+            {CONNECTABLE_PLATFORMS.map((p) => (
               <label key={p} className="flex cursor-pointer items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
