@@ -5,6 +5,7 @@ import { Button, Card, Field, FieldGroup, inputCls } from "@/components/ui";
 import { createCampaignBrief, type CampaignBriefInput } from "@/lib/brand-actions";
 import { PLATFORM_LABELS, type Platform, type PayoutMethod } from "@/lib/types";
 import PayoutMethodsField from "./PayoutMethodsField";
+import { DEFAULT_PAYOUT_METHODS } from "@/lib/campaign-payout-methods";
 import EligibilitySection, { emptyEligibility, type EligibilityState } from "./EligibilitySection";
 import CoverUrlField from "./CoverUrlField";
 import ContentRequirementsSection, { emptyContentRequirements, type ContentRequirementsState } from "./ContentRequirementsSection";
@@ -32,7 +33,7 @@ export default function CampaignBriefForm() {
   const [daysLeft, setDaysLeft] = useState("30");
   const [minViewsPerPost, setMinViewsPerPost] = useState("1000");
   const [minViewsTotal, setMinViewsTotal] = useState("");
-  const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(["paypal"]);
+  const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(DEFAULT_PAYOUT_METHODS);
   const [rules, setRules] = useState("");
   const [eligibility, setEligibility] = useState<EligibilityState>(emptyEligibility);
   const [content, setContent] = useState<ContentRequirementsState>(emptyContentRequirements);

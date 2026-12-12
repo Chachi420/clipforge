@@ -12,7 +12,7 @@ import { adminDb } from "./admin-db";
 import { insertNotificationInternal } from "./admin-internal";
 import type { Platform, PayoutMethod, EligibilityType, RateTier, ResourceLink } from "./types";
 import { cleanResourceLinks } from "./resource-links";
-import { cleanPayoutMethods } from "./campaign-payout-methods";
+import { cleanPayoutMethods, payoutMethodColumns } from "./campaign-payout-methods";
 import { brandSpend, campaignSpend } from "./brand-spend";
 
 /**
@@ -176,8 +176,7 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
       type: input.type,
       category: input.category || "Other",
       platforms: input.platforms,
-      payout_method: payoutMethods[0],
-      payout_methods: payoutMethods,
+      ...payoutMethodColumns(payoutMethods),
       rate_per_100k: input.ratePer100k,
       platform_rates: input.platformRates ?? null,
       budget_cap: input.budgetCap ?? null,
@@ -343,12 +342,9 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
     update.min_clips_expected = Math.max(1, Math.floor(patch.minClipsExpected));
   if (patch.requiresPreapproval !== undefined) update.requires_preapproval = patch.requiresPreapproval;
   // Display-only for clippers (no payout math reads it), so it stays editable
-  // after approval, unlike the rate. payout_method mirrors the first one.
-  if (patch.payoutMethods !== undefined) {
-    const methods = cleanPayoutMethods(patch.payoutMethods);
-    update.payout_methods = methods;
-    update.payout_method = methods[0];
-  }
+  // after approval, unlike the rate.
+  if (patch.payoutMethods !== undefined)
+    Object.assign(update, payoutMethodColumns(cleanPayoutMethods(patch.payoutMethods)));
   if (Object.keys(update).length === 0 && patch.rateTiers === undefined) return;
   if (Object.keys(update).length > 0) {
     let { error } = await supabase.from("campaigns").update(update).eq("id", id);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   cleanPayoutMethods,
   formatPayoutMethods,
+  payoutMethodColumns,
   payoutMethodsOf,
 } from "../lib/campaign-payout-methods.ts";
 
@@ -16,11 +17,20 @@ describe("cleanPayoutMethods", () => {
   });
 
   it("rejects a method the platform does not pay with", () => {
-    assert.throws(() => cleanPayoutMethods(["paypal", "bitcoin" as any]), /Unknown payout method/);
+    assert.throws(() => cleanPayoutMethods(["paypal", "bitcoin"]), /Unknown payout method/);
   });
 
   it("rejects a non-array", () => {
-    assert.throws(() => cleanPayoutMethods("paypal" as any), /at least one payout method/);
+    assert.throws(() => cleanPayoutMethods("paypal"), /at least one payout method/);
+  });
+});
+
+describe("payoutMethodColumns", () => {
+  it("writes the list and mirrors its first method into the old column", () => {
+    assert.deepEqual(payoutMethodColumns(["usdt_eth", "upi"]), {
+      payout_method: "usdt_eth",
+      payout_methods: ["usdt_eth", "upi"],
+    });
   });
 });
 
