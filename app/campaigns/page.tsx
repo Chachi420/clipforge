@@ -13,7 +13,7 @@ import { SignupBrief } from "./signup-brief";
 
 const SEO_TITLE = "Live Clipping Campaigns — Earn Per View | Wondeed";
 const SEO_DESCRIPTION =
-  "Brand campaigns paying clippers per verified view right now. See the rate, platforms and requirements, then join through our Discord.";
+  "Brand campaigns paying clippers per verified view right now. See the platforms and requirements, then sign up to see the rate and join.";
 
 export const metadata: Metadata = {
   title: SEO_TITLE,
@@ -83,8 +83,8 @@ export default async function CampaignsPage() {
       <MarketingNav />
 
       <main className="mx-auto max-w-site px-6">
-        {/* The cards are the page: on a laptop the whole first card (rate,
-            budget, join) must show without scrolling. From lg the intro sits
+        {/* The cards are the page: on a laptop the whole first card must
+            show without scrolling. From lg the intro sits
             beside the grid instead of above it, and stays pinned while a long
             list scrolls; below lg it is kept short. */}
         <section
@@ -100,7 +100,7 @@ export default async function CampaignsPage() {
             </Reveal>
             <Reveal immediate as="p" delay={140} className="mt-3 leading-relaxed text-ink-soft">
               Brands pay per verified view on TikTok, Reels and Shorts. Open a campaign to see its
-              rate and rules, then join through our Discord.
+              rules, then sign up to see the rate and join.
             </Reveal>
           </div>
 

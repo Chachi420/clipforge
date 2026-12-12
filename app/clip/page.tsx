@@ -38,7 +38,7 @@ const STEPS = [
   {
     n: "01",
     title: "Pick a campaign",
-    body: "Browse live briefs from real brands. The rate per 100K views, accepted platforms, and any bounties are shown up front, so you know what a post is worth before you edit.",
+    body: "Sign up and browse live briefs from real brands. The rate per 100K views, accepted platforms, and any bounties are shown before you join, so you know what a post is worth before you edit.",
   },
   {
     n: "02",
