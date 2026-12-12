@@ -145,6 +145,7 @@ function toBrandCampaign(row: any, agg?: CampaignAgg): BrandCampaign {
     eligibilityType: row.eligibility_type ?? "open",
     minFollowers: row.min_followers ?? null,
     minAvgViews: row.min_avg_views ?? null,
+    visibilityMinFollowers: row.visibility_min_followers ?? null,
     promoFormats: row.promo_formats ?? ["video"],
     aspectRatios: row.aspect_ratios ?? ["9:16"],
     minDurationSec: row.min_duration_sec ?? null,

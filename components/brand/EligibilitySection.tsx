@@ -15,6 +15,9 @@ export interface EligibilityState {
   minFollowers: string;
   minAvgViews: string;
   rateTiers: RateTier[];
+  /** Follower rule for who sees the campaign in the dashboard. */
+  visibilityOn: boolean;
+  visibilityMinFollowers: string;
 }
 
 export const emptyEligibility: EligibilityState = {
@@ -22,7 +25,22 @@ export const emptyEligibility: EligibilityState = {
   minFollowers: "",
   minAvgViews: "",
   rateTiers: [],
+  visibilityOn: false,
+  visibilityMinFollowers: "",
 };
+
+/** The value to save: the count when the box is ticked, else null (rule off). */
+export function visibilityValue(v: EligibilityState): number | null {
+  return v.visibilityOn ? Number(v.visibilityMinFollowers) : null;
+}
+
+/** Error text when the box is ticked without a whole number above 0. */
+export function visibilityError(v: EligibilityState): string | null {
+  const n = Number(v.visibilityMinFollowers);
+  return v.visibilityOn && !(Number.isInteger(n) && n > 0)
+    ? "Enter the follower count clippers need to see this campaign, or untick the box."
+    : null;
+}
 
 /**
  * Eligibility + rate tiers editor. Controlled: parent owns the state.
@@ -115,6 +133,39 @@ export default function EligibilitySection({
           creating the campaign.
         </p>
       )}
+
+      <div className="rounded-card border border-line/10 p-4">
+        <label className="flex items-start gap-3 text-sm font-semibold text-ink">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-current"
+            checked={value.visibilityOn}
+            onChange={(e) => set({ visibilityOn: e.target.checked })}
+          />
+          <span>
+            Only show this campaign to clippers with enough followers
+            <span className="mt-0.5 block text-xs font-normal text-ink-faint">
+              Clippers below this count on every verified account won&apos;t see it in their
+              dashboard or be able to join. It still shows on the public campaigns page.
+            </span>
+          </span>
+        </label>
+        <div className="mt-3">
+          <Field label="Followers needed to see it (on a verified account)">
+            <input
+              className={value.visibilityOn ? inputCls : `${inputCls} cursor-not-allowed opacity-60`}
+              type="number"
+              min="1"
+              step="1"
+              value={value.visibilityMinFollowers}
+              onChange={(e) => set({ visibilityMinFollowers: e.target.value })}
+              disabled={!value.visibilityOn}
+              required={value.visibilityOn}
+              placeholder="e.g. 10000"
+            />
+          </Field>
+        </div>
+      </div>
 
       {/* Rate tiers */}
       <div>

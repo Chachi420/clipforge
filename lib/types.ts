@@ -47,6 +47,8 @@ export interface Campaign {
   eligibilityType?: EligibilityType;
   minFollowers?: number | null;
   minAvgViews?: number | null;
+  /** Dashboard visibility: only clippers with this many verified followers see it (null = everyone). */
+  visibilityMinFollowers?: number | null;
   /** content requirements */
   promoFormats?: string[];
   aspectRatios?: string[];

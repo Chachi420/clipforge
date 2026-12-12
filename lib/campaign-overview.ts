@@ -6,6 +6,7 @@ import { getUserRole } from "./brand-db";
 import { isLive } from "./db";
 import * as mock from "./mock";
 import { createServiceClient } from "./supabase/service";
+import { dropHidden } from "./campaign-visibility";
 import { summarisePayouts, type CampaignOverview, type PayoutRow } from "./campaign-overview-math";
 
 /** Demo dataset run through the same math as production. */
@@ -49,14 +50,18 @@ export async function getCampaignOverview(slug: string): Promise<CampaignOvervie
 
   try {
     // Pending briefs aren't public: same visibility as getCampaigns().
+    // "*" because visibility_min_followers (036) may not exist yet.
     const { data: camp } = await db
       .from("campaigns")
-      .select("id")
+      .select("*")
       .eq("slug", slug)
       .neq("status", "pending")
       .maybeSingle();
     if (!camp) return null;
     const id = (camp as { id: string }).id;
+    const min = (camp as { visibility_min_followers?: number | null }).visibility_min_followers ?? null;
+    // Follower rule: no stats for a campaign this clipper can't see.
+    if ((await dropHidden(db, user.id, [{ id, visibilityMinFollowers: min }])).length === 0) return null;
 
     const [statsRes, payoutsRes, unpaidRes] = await Promise.all([
       db.rpc("campaign_stats", { c_id: id }),

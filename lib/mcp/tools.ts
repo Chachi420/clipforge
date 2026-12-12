@@ -6,6 +6,7 @@
 // raw payout addresses or payment identifiers.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { payoutMethodsOf } from "../campaign-payout-methods";
+import { bestVerifiedFollowers, isHiddenFrom } from "../campaign-visibility";
 
 export interface ToolContext {
   userId: string;
@@ -203,7 +204,13 @@ export const CLIPPER_TOOLS: ToolDef[] = [
       }
       const { data, error } = await q.limit(limitArg(args.limit, 25, 100));
       check(error, "campaigns");
-      const campaigns = (data ?? []).map((r) => campaignSummary(r, joined));
+      // ponytail: filtered after the limit, so a page can come back short; filter in SQL if that matters.
+      const rows = (data ?? []) as any[];
+      const gated = rows.some((r) => r.visibility_min_followers && !joined.has(r.id));
+      const best = gated ? await bestVerifiedFollowers(ctx.db, ctx.userId) : 0;
+      const campaigns = rows
+        .filter((r: any) => !isHiddenFrom(r.visibility_min_followers, best, joined.has(r.id)))
+        .map((r) => campaignSummary(r, joined));
       return { campaigns, count: campaigns.length };
     },
   },
@@ -227,6 +234,13 @@ export const CLIPPER_TOOLS: ToolDef[] = [
       if (!c) throw new ToolInputError(`No campaign with slug "${args.slug}". Use list_campaigns to find slugs.`);
       const r = c as any;
       const joined = await joinedCampaignIds(ctx);
+      if (
+        r.visibility_min_followers &&
+        !joined.has(r.id) &&
+        isHiddenFrom(r.visibility_min_followers, await bestVerifiedFollowers(ctx.db, ctx.userId), false)
+      ) {
+        throw new ToolInputError(`No campaign with slug "${args.slug}". Use list_campaigns to find slugs.`);
+      }
 
       const [{ data: bounties, error: e1 }, { data: clips, error: e2 }] = await Promise.all([
         ctx.db.from("bounties").select("id, name, rate_per_100k, requirements, is_active, budget_cap").eq("campaign_id", r.id),

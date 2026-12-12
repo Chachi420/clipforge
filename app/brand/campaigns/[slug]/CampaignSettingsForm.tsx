@@ -7,6 +7,8 @@ import { updateCampaignSettings, type CampaignSettingsPatch } from "@/lib/brand-
 import { getCampaignRateTiers } from "@/lib/eligibility";
 import EligibilitySection, {
   emptyEligibility,
+  visibilityError,
+  visibilityValue,
   type EligibilityState,
 } from "@/components/brand/EligibilitySection";
 import ContentRequirementsSection, {
@@ -42,6 +44,8 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
     minFollowers: campaign.minFollowers ? String(campaign.minFollowers) : "",
     minAvgViews: campaign.minAvgViews ? String(campaign.minAvgViews) : "",
     rateTiers: [],
+    visibilityOn: Boolean(campaign.visibilityMinFollowers),
+    visibilityMinFollowers: campaign.visibilityMinFollowers ? String(campaign.visibilityMinFollowers) : "",
   });
   const [content, setContent] = useState<ContentRequirementsState>({
     promoFormats: campaign.promoFormats ?? ["video"],
@@ -76,6 +80,12 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
     if (eligibility.type === "followers" && !(Number(eligibility.minFollowers) > 0)) {
       setBusy(false);
       return setMessage({ tone: "err", text: "Set a minimum follower count." });
+    }
+    const visibilityProblem = visibilityError(eligibility);
+    const nextVisibility = visibilityValue(eligibility);
+    if (visibilityProblem) {
+      setBusy(false);
+      return setMessage({ tone: "err", text: visibilityProblem });
     }
     if (eligibility.type === "engagement" && !(Number(eligibility.minAvgViews) > 0)) {
       setBusy(false);
@@ -122,6 +132,10 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       minFollowers: eligibility.type === "followers" ? Number(eligibility.minFollowers) : null,
       minAvgViews: eligibility.type === "engagement" ? Number(eligibility.minAvgViews) : null,
       rateTiers: eligibility.rateTiers,
+      // Only sent when changed, so unrelated saves never touch the column.
+      ...(nextVisibility !== (campaign.visibilityMinFollowers ?? null)
+        ? { visibilityMinFollowers: nextVisibility }
+        : {}),
       promoFormats: content.promoFormats,
       aspectRatios: content.aspectRatios.length > 0 ? content.aspectRatios : ["9:16"],
       minDurationSec: content.minDurationSec.trim() === "" ? null : Number(content.minDurationSec) || null,
