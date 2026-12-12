@@ -11,8 +11,9 @@ import { PAYOUT_METHOD_LABELS, type PayoutMethod } from "./types.ts";
 /** Every method, in the order the forms show them. */
 export const PAYOUT_METHODS: PayoutMethod[] = ["paypal", "usdt_eth", "usdc_eth", "upi"];
 
-/** Pre-selected on a new campaign. */
-export const DEFAULT_PAYOUT_METHODS: PayoutMethod[] = [PAYOUT_METHODS[0]];
+/** New campaigns start with every method: Wondeed pays each clipper by their
+ *  own default method, so all of them are true for any campaign. */
+export const DEFAULT_PAYOUT_METHODS: PayoutMethod[] = PAYOUT_METHODS;
 
 /** Validate a brand's selection (it arrives through a server action, so
  *  untrusted): known methods only, at least one, no duplicates. */

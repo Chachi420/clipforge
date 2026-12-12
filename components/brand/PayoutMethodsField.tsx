@@ -1,5 +1,5 @@
 "use client";
-import { FieldGroup } from "@/components/ui";
+import { FieldGroup, chipStateCls } from "@/components/ui";
 import { PAYOUT_METHOD_LABELS, type PayoutMethod } from "@/lib/types";
 import { PAYOUT_METHODS } from "@/lib/campaign-payout-methods";
 
@@ -23,11 +23,7 @@ export default function PayoutMethodsField({ value, onChange }: PayoutMethodsFie
             type="button"
             onClick={() => toggle(m)}
             aria-pressed={value.includes(m)}
-            className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${
-              value.includes(m)
-                ? "border-electric-deep/60 bg-electric/20 text-ink"
-                : "border-line/10 bg-surface text-ink-soft hover:text-ink"
-            }`}
+            className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${chipStateCls(value.includes(m))}`}
           >
             {PAYOUT_METHOD_LABELS[m]}
           </button>

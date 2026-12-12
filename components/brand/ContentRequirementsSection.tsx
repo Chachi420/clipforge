@@ -1,6 +1,6 @@
 "use client";
 
-import { Field, FieldGroup } from "@/components/ui";
+import { Field, FieldGroup, chipStateCls } from "@/components/ui";
 import { PROMO_FORMATS } from "@/lib/content-options";
 import type { ResourceLink } from "@/lib/types";
 import ResourceLinksEditor from "./ResourceLinksEditor";
@@ -53,11 +53,7 @@ function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${
-        active
-          ? "border-electric-deep/60 bg-electric/20 text-ink"
-          : "border-line/10 bg-surface text-ink-soft hover:text-ink"
-      }`}
+      className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${chipStateCls(active)}`}
     >
       {children}
     </button>
