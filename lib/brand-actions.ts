@@ -12,6 +12,7 @@ import { adminDb } from "./admin-db";
 import { insertNotificationInternal } from "./admin-internal";
 import type { Platform, PayoutMethod, EligibilityType, RateTier, ResourceLink } from "./types";
 import { cleanResourceLinks } from "./resource-links";
+import { cleanPayoutMethods } from "./campaign-payout-methods";
 import { brandSpend, campaignSpend } from "./brand-spend";
 
 /**
@@ -117,7 +118,7 @@ export interface CampaignBriefInput {
   daysLeft: number;
   minViewsPerPost: number;
   minViewsTotal: number;
-  payoutMethod: PayoutMethod;
+  payoutMethods: PayoutMethod[];
   rules: string;
   bountyPot?: number | null;
   eligibilityType?: EligibilityType;
@@ -155,6 +156,7 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
   // that hasn't run migration 025 still accepts briefs without a cover.
   const coverUrl = cleanOptionalUrl(input.coverUrl, "Cover image link");
   const resourceLinks = cleanResourceLinks(input.resourceLinks);
+  const payoutMethods = cleanPayoutMethods(input.payoutMethods);
 
   const base = slugify(name);
   let slug = base;
@@ -174,7 +176,8 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
       type: input.type,
       category: input.category || "Other",
       platforms: input.platforms,
-      payout_method: input.payoutMethod,
+      payout_method: payoutMethods[0],
+      payout_methods: payoutMethods,
       rate_per_100k: input.ratePer100k,
       platform_rates: input.platformRates ?? null,
       budget_cap: input.budgetCap ?? null,
@@ -282,6 +285,7 @@ export interface CampaignSettingsPatch {
   resourceLinks?: ResourceLink[];
   minClipsExpected?: number;
   requiresPreapproval?: boolean;
+  payoutMethods?: PayoutMethod[];
 }
 
 /** Brand edits settings on their own campaign (pending or live). */
@@ -338,6 +342,13 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
   if (patch.minClipsExpected !== undefined)
     update.min_clips_expected = Math.max(1, Math.floor(patch.minClipsExpected));
   if (patch.requiresPreapproval !== undefined) update.requires_preapproval = patch.requiresPreapproval;
+  // Display-only for clippers (no payout math reads it), so it stays editable
+  // after approval, unlike the rate. payout_method mirrors the first one.
+  if (patch.payoutMethods !== undefined) {
+    const methods = cleanPayoutMethods(patch.payoutMethods);
+    update.payout_methods = methods;
+    update.payout_method = methods[0];
+  }
   if (Object.keys(update).length === 0 && patch.rateTiers === undefined) return;
   if (Object.keys(update).length > 0) {
     let { error } = await supabase.from("campaigns").update(update).eq("id", id);

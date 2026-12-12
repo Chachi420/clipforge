@@ -7,8 +7,9 @@ import UploadClipDialog from "@/components/UploadClipDialog";
 import { ClipTable } from "@/components/ClipTable";
 import { Badge, Button, Card, NightCard, ProgressBar, Stat, inputCls } from "@/components/ui";
 import { joinCampaign, type EligibilityCheck } from "@/lib/eligibility";
-import { CAMPAIGN_STATUS_LABELS, PAYOUT_METHOD_LABELS, type Bounty, type Campaign, type Clip, type PayoutCycle } from "@/lib/types";
+import { CAMPAIGN_STATUS_LABELS, type Bounty, type Campaign, type Clip, type PayoutCycle } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
+import { formatPayoutMethods } from "@/lib/campaign-payout-methods";
 import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
 import CampaignResources from "@/components/CampaignResources";
 import { call } from "@/lib/action-result";
@@ -93,7 +94,7 @@ export default function CampaignDetail({
             <ArrowLeft size={16} /> Campaigns
           </Link>
           <Badge tone={statusTone(campaign.status)}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
-          <Badge>{PAYOUT_METHOD_LABELS[campaign.payoutMethod]}</Badge>
+          <Badge>{formatPayoutMethods(campaign.payoutMethods)}</Badge>
           <Badge>{campaign.daysLeft} days left</Badge>
           <div className="flex-1" />
           <Button variant="outline" onClick={copyLink}>

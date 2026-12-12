@@ -25,7 +25,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_kick", slug: "kick-clipping", name: "Kick Clipping",
     iconUrl: "", status: "active", type: "bounty", category: "TV & Streaming",
-    platforms: ["tiktok", "instagram", "youtube", "x"], payoutMethod: "usdt_eth",
+    platforms: ["tiktok", "instagram", "youtube", "x"], payoutMethods: ["usdt_eth"],
     ratePer100k: 300, platformRates: { tiktok: 300, instagram: 300, youtube: 300, x: 300 },
     minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 46,
     startDate: "2026-10-03", durationMode: "budget", payoutMode: "payrate",
@@ -41,7 +41,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_clix", slug: "clix-and-lacy", name: "Clix & Lacy",
     iconUrl: "", status: "active", type: "per_view", category: "Gaming",
-    platforms: ["tiktok", "instagram", "youtube", "x"], payoutMethod: "paypal",
+    platforms: ["tiktok", "instagram", "youtube", "x"], payoutMethods: ["paypal"],
     ratePer100k: 100, platformRates: { tiktok: 100, instagram: 100, youtube: 100, x: 100 },
     minViewsPerPost: 1000, minViewsTotal: 100000, daysLeft: 46,
     startDate: "2026-09-20", durationMode: "deadline", payoutMode: "payrate",
@@ -50,7 +50,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_lex", slug: "lex-valentino", name: "Lex Valentino",
     iconUrl: "", status: "active", type: "per_view", category: "IRL Content",
-    platforms: ["instagram"], payoutMethod: "usdc_eth",
+    platforms: ["instagram"], payoutMethods: ["usdc_eth"],
     ratePer100k: 250, minViewsPerPost: 1000, minViewsTotal: 10000, daysLeft: 12,
     startDate: "2026-09-26", durationMode: "deadline", payoutMode: "payrate",
     rules: "Quality standards apply. English-speaking audience required (50%+).",
@@ -58,7 +58,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_brawl", slug: "bounty-brawl", name: "Bounty Brawl", coverUrl: "/clips/gaming-squad.jpg",
     iconUrl: "", status: "active", type: "bounty", category: "Gaming",
-    platforms: ["tiktok", "youtube"], payoutMethod: "usdt_eth",
+    platforms: ["tiktok", "youtube"], payoutMethods: ["usdt_eth"],
     ratePer100k: 60, bountyPot: 30, minViewsPerPost: 1000, minViewsTotal: 10000,
     daysLeft: 17, startDate: "2026-09-21", durationMode: "budget", payoutMode: "payrate",
     rules: "Bounties have individual qualification requirements.",
@@ -66,7 +66,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_rumble", slug: "rumble", name: "Rumble",
     iconUrl: "", status: "active", type: "pot", category: "Sports",
-    platforms: ["tiktok", "instagram", "youtube", "x"], payoutMethod: "paypal",
+    platforms: ["tiktok", "instagram", "youtube", "x"], payoutMethods: ["paypal"],
     ratePer100k: 0, potValue: 16000, minViewsPerPost: 1000, minViewsTotal: 5000,
     daysLeft: 28, startDate: "2026-09-10", durationMode: "budget", payoutMode: "pot",
     rules: "Pot-style payout: earnings are a proportional share of total campaign views.",
@@ -74,7 +74,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_vayner", slug: "vaynermedia", name: "VaynerMedia",
     iconUrl: "", status: "private", type: "per_view", category: "Brands",
-    platforms: ["tiktok", "instagram"], payoutMethod: "paypal",
+    platforms: ["tiktok", "instagram"], payoutMethods: ["paypal"],
     ratePer100k: 180, minViewsPerPost: 5000, minViewsTotal: 50000, daysLeft: 60,
     startDate: "2026-10-01", durationMode: "deadline", payoutMode: "payrate",
     rules: "Private campaign — apply for access.",
@@ -82,7 +82,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_adin", slug: "adin-ross", name: "Adin Ross",
     iconUrl: "", status: "paused", type: "per_view", category: "TV & Streaming",
-    platforms: ["tiktok", "instagram", "youtube"], payoutMethod: "paypal",
+    platforms: ["tiktok", "instagram", "youtube"], payoutMethods: ["paypal"],
     ratePer100k: 100, minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 0,
     startDate: "2026-07-15", durationMode: "deadline", payoutMode: "payrate",
     rules: "Campaign paused.",
@@ -90,7 +90,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_pod", slug: "mic-drop-pod", name: "Mic Drop Podcast", coverUrl: "/clips/podcast-host.jpg",
     iconUrl: "", status: "active", type: "per_view", category: "Podcasts",
-    platforms: ["tiktok", "youtube"], payoutMethod: "paypal",
+    platforms: ["tiktok", "youtube"], payoutMethods: ["paypal"],
     ratePer100k: 80, minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 52,
     startDate: "2026-09-15", durationMode: "deadline", payoutMode: "payrate",
     rules: "Clip the best 20–60 seconds. Add your own hook and captions.",
@@ -98,7 +98,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_music", slug: "neon-records", name: "Neon Records", coverUrl: "/clips/dj-stage.jpg",
     iconUrl: "", status: "active", type: "bounty", category: "Music",
-    platforms: ["tiktok", "instagram"], payoutMethod: "usdc_eth",
+    platforms: ["tiktok", "instagram"], payoutMethods: ["usdc_eth"],
     ratePer100k: 120, bountyPot: 500, minViewsPerPost: 1000, minViewsTotal: 10000,
     daysLeft: 21, startDate: "2026-09-28", durationMode: "budget", payoutMode: "payrate",
     rules: "Bounties per track. No re-uploaded label content.",

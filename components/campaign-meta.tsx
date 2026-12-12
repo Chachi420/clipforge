@@ -1,6 +1,7 @@
 import { Instagram, Music2, Twitter, Youtube, type LucideIcon } from "lucide-react";
-import { CAMPAIGN_STATUS_LABELS, PAYOUT_METHOD_LABELS, PLATFORM_LABELS, type Campaign, type Platform } from "@/lib/types";
+import { CAMPAIGN_STATUS_LABELS, PLATFORM_LABELS, type Campaign, type Platform } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
+import { formatPayoutMethods } from "@/lib/campaign-payout-methods";
 
 /** The scan cron pauses a campaign when its days run out; 0 days = ended. */
 export function isEnded(c: Campaign): boolean {
@@ -69,7 +70,7 @@ export function requirementLines(c: Campaign): string[] {
   if (c.eligibilityType === "followers" && c.minFollowers) lines.push(`${formatCompact(c.minFollowers)}+ followers on a verified account`);
   if (c.eligibilityType === "engagement" && c.minAvgViews) lines.push(`${formatCompact(c.minAvgViews)}+ average views per clip`);
   if (c.eligibilityType === "invite_only") lines.push("Invite only");
-  lines.push(`Paid by ${PAYOUT_METHOD_LABELS[c.payoutMethod] ?? c.payoutMethod}`);
+  lines.push(`Paid by ${formatPayoutMethods(c.payoutMethods)}`);
   return lines;
 }
 

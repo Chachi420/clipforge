@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Field, inputCls } from "@/components/ui";
 import { createCampaignBrief, type CampaignBriefInput } from "@/lib/brand-actions";
-import { PLATFORM_LABELS, PAYOUT_METHOD_LABELS, type Platform, type PayoutMethod } from "@/lib/types";
+import { PLATFORM_LABELS, type Platform, type PayoutMethod } from "@/lib/types";
+import PayoutMethodsField from "./PayoutMethodsField";
 import EligibilitySection, { emptyEligibility, type EligibilityState } from "./EligibilitySection";
 import CoverUrlField from "./CoverUrlField";
 import ContentRequirementsSection, { emptyContentRequirements, type ContentRequirementsState } from "./ContentRequirementsSection";
@@ -17,7 +18,6 @@ const TYPES: { value: CampaignBriefInput["type"]; label: string }[] = [
   // offered at brief creation — only payrate can be selected.
 ];
 const PLATFORMS: Platform[] = ["instagram", "youtube"];
-const PAYOUT_METHODS: PayoutMethod[] = ["paypal", "usdt_eth", "usdc_eth", "upi"];
 
 export default function CampaignBriefForm() {
   const router = useRouter();
@@ -32,7 +32,7 @@ export default function CampaignBriefForm() {
   const [daysLeft, setDaysLeft] = useState("30");
   const [minViewsPerPost, setMinViewsPerPost] = useState("1000");
   const [minViewsTotal, setMinViewsTotal] = useState("");
-  const [payoutMethod, setPayoutMethod] = useState<PayoutMethod>("paypal");
+  const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(["paypal"]);
   const [rules, setRules] = useState("");
   const [eligibility, setEligibility] = useState<EligibilityState>(emptyEligibility);
   const [content, setContent] = useState<ContentRequirementsState>(emptyContentRequirements);
@@ -51,6 +51,7 @@ export default function CampaignBriefForm() {
     const rate = Number(ratePer100k);
     if (!(rate > 0)) return setError("Set a rate per 100k views (USD).");
     if (platforms.length === 0) return setError("Pick at least one platform.");
+    if (payoutMethods.length === 0) return setError("Pick at least one payout method.");
     if (eligibility.type === "followers" && !(Number(eligibility.minFollowers) > 0))
       return setError("Set a minimum follower count.");
     if (eligibility.type === "engagement" && !(Number(eligibility.minAvgViews) > 0))
@@ -76,7 +77,7 @@ export default function CampaignBriefForm() {
         daysLeft: Number(daysLeft) || 30,
         minViewsPerPost: Number(minViewsPerPost) || 0,
         minViewsTotal: Number(minViewsTotal) || 0,
-        payoutMethod,
+        payoutMethods,
         rules: rules.trim(),
         eligibilityType: eligibility.type,
         minFollowers: eligibility.type === "followers" ? Number(eligibility.minFollowers) : null,
@@ -130,20 +131,8 @@ export default function CampaignBriefForm() {
                 ))}
               </select>
             </Field>
-            <Field label="Payout method (to clippers)">
-              <select
-                className={inputCls}
-                value={payoutMethod}
-                onChange={(e) => setPayoutMethod(e.target.value as PayoutMethod)}
-              >
-                {PAYOUT_METHODS.map((m) => (
-                  <option key={m} value={m} className="bg-surface">
-                    {PAYOUT_METHOD_LABELS[m]}
-                  </option>
-                ))}
-              </select>
-            </Field>
           </div>
+          <PayoutMethodsField value={payoutMethods} onChange={setPayoutMethods} />
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Field label="Campaign type">

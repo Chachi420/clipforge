@@ -5,6 +5,7 @@
 // bounties that are not pending). Never return another user's data, emails,
 // raw payout addresses or payment identifiers.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { payoutMethodsOf } from "../campaign-payout-methods";
 
 export interface ToolContext {
   userId: string;
@@ -77,7 +78,7 @@ function campaignSummary(r: any, joined: Set<string>) {
     platforms: r.platforms,
     ratePer100kViews: num(r.rate_per_100k),
     platformRates: r.platform_rates ?? null,
-    payoutMethod: r.payout_method,
+    payoutMethods: payoutMethodsOf(r),
     minViewsPerPost: r.min_views_per_post,
     daysLeft: r.days_left,
     budgetCap: r.budget_cap ?? null,

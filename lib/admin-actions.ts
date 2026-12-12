@@ -4,6 +4,7 @@
 import { attempt } from "./action-result";
 import { isPostTaken, POST_TAKEN_MESSAGE } from "@/lib/duplicate-post";
 import { parseResourceLinks } from "./resource-links";
+import { payoutMethodsOf } from "./campaign-payout-methods";
 import { FEEDBACK_STATUS_LABELS, type AdminFeedbackItem, type FeedbackStatus } from "./feedback";
 import { announceCampaign, announceClipApproved } from "./discord/notify";
 import { adminDb } from "./admin-db";
@@ -1429,7 +1430,7 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
     id: r.id, slug: r.slug, name: r.name, iconUrl: r.icon_url ?? "",
     coverUrl: r.cover_url ?? null,
     status: r.status, type: r.type, category: r.category,
-    platforms: r.platforms, payoutMethod: r.payout_method,
+    platforms: r.platforms, payoutMethods: payoutMethodsOf(r),
     ratePer100k: Number(r.rate_per_100k),
     platformRates: r.platform_rates ?? undefined,
     platformTakeRate: r.platform_take_rate != null ? Number(r.platform_take_rate) : null,

@@ -3,6 +3,7 @@
 // so pages never care which backend is active.
 import { cache } from "react";
 import { parseResourceLinks } from "./resource-links";
+import { payoutMethodsOf } from "./campaign-payout-methods";
 import * as mock from "./mock";
 import type {
   AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, PaymentMethodRow,
@@ -22,7 +23,7 @@ export function toCampaign(row: any, joinedIds?: Set<string>): Campaign {
     id: row.id, slug: row.slug, name: row.name, iconUrl: row.icon_url ?? "",
     coverUrl: row.cover_url ?? null,
     status: row.status, type: row.type, category: row.category,
-    platforms: row.platforms, payoutMethod: row.payout_method,
+    platforms: row.platforms, payoutMethods: payoutMethodsOf(row),
     ratePer100k: Number(row.rate_per_100k),
     platformRates: row.platform_rates ?? undefined,
     platformTakeRate: row.platform_take_rate != null ? Number(row.platform_take_rate) : null,

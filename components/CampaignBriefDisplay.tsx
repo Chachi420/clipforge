@@ -3,11 +3,11 @@ import { allCampaignLinks } from "@/lib/resource-links";
 import { Badge, Card, PlatformDot } from "@/components/ui";
 import {
   PLATFORM_LABELS,
-  PAYOUT_METHOD_LABELS,
   ELIGIBILITY_LABELS,
   type Campaign,
 } from "@/lib/types";
 import { formatMoney } from "@/lib/format";
+import { formatPayoutMethods } from "@/lib/campaign-payout-methods";
 import { PROMO_FORMATS } from "@/lib/content-options";
 
 const PROMO_LABELS: Record<string, string> = Object.fromEntries(
@@ -68,7 +68,7 @@ export default function CampaignBriefDisplay({
         <h3 className="text-sm font-semibold text-ink">Payout</h3>
         <dl className="mt-2 divide-y divide-line/10">
           <Row label="Rate">
-            {formatMoney(campaign.ratePer100k)} per 100k views · {PAYOUT_METHOD_LABELS[campaign.payoutMethod]}
+            {formatMoney(campaign.ratePer100k)} per 100k views · {formatPayoutMethods(campaign.payoutMethods)}
           </Row>
           <Row label="Platforms">
             <span className="flex flex-wrap gap-2">
