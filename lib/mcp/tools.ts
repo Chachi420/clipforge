@@ -6,7 +6,7 @@
 // raw payout addresses or payment identifiers.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { payoutMethodsOf } from "../campaign-payout-methods";
-import { bestVerifiedFollowers, hiddenFrom } from "../campaign-visibility";
+import { bestVerifiedFollowers, isHiddenFrom } from "../campaign-visibility";
 
 export interface ToolContext {
   userId: string;
@@ -205,9 +205,11 @@ export const CLIPPER_TOOLS: ToolDef[] = [
       const { data, error } = await q.limit(limitArg(args.limit, 25, 100));
       check(error, "campaigns");
       // ponytail: filtered after the limit, so a page can come back short; filter in SQL if that matters.
-      const best = await bestVerifiedFollowers(ctx.db, ctx.userId);
-      const campaigns = (data ?? [])
-        .filter((r: any) => !hiddenFrom({ visibilityMinFollowers: r.visibility_min_followers }, best, joined.has(r.id)))
+      const rows = (data ?? []) as any[];
+      const gated = rows.some((r) => r.visibility_min_followers && !joined.has(r.id));
+      const best = gated ? await bestVerifiedFollowers(ctx.db, ctx.userId) : 0;
+      const campaigns = rows
+        .filter((r: any) => !isHiddenFrom(r.visibility_min_followers, best, joined.has(r.id)))
         .map((r) => campaignSummary(r, joined));
       return { campaigns, count: campaigns.length };
     },
@@ -232,7 +234,11 @@ export const CLIPPER_TOOLS: ToolDef[] = [
       if (!c) throw new ToolInputError(`No campaign with slug "${args.slug}". Use list_campaigns to find slugs.`);
       const r = c as any;
       const joined = await joinedCampaignIds(ctx);
-      if (hiddenFrom({ visibilityMinFollowers: r.visibility_min_followers }, await bestVerifiedFollowers(ctx.db, ctx.userId), joined.has(r.id))) {
+      if (
+        r.visibility_min_followers &&
+        !joined.has(r.id) &&
+        isHiddenFrom(r.visibility_min_followers, await bestVerifiedFollowers(ctx.db, ctx.userId), false)
+      ) {
         throw new ToolInputError(`No campaign with slug "${args.slug}". Use list_campaigns to find slugs.`);
       }
 

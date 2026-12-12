@@ -82,6 +82,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       return setMessage({ tone: "err", text: "Set a minimum follower count." });
     }
     const visibilityProblem = visibilityError(eligibility);
+    const nextVisibility = visibilityValue(eligibility);
     if (visibilityProblem) {
       setBusy(false);
       return setMessage({ tone: "err", text: visibilityProblem });
@@ -132,8 +133,8 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       minAvgViews: eligibility.type === "engagement" ? Number(eligibility.minAvgViews) : null,
       rateTiers: eligibility.rateTiers,
       // Only sent when changed, so unrelated saves never touch the column.
-      ...(visibilityValue(eligibility) !== (campaign.visibilityMinFollowers ?? null)
-        ? { visibilityMinFollowers: visibilityValue(eligibility) }
+      ...(nextVisibility !== (campaign.visibilityMinFollowers ?? null)
+        ? { visibilityMinFollowers: nextVisibility }
         : {}),
       promoFormats: content.promoFormats,
       aspectRatios: content.aspectRatios.length > 0 ? content.aspectRatios : ["9:16"],

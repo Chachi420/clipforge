@@ -35,6 +35,7 @@ import { payoutHint } from "./payout-hint";
 import { call } from "../action-result";
 import { cleanHandle, ilikeExact } from "../handle";
 import { detectPlatform } from "../clip-platform";
+import { dropHidden } from "../campaign-visibility";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -283,7 +284,7 @@ async function cmdCampaigns(du: DiscordUser) {
     const { getCampaigns } = await db();
     return getCampaigns(userId ?? undefined);
   };
-  const all = userId && botActingConfigured() ? await runAsUser(userId, load) : await loadPublicCampaigns();
+  const all = userId && botActingConfigured() ? await runAsUser(userId, load) : await loadPublicCampaigns(userId);
   const live = all.filter((c) => c.status === "active").sort((a, b) => b.ratePer100k - a.ratePer100k);
   if (live.length === 0) return note("No live campaigns right now — new ones are posted in the campaigns channel.");
   const top = live.slice(0, 10);
@@ -319,13 +320,15 @@ async function cmdCampaigns(du: DiscordUser) {
   };
 }
 
-/** Campaign list without a user (unlinked members can still browse). */
-async function loadPublicCampaigns() {
+/** Campaign list read with the service role. Unlinked members see every live
+ *  campaign (like the public pages); linked ones get the follower rule. */
+async function loadPublicCampaigns(userId: string | null) {
   const svc = createServiceClient();
   if (!svc) return [];
   const { toCampaign } = await db();
   const { data } = await svc.from("campaigns").select("*").eq("status", "active");
-  return (data ?? []).map((r: any) => toCampaign(r));
+  const campaigns = (data ?? []).map((r: any) => toCampaign(r));
+  return userId ? dropHidden(svc, userId, campaigns) : campaigns;
 }
 
 async function resolveCampaignId(input: string): Promise<{ id: string; name: string } | null> {
@@ -961,10 +964,11 @@ async function autocomplete(i: Interaction, du: DiscordUser) {
   if (!svc) return [];
   const focused = (i.data?.options ?? []).find((o) => o.focused);
   const q = String(focused?.value ?? "").trim().toLowerCase();
-  let query = svc.from("campaigns").select("id, name").eq("status", "active").order("created_at", { ascending: false }).limit(100);
+  // "*" because visibility_min_followers (036) may not exist yet.
+  let query = svc.from("campaigns").select("*").eq("status", "active").order("created_at", { ascending: false }).limit(100);
+  const userId = await userIdForDiscord(du.id);
   if (i.data?.name === "submit") {
     // Only campaigns the clipper has joined.
-    const userId = await userIdForDiscord(du.id);
     if (!userId) return [];
     const { data: m } = await svc.from("campaign_members").select("campaign_id").eq("user_id", userId);
     const ids = (m ?? []).map((r: any) => r.campaign_id);
@@ -972,7 +976,10 @@ async function autocomplete(i: Interaction, du: DiscordUser) {
     query = query.in("id", ids);
   }
   const { data } = await query;
-  return ((data ?? []) as any[])
+  const rows = ((data ?? []) as any[]).map((c) => ({ ...c, visibilityMinFollowers: c.visibility_min_followers }));
+  // ponytail: filtered after the limit of 100, so a gated list can come back short.
+  const visible = userId ? await dropHidden(svc, userId, rows) : rows;
+  return visible
     .filter((c) => !q || String(c.name).toLowerCase().includes(q))
     .slice(0, 25)
     .map((c) => ({ name: cut(c.name, 100), value: c.id }));

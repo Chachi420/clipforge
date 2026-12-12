@@ -4,7 +4,7 @@
 import { cache } from "react";
 import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
-import { bestVerifiedFollowers, hiddenFrom } from "./campaign-visibility";
+import { bestVerifiedFollowers, isHiddenFrom } from "./campaign-visibility";
 import * as mock from "./mock";
 import type {
   AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, PaymentMethodRow,
@@ -121,19 +121,10 @@ export async function getCampaigns(userId?: string): Promise<Campaign[]> {
     joined = new Set((m ?? []).map((r: any) => r.campaign_id));
   }
   const campaigns = (data ?? []).map((r) => toCampaign(r, joined));
-  if (!userId) return campaigns;
-  const best = await followersOrZero(supabase, userId);
-  return campaigns.filter((c) => !hiddenFrom(c, best, Boolean(c.isJoined)));
-}
-
-/** Best verified follower count; 0 on a failed read, so gated campaigns stay hidden. */
-async function followersOrZero(supabase: { from: (table: string) => any }, userId: string): Promise<number> {
-  try {
-    return await bestVerifiedFollowers(supabase, userId);
-  } catch (e) {
-    console.error("[db] follower count failed:", userId, e);
-    return 0;
-  }
+  // Skip the follower read unless some campaign this clipper hasn't joined uses the rule.
+  if (!userId || !campaigns.some((c) => c.visibilityMinFollowers && !c.isJoined)) return campaigns;
+  const best = await bestVerifiedFollowers(supabase, userId);
+  return campaigns.filter((c) => !isHiddenFrom(c.visibilityMinFollowers, best, Boolean(c.isJoined)));
 }
 
 /**
@@ -175,7 +166,13 @@ export async function getCampaign(slug: string, userId?: string, includePending 
   }
   const campaign = toCampaign(data, joined);
   // Brand/admin previews (includePending) see everything; clippers get the follower rule.
-  if (userId && !includePending && hiddenFrom(campaign, await followersOrZero(supabase, userId), Boolean(campaign.isJoined))) {
+  if (
+    userId &&
+    !includePending &&
+    campaign.visibilityMinFollowers &&
+    !campaign.isJoined &&
+    isHiddenFrom(campaign.visibilityMinFollowers, await bestVerifiedFollowers(supabase, userId), false)
+  ) {
     return null;
   }
   return campaign;

@@ -7,7 +7,7 @@ import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
 import { revalidatePath } from "next/cache";
 import type { CampaignInvite, RateTier, EligibilityType } from "./types";
-import { bestVerifiedFollowers, hiddenFrom } from "./campaign-visibility";
+import { bestVerifiedFollowers, isHiddenFrom } from "./campaign-visibility";
 
 /** Rate tiers for a brand-owned campaign. Exported so the edit form can preload them. */
 export async function getCampaignRateTiers(campaignId: string): Promise<RateTier[]> {
@@ -160,7 +160,8 @@ async function checkEligibility(
 
   const { data: campaign } = await supabase
     .from("campaigns")
-    .select("id, status, days_left, eligibility_type, min_followers, min_avg_views, visibility_min_followers")
+    // "*" rather than a column list: visibility_min_followers (036) may not exist yet.
+    .select("*")
     .eq("id", campaignId)
     .single();
   if (!campaign) return { eligible: false, reason: "Campaign not found." };
@@ -172,22 +173,24 @@ async function checkEligibility(
     return { eligible: false, reason: "This campaign isn't accepting new clippers right now." };
   }
 
+  // Private campaigns are invite-only whatever their eligibility type says.
+  const type = ((campaign as any).status === "private"
+    ? "invite_only"
+    : ((campaign as any).eligibility_type ?? "open")) as EligibilityType;
+
+  // Verified accounts are the source of truth for follower counts. Read once,
+  // only when the follower rule or a followers-type check needs it.
+  const visibilityMin = ((campaign as any).visibility_min_followers ?? null) as number | null;
+  const bestFollowers =
+    visibilityMin || type === "followers" ? await bestVerifiedFollowers(supabase, userId) : 0;
+
   // A campaign hidden from this clipper by the follower rule can't be joined by link either.
-  const visibilityMin = (campaign as any).visibility_min_followers as number | null;
-  if (
-    visibilityMin &&
-    hiddenFrom({ visibilityMinFollowers: visibilityMin }, await bestVerifiedFollowers(supabase, userId), false)
-  ) {
+  if (visibilityMin && isHiddenFrom(visibilityMin, bestFollowers, false)) {
     return {
       eligible: false,
       reason: `This campaign is only open to clippers with ${visibilityMin.toLocaleString()}+ followers on a verified account.`,
     };
   }
-
-  // Private campaigns are invite-only whatever their eligibility type says.
-  const type = ((campaign as any).status === "private"
-    ? "invite_only"
-    : ((campaign as any).eligibility_type ?? "open")) as EligibilityType;
 
   if (type === "open") return { eligible: true };
 
@@ -202,17 +205,6 @@ async function checkEligibility(
     if (invite) return { eligible: true };
     return { eligible: false, reason: "This campaign is invite-only. Ask the brand for an invite." };
   }
-
-  // Verified accounts are the source of truth for follower counts.
-  const { data: accounts } = await supabase
-    .from("social_accounts")
-    .select("follower_count")
-    .eq("user_id", userId)
-    .eq("verified", true);
-  const bestFollowers = Math.max(
-    0,
-    ...((accounts ?? []).map((a: any) => Number(a.follower_count ?? 0)))
-  );
 
   if (type === "followers") {
     const need = Number((campaign as any).min_followers ?? 0);
