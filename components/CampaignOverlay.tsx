@@ -109,7 +109,9 @@ export default function CampaignOverlay({
   const titleId = `campaign-overlay-${campaign.id}`;
   const blurb = ended
     ? `This campaign has ended.${joinHref ? "" : " Final results are below."}`
-    : `${campaign.category} · earn $${formatCompact(campaign.ratePer100k)} per 100K verified views.`;
+    : joinHref
+      ? `${campaign.category} · sign up to see the rate and budget.`
+      : `${campaign.category} · earn $${formatCompact(campaign.ratePer100k)} per 100K verified views.`;
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose}>

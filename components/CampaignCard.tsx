@@ -12,10 +12,13 @@ import { PlatformChips, budgetText, coverChipCls, isEnded, rewardText, statusLab
 export default function CampaignCard({
   campaign,
   funded = false,
+  hideMoney = false,
   onOpen,
 }: {
   campaign: Campaign;
   funded?: boolean;
+  /** Public pages: no reward rate or budget; signed-in clippers see them in the dashboard. */
+  hideMoney?: boolean;
   onOpen: (c: Campaign) => void;
 }) {
   const ended = isEnded(campaign);
@@ -53,6 +56,7 @@ export default function CampaignCard({
         <h3 className="line-clamp-2 text-base font-bold text-ink">{campaign.name}</h3>
         <PlatformChips platforms={campaign.platforms} />
 
+        {!hideMoney && (
         <dl className="grid grid-cols-2 divide-x divide-line/10 rounded-card bg-ink/[0.04]">
           <div className="px-3 py-2.5">
             <dt className="micro-label truncate">Reward rate</dt>
@@ -63,6 +67,7 @@ export default function CampaignCard({
             <dd className="tnum mt-0.5 text-lg font-extrabold leading-tight text-ink">{budgetText(campaign)}</dd>
           </div>
         </dl>
+        )}
 
         {/* Spend isn't loaded per card (keeps the list fast), so the bar only shows once a campaign is done. */}
         {ended && (

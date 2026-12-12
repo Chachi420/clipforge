@@ -107,7 +107,7 @@ function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinH
     <>
       <div className={`grid gap-4 ${columns}`}>
         {list.map((c) => (
-          <CampaignCard key={c.id} campaign={c} funded={funded.has(c.brandId ?? "")} onOpen={handleOpen} />
+          <CampaignCard key={c.id} campaign={c} funded={funded.has(c.brandId ?? "")} hideMoney={Boolean(joinHref)} onOpen={handleOpen} />
         ))}
       </div>
       {open && <CampaignOverlay key={open.slug} campaign={open} onClose={handleClose} onJoined={markJoined} joinHref={joinHref} />}
