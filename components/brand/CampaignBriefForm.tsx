@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Field, FieldGroup, inputCls } from "@/components/ui";
 import { createCampaignBrief, type CampaignBriefInput } from "@/lib/brand-actions";
-import { PLATFORM_LABELS, type Platform, type PayoutMethod } from "@/lib/types";
+import { CONNECTABLE_PLATFORMS, PLATFORM_LABELS, type Platform, type PayoutMethod } from "@/lib/types";
 import PayoutMethodsField from "./PayoutMethodsField";
 import { DEFAULT_PAYOUT_METHODS } from "@/lib/campaign-payout-methods";
 import EligibilitySection, { emptyEligibility, type EligibilityState } from "./EligibilitySection";
@@ -18,7 +18,6 @@ const TYPES: { value: CampaignBriefInput["type"]; label: string }[] = [
   // 'pot' payout_mode stays in the schema for legacy rows but is no longer
   // offered at brief creation — only payrate can be selected.
 ];
-const PLATFORMS: Platform[] = ["instagram", "youtube"];
 
 export default function CampaignBriefForm() {
   const router = useRouter();
@@ -26,7 +25,7 @@ export default function CampaignBriefForm() {
   const [coverUrl, setCoverUrl] = useState("");
   const [category, setCategory] = useState<string>("Music");
   const [type, setType] = useState<CampaignBriefInput["type"]>("per_view");
-  const [platforms, setPlatforms] = useState<Platform[]>(["tiktok"]);
+  const [platforms, setPlatforms] = useState<Platform[]>([]);
   const [ratePer100k, setRatePer100k] = useState("");
   const [budgetCap, setBudgetCap] = useState("");
   const [durationMode, setDurationMode] = useState<"deadline" | "budget">("deadline");
@@ -157,7 +156,7 @@ export default function CampaignBriefForm() {
 
             <FieldGroup label="Platforms">
               <div className="flex flex-wrap gap-2">
-                {PLATFORMS.map((p) => (
+                {CONNECTABLE_PLATFORMS.map((p) => (
                   <button
                     key={p}
                     type="button"
