@@ -7,7 +7,7 @@
  */
 import { brandCost } from "./payout-math.ts";
 
-type Db = { from: (table: string) => any; rpc: (fn: string, args: any) => any };
+export type Db = { from: (table: string) => any; rpc: (fn: string, args: any) => any };
 
 /** One campaign's spend. Pass platform_take_rate if you already have it. */
 export async function campaignSpend(
@@ -30,7 +30,6 @@ export async function campaignSpend(
 export async function brandSpend(db: Db, brandId: string): Promise<number> {
   const { data, error } = await db.from("campaigns").select("id, platform_take_rate").eq("brand_id", brandId);
   if (error) throw new Error(`brand campaigns read failed: ${error.message}`);
-  let total = 0;
-  for (const c of data ?? []) total += await campaignSpend(db, c.id, c.platform_take_rate);
-  return total;
+  const spends = await Promise.all((data ?? []).map((c: any) => campaignSpend(db, c.id, c.platform_take_rate)));
+  return spends.reduce((sum: number, s: number) => sum + s, 0);
 }

@@ -378,10 +378,6 @@ async function pauseCampaign__impl(campaignId: string) {
   revalidatePath("/brand", "layout");
 }
 
-/** Everything the campaign has cost the brand, fee included (lib/brand-spend.ts). */
-async function accruedPayouts(campaignId: string): Promise<number> {
-  return campaignSpend(adminDb(), campaignId);
-}
 
 /** Everything the brand has been charged or owes, against what it has paid in. */
 async function outOfFunds(brandId: string): Promise<boolean> {
@@ -400,7 +396,7 @@ async function resumeCampaign__impl(campaignId: string) {
   // while clipper cards still read Closed, so ask for more days first.
   const { data: row, error: readError } = await supabase
     .from("campaigns")
-    .select("days_left, budget_cap")
+    .select("days_left, budget_cap, platform_take_rate")
     .eq("id", id)
     .single();
   if (readError || !row) throw new Error(readError?.message ?? "Campaign not found.");
@@ -410,7 +406,7 @@ async function resumeCampaign__impl(campaignId: string) {
   // Same rules as lib/campaign-limits: without them, a campaign resumed with
   // new days but the old cap or no funds would earn until the next daily check.
   const cap = Number((row as any).budget_cap ?? 0);
-  if (cap > 0 && (await accruedPayouts(id)) >= cap) {
+  if (cap > 0 && (await campaignSpend(adminDb(), id, (row as any).platform_take_rate)) >= cap) {
     throw new Error("This campaign has reached its budget cap. Raise the cap in Settings, then resume.");
   }
   if (await outOfFunds(brandId)) {

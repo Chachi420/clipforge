@@ -706,8 +706,9 @@ export const BLOG_POSTS: BlogPost[] = [
             100,000 verified views. Clippers receive this rate minus the platform fee.
           </li>
           <li>
-            <strong className="text-ink">Budget cap.</strong> The most the campaign can cost
-            you, fee included. The campaign pauses when its spend reaches the cap.
+            <strong className="text-ink">Budget cap.</strong> What the campaign may spend,
+            fee included. Spend is checked daily and after each payout request, and the
+            campaign pauses at the first check after it reaches the cap.
           </li>
           <li>
             <strong className="text-ink">Minimum views per post (optional).</strong> Clips
@@ -725,7 +726,8 @@ export const BLOG_POSTS: BlogPost[] = [
         <h2 className={h2}>How far a budget goes</h2>
         <p className={p}>
           Views bought = budget ÷ rate × 100,000. Two campaigns on Wondeed have set rates of
-          $3 and $40 per 100K; the middle row is an example.
+          $3 and $40 per 100K; the middle row is an example. If you give bigger accounts a
+          higher rate with follower tiers, those views cost more, so the budget buys fewer.
         </p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[480px] text-left text-sm text-ink-soft">

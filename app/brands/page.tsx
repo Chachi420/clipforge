@@ -67,7 +67,7 @@ const WONDEED_WAY = [
   { title: "Pay per verified view", body: "The rate is set by you, published before anyone posts." },
   { title: "Reach is the product", body: "You only pay for views that actually happened." },
   { title: "Live dashboard", body: "Every clip, its views, and your spend — right now." },
-  { title: "Hard budget cap", body: "Set it once. The campaign stops at your cap." },
+  { title: "Budget cap, fee included", body: "Set it once. The campaign pauses when spend reaches it." },
 ];
 
 const FAQ_ITEMS = [
@@ -76,7 +76,7 @@ const FAQ_ITEMS = [
   { q: "How are views verified?", a: "View counts are read straight from the platforms, never self-reported. Our team approves every clip before its views count, can pause a suspicious one, and reviews every payout request before money is sent." },
 ];
 
-const TRUST_ROW = ["Pay per verified view", "Hard budget caps", "Cancel anytime"];
+const TRUST_ROW = ["Pay per verified view", "Budget caps", "Cancel anytime"];
 
 export default function BrandsLanding() {
   return (

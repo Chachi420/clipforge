@@ -27,7 +27,7 @@ const FLOW = [
     icon: Wallet,
     step: "01",
     title: "Brands fund a campaign",
-    body: "A brand sets a budget cap and a per-view rate, then tops up their balance before anything goes live. Spend can never exceed the cap — when the budget runs out, the campaign pauses automatically. The cap includes Wondeed's fee, and unused budget stays in your balance for future campaigns.",
+    body: "A brand sets a budget cap and a per-view rate, then tops up their balance before anything goes live. The cap includes Wondeed's fee. Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap, and unused budget stays in your balance for future campaigns.",
   },
   {
     icon: Percent,

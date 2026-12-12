@@ -17,7 +17,8 @@ Brands run clipping campaigns: they set a budget cap and a per-view rate, fund t
 ## For brands
 
 - Request brand access, pick a budget range (under $1K, $1K–$5K, $5K–$25K, $25K+), set a per-view rate and budget cap per campaign.
-- Spend can never exceed the cap: campaigns pause automatically when the budget runs out.
+- The budget cap includes Wondeed's fee: a $1,000 cap means about $1,000 of total spend, up to $800 of it to clippers at the standard 20%.
+- Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap.
 - Live dashboard shows verified views per clip, spend against cap, and per-clipper reach.
 - Campaigns can set minimum view thresholds per post as a quality filter.
 

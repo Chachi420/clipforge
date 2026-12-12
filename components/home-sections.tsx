@@ -208,7 +208,7 @@ const CLIPPER_BULLETS = [
 
 const BRAND_BULLETS = [
   "Pay only for verified views that actually happened",
-  "Hard budget caps — never spend more than you approve",
+  "Budget caps that include the fee — campaigns pause when they're reached",
   "A live dashboard showing every clip and its reach",
 ];
 
@@ -332,7 +332,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What happens when a campaign's budget runs out?",
-    a: "Every campaign has a hard budget cap, so it stops taking new views once the budget is allocated. Views are logged as they happen, so everything verified up to that point is already on your balance.",
+    a: "Every campaign has a budget cap that includes the fee. Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap. Views are logged as they happen, so everything verified up to that point is already on your balance.",
   },
 ];
 

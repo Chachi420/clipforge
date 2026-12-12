@@ -12,6 +12,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { brandCost } from "../lib/payout-math.ts";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -147,10 +148,10 @@ const FACTS: Fact[] = [
   {
     name: "a budget cap includes the fee (#25)",
     evidence: () => {
-      const limits = read("lib/campaign-limits.ts");
-      assert.match(limits, /campaignSpend\(db, campaign\.id, campaign\.platform_take_rate\)/);
-      assert.match(limits, /brandSpend\(db, campaign\.brand_id\)/);
-      assert.match(read("lib/payout-math.ts"), /clipperTotal \/ \(1 - takeRateOf\(campaignRate\)\)/);
+      // $800 to clippers at the 20% fee is $1,000 of brand spend.
+      assert.equal(brandCost(800, 0.2), 1000);
+      // Pausing compares caps and funds with that spend.
+      assert.match(read("lib/campaign-limits.ts"), /from "\.\/brand-spend"/);
     },
     contradicts: (line) =>
       /fee (is )?(charged |added )?on top|plus (the |a )?(20% |platform )?fee|cap (doesn['’]t|does not) include/i.test(line)
@@ -161,12 +162,25 @@ const FACTS: Fact[] = [
     name: "unused budget stays in the brand's balance (no automatic refund)",
     evidence: () => {
       for (const f of ["lib/brand-actions.ts", "lib/admin-actions.ts", "lib/campaign-limits.ts"]) {
-        assert.doesNotMatch(read(f), /refund/i);
+        const code = read(f).split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
+        assert.doesNotMatch(code, /refund/i);
       }
     },
     contradicts: (line) =>
       /(is|are|gets?) (automatically )?refunded|refund(ed)? (when|at) the campaign ends/i.test(line)
         ? "promises a refund the code doesn't do"
+        : null,
+  },
+  {
+    name: "a campaign pauses at the first check after its cap, so it can briefly overshoot (#24)",
+    evidence: () => {
+      // Limits run on a schedule, not on every view. When #24 makes the cap
+      // exact, update this fact and the copy rule together.
+      assert.match(read("lib/campaign-limits.ts"), /can overshoot by at most the views gained between two scans/);
+    },
+    contradicts: (line) =>
+      /never (exceed|spend more|go over)|can['’]t (exceed|go over)|cannot exceed|hard budget cap/i.test(line)
+        ? "promises spend can never pass the cap, but limits are only checked daily and after payout requests"
         : null,
   },
 ];

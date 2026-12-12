@@ -394,7 +394,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             terms you&apos;re paid on.
           </li>
           <li>
-            Brands set hard budget caps. When a campaign hits its cap, it stops
+            Brands set budget caps. When a check finds a campaign at its cap, it stops
             accruing — your existing verified views are unaffected.
           </li>
         </ul>

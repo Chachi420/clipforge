@@ -55,7 +55,7 @@ const BRAND_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Do I pay before the campaign runs?",
-    a: "Yes — brands top up their balance before a campaign goes live. It's prepay only. Your spend can never exceed your budget cap: when the budget runs out, the campaign pauses automatically and clippers stop earning against it.",
+    a: "Yes — brands top up their balance before a campaign goes live. It's prepay only. Your budget cap includes Wondeed's fee. Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap, so clippers stop earning against it.",
   },
   {
     q: "How do I know the views are real?",
@@ -71,7 +71,7 @@ const BRAND_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can I pause or stop a campaign?",
-    a: "Yes. Campaigns pause automatically when the budget cap is hit, and you can pause manually any time from your dashboard. Remaining budget stays in your balance for future campaigns.",
+    a: "Yes. Campaigns pause automatically once spend (including the fee) reaches the budget cap, and you can pause manually any time from your dashboard. Remaining budget stays in your balance for future campaigns.",
   },
   {
     q: "What do I get in the dashboard?",

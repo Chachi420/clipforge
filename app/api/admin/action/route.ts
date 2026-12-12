@@ -284,10 +284,7 @@ async function doBrandRequest(
   };
 }
 
-/**
- * Brand balance = funded (sum of brand_topups.amount) − spent
- * (sum of payouts.estimated_amount across the brand's campaigns).
- */
+/** Brand balance = funded (sum of brand_topups.amount) − spend including the fee (lib/brand-spend.ts). */
 async function brandBalance(db: ReturnType<typeof adminDb>, brandId: string): Promise<number> {
   const { data: topups } = await db.from("brand_topups").select("amount").eq("brand_id", brandId);
   const funded = (topups ?? []).reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
