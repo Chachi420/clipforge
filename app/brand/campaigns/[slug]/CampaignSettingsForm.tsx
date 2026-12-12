@@ -14,7 +14,8 @@ import ContentRequirementsSection, {
   type ContentRequirementsState,
 } from "@/components/brand/ContentRequirementsSection";
 import CoverUrlField from "@/components/brand/CoverUrlField";
-import { PLATFORM_LABELS, type BrandCampaign, type EligibilityType, type Platform } from "@/lib/types";
+import PayoutMethodsField from "@/components/brand/PayoutMethodsField";
+import { PLATFORM_LABELS, type BrandCampaign, type EligibilityType, type PayoutMethod, type Platform } from "@/lib/types";
 import { call } from "@/lib/action-result";
 
 const PLATFORMS: Platform[] = ["instagram", "youtube"];
@@ -24,12 +25,14 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
   const [name, setName] = useState(campaign.name);
   const [coverUrl, setCoverUrl] = useState(campaign.coverUrl ?? "");
   const [ratePer100k, setRatePer100k] = useState(String(campaign.ratePer100k));
+  const rateLocked = campaign.status !== "pending";
   const [budgetCap, setBudgetCap] = useState(campaign.budgetCap ? String(campaign.budgetCap) : "");
   const [minViewsPerPost, setMinViewsPerPost] = useState(String(campaign.minViewsPerPost));
   const [minViewsTotal, setMinViewsTotal] = useState(String(campaign.minViewsTotal));
   const [daysLeft, setDaysLeft] = useState(String(campaign.daysLeft));
   const [category, setCategory] = useState(campaign.category);
   const [platforms, setPlatforms] = useState<Platform[]>(campaign.platforms);
+  const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(campaign.payoutMethods);
   const [rules, setRules] = useState(campaign.rules);
   const [eligibility, setEligibility] = useState<EligibilityState>({
     type: (campaign.eligibilityType ?? "open") as EligibilityType,
@@ -79,15 +82,23 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       setBusy(false);
       return setMessage({ tone: "err", text: "Pick at least one promotion format." });
     }
+    if (payoutMethods.length === 0) {
+      setBusy(false);
+      return setMessage({ tone: "err", text: "Pick at least one payout method." });
+    }
     const patch: CampaignSettingsPatch = {
       name,
       // Only sent when changed, so unrelated edits never touch cover_url.
       ...(coverUrl.trim() !== (campaign.coverUrl ?? "") ? { coverUrl: coverUrl.trim() || null } : {}),
-      ratePer100k: Number(ratePer100k),
+      // The database locks the rate once a campaign is approved (migration
+      // 021), so a live campaign never sends it: one rate edit would fail the
+      // whole save.
+      ...(rateLocked ? {} : { ratePer100k: Number(ratePer100k) }),
       budgetCap: budgetCap.trim() === "" ? null : Number(budgetCap),
       minViewsPerPost: Number(minViewsPerPost),
       minViewsTotal: Number(minViewsTotal),
       platforms,
+      payoutMethods,
       category,
       // Only when changed: an ended campaign (0 days) must still be able to
       // save other settings, and saving must not reopen it by accident.
@@ -130,17 +141,26 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
         <div className="sm:col-span-2">
           <CoverUrlField value={coverUrl} onChange={setCoverUrl} />
         </div>
-        <Field label="Rate per 100K views (USD)">
-          <input
-            className={inputCls}
-            type="number"
-            min="0.01"
-            step="0.01"
-            value={ratePer100k}
-            onChange={(e) => setRatePer100k(e.target.value)}
-            required
-          />
-        </Field>
+        <div>
+          <Field label="Rate per 100K views (USD)">
+            <input
+              className={rateLocked ? `${inputCls} cursor-not-allowed opacity-60` : inputCls}
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={ratePer100k}
+              onChange={(e) => setRatePer100k(e.target.value)}
+              readOnly={rateLocked}
+              aria-describedby={rateLocked ? "rate-locked-note" : undefined}
+              required
+            />
+          </Field>
+          {rateLocked && (
+            <p id="rate-locked-note" className="mt-1.5 text-xs text-ink-faint">
+              Locked after approval: clippers joined at this rate. Contact the team to change it.
+            </p>
+          )}
+        </div>
         <Field label="Budget cap (USD, blank = none)">
           <input
             className={inputCls}
@@ -203,6 +223,9 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
               </label>
             ))}
           </div>
+        </div>
+        <div className="sm:col-span-2">
+          <PayoutMethodsField value={payoutMethods} onChange={setPayoutMethods} />
         </div>
         <div className="sm:col-span-2">
           <Field label="Campaign rules">

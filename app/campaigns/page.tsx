@@ -83,22 +83,36 @@ export default async function CampaignsPage() {
       <MarketingNav />
 
       <main className="mx-auto max-w-site px-6">
-        <section aria-labelledby="campaigns-live" className="py-12 md:py-16">
-          <Reveal immediate as="p" className="micro-label">
-            {live.length > 0 ? `${live.length} live now` : "Live now"}
-          </Reveal>
-          <Reveal immediate as="h1" delay={80} id="campaigns-live" className="display mt-4 max-w-3xl text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05]">
-            Clipping campaigns paying right now.
-          </Reveal>
-          <Reveal immediate as="p" delay={140} className="mt-4 max-w-xl leading-relaxed text-ink-soft">
-            Brands pay per verified view on TikTok, Reels and Shorts. Open a campaign to see its
-            rate and rules, then join through our Discord.
-          </Reveal>
+        {/* The cards are the page: on a laptop the whole first card (rate,
+            budget, join) must show without scrolling. From lg the intro sits
+            beside the grid instead of above it, and stays pinned while a long
+            list scrolls; below lg it is kept short. */}
+        <section
+          aria-labelledby="campaigns-live"
+          className="grid gap-6 py-8 md:py-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-12"
+        >
+          <div className="lg:sticky lg:top-28 lg:self-start">
+            <Reveal immediate as="p" className="micro-label">
+              {live.length > 0 ? `${live.length} live now` : "Live now"}
+            </Reveal>
+            <Reveal immediate as="h1" delay={80} id="campaigns-live" className="display mt-3 text-[clamp(2.25rem,5vw,3.25rem)] leading-[1.05]">
+              Clipping campaigns paying right now.
+            </Reveal>
+            <Reveal immediate as="p" delay={140} className="mt-3 leading-relaxed text-ink-soft">
+              Brands pay per verified view on TikTok, Reels and Shorts. Open a campaign to see its
+              rate and rules, then join through our Discord.
+            </Reveal>
+          </div>
 
-          <h2 className="sr-only">Live campaigns</h2>
-          <div className="mt-10">
+          <div>
+            <h2 className="sr-only">Live campaigns</h2>
             {live.length > 0 ? (
-              <CampaignGrid campaigns={live} fundedBrandIds={fundedIds} joinHref={DISCORD_INVITE_URL} />
+              <CampaignGrid
+                campaigns={live}
+                fundedBrandIds={fundedIds}
+                joinHref={DISCORD_INVITE_URL}
+                columns="sm:grid-cols-2 2xl:grid-cols-3"
+              />
             ) : (
               <p className="rounded-card border border-line/10 px-6 py-10 text-center text-ink-soft">
                 No live campaigns this minute. New ones drop in our Discord first.

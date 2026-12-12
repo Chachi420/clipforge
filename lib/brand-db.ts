@@ -4,6 +4,7 @@
 import { isLive } from "./db";
 import { parseResourceLinks } from "./resource-links";
 import { takeRateOf } from "./payout-math";
+import { payoutMethodsOf } from "./campaign-payout-methods";
 import type {
   Brand, BrandCampaign, BrandKpis, BrandTopup, CampaignClipperRow, Clip,
 } from "./types";
@@ -125,7 +126,7 @@ function toBrandCampaign(row: any, agg?: CampaignAgg): BrandCampaign {
     type: row.type,
     category: row.category,
     platforms: row.platforms,
-    payoutMethod: row.payout_method,
+    payoutMethods: payoutMethodsOf(row),
     ratePer100k: Number(row.rate_per_100k),
     platformRates: row.platform_rates ?? undefined,
     platformTakeRate: row.platform_take_rate != null ? Number(row.platform_take_rate) : null,

@@ -1,6 +1,6 @@
 "use client";
 
-import { Field, inputCls } from "@/components/ui";
+import { Field, FieldGroup, inputCls } from "@/components/ui";
 import {
   ELIGIBILITY_LABELS,
   ELIGIBILITY_DESCRIPTIONS,
@@ -54,7 +54,7 @@ export default function EligibilitySection({
 
   return (
     <div className="space-y-5">
-      <Field label="Who can join this campaign?">
+      <FieldGroup label="Who can join this campaign?">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {OPTIONS.map((opt) => (
             <button
@@ -79,7 +79,7 @@ export default function EligibilitySection({
             </button>
           ))}
         </div>
-      </Field>
+      </FieldGroup>
 
       {value.type === "followers" && (
         <Field label="Minimum followers (on a verified account)">

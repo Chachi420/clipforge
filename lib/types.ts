@@ -22,7 +22,9 @@ export interface Campaign {
   type: CampaignType;
   category: string;
   platforms: Platform[];
-  payoutMethod: PayoutMethod;  /** rate per 100k views; per-platform overrides win over global */
+  /** methods the campaign pays clippers with (at least one) */
+  payoutMethods: PayoutMethod[];
+  /** rate per 100k views; per-platform overrides win over global */
   ratePer100k: number;
   platformRates?: Partial<Record<Platform, number>>;
   /** platform take for this campaign (0-1), negotiated per client; defaults to 0.2 */
