@@ -25,6 +25,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
   const [name, setName] = useState(campaign.name);
   const [coverUrl, setCoverUrl] = useState(campaign.coverUrl ?? "");
   const [ratePer100k, setRatePer100k] = useState(String(campaign.ratePer100k));
+  const rateLocked = campaign.status !== "pending";
   const [budgetCap, setBudgetCap] = useState(campaign.budgetCap ? String(campaign.budgetCap) : "");
   const [minViewsPerPost, setMinViewsPerPost] = useState(String(campaign.minViewsPerPost));
   const [minViewsTotal, setMinViewsTotal] = useState(String(campaign.minViewsTotal));
@@ -89,7 +90,10 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       name,
       // Only sent when changed, so unrelated edits never touch cover_url.
       ...(coverUrl.trim() !== (campaign.coverUrl ?? "") ? { coverUrl: coverUrl.trim() || null } : {}),
-      ratePer100k: Number(ratePer100k),
+      // The database locks the rate once a campaign is approved (migration
+      // 021), so a live campaign never sends it: one rate edit would fail the
+      // whole save.
+      ...(rateLocked ? {} : { ratePer100k: Number(ratePer100k) }),
       budgetCap: budgetCap.trim() === "" ? null : Number(budgetCap),
       minViewsPerPost: Number(minViewsPerPost),
       minViewsTotal: Number(minViewsTotal),
@@ -137,17 +141,26 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
         <div className="sm:col-span-2">
           <CoverUrlField value={coverUrl} onChange={setCoverUrl} />
         </div>
-        <Field label="Rate per 100K views (USD)">
-          <input
-            className={inputCls}
-            type="number"
-            min="0.01"
-            step="0.01"
-            value={ratePer100k}
-            onChange={(e) => setRatePer100k(e.target.value)}
-            required
-          />
-        </Field>
+        <div>
+          <Field label="Rate per 100K views (USD)">
+            <input
+              className={rateLocked ? `${inputCls} cursor-not-allowed opacity-60` : inputCls}
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={ratePer100k}
+              onChange={(e) => setRatePer100k(e.target.value)}
+              readOnly={rateLocked}
+              aria-describedby={rateLocked ? "rate-locked-note" : undefined}
+              required
+            />
+          </Field>
+          {rateLocked && (
+            <p id="rate-locked-note" className="mt-1.5 text-xs text-ink-faint">
+              Locked after approval: clippers joined at this rate. Contact the team to change it.
+            </p>
+          )}
+        </div>
         <Field label="Budget cap (USD, blank = none)">
           <input
             className={inputCls}
