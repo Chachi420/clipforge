@@ -29,7 +29,7 @@ import {
   STATUS_LABEL,
   Style,
 } from "./ui";
-import { CONNECTABLE_PLATFORMS, PLATFORM_LABELS, payoutMethodLabel, type Platform, type PayoutMethod } from "../types";
+import { CONNECTABLE_PLATFORMS, PAYOUT_METHOD_LABELS, PLATFORM_LABELS, type Platform, type PayoutMethod } from "../types";
 import { canRequestPayout, MIN_PAYOUT_USD } from "../payout-math";
 import { payoutHint } from "./payout-hint";
 import { call } from "../action-result";
@@ -532,7 +532,7 @@ async function cmdPayouts(uid: string) {
 async function cmdAddPayout(type: PayoutMethod, identifier: string) {
   const { addPaymentMethod } = await actions();
   await call(addPaymentMethod(type, identifier));
-  return note(`✅ ${payoutMethodLabel(type)} added. See all with \`/payout-method list\`.`);
+  return note(`✅ ${PAYOUT_METHOD_LABELS[type] ?? type} added. See all with \`/payout-method list\`.`);
 }
 
 async function cmdNotifications(uid: string) {

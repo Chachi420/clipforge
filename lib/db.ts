@@ -4,7 +4,6 @@
 import { cache } from "react";
 import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
-import { payoutMethodLabel } from "./types";
 import * as mock from "./mock";
 import type {
   AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, PaymentMethodRow,
@@ -369,7 +368,7 @@ export async function getUserPaymentMethods(userId: string): Promise<PaymentMeth
   const { data, error } = await supabase.from("payment_methods").select("*").eq("user_id", userId).order("created_at");
   if (error) console.error("[db] getUserPaymentMethods failed:", userId, error.message);
   return (data ?? []).map((r: any) => ({
-    id: r.id, type: r.type, label: payoutMethodLabel(r.type),
+    id: r.id, type: r.type, label: r.type,
     masked: maskIdentifier(r.identifier), isDefault: r.is_default,
   }));
 }

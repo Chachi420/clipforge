@@ -138,7 +138,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           </li>
           <li>
             <strong className={strong}>Add a payout method.</strong> In Payments, add
-            UPI or a crypto wallet (USDC/USDT). You need one before you can request
+            UPI, PayPal or a crypto wallet (USDC/USDT). You need one before you can request
             a payout.
           </li>
         </ol>
@@ -405,7 +405,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "payouts",
     section: "Payments",
     title: "How payouts work",
-    description: "Request a Wondeed payout any time you have at least $10. We review it and send the money within 24 hours by UPI, USDC or USDT.",
+    description: "Request a Wondeed payout any time you have at least $10. We review it and send the money within 24 hours by UPI, PayPal, USDC or USDT.",
     body: (
       <>
         <p className={p}>
@@ -417,6 +417,10 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           <li>
             <strong className={strong}>UPI</strong> — add your UPI ID in the Payments
             page.
+          </li>
+          <li>
+            <strong className={strong}>PayPal</strong> — add the email on your PayPal
+            account in the Payments page.
           </li>
           <li>
             <strong className={strong}>Crypto (USDC / USDT)</strong> — add a wallet

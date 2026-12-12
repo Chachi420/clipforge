@@ -17,11 +17,11 @@ Plain-text pricing facts for people and AI assistants. Full page: https://wondee
 - Earnings: the campaign's rate for each verified view, after the platform fee.
 - Payout minimum: $10. Smaller balances carry forward.
 - Payout timing: on request, sent within 24 hours after review. There is no monthly cycle.
-- Payout methods: UPI, USDT on Ethereum, USDC on Ethereum. PayPal is not supported.
+- Payout methods: UPI, PayPal, USDT on Ethereum, USDC on Ethereum.
 - Platforms that earn: TikTok, Instagram and YouTube. X clips can't earn yet.
 
 ## More
 
 - FAQ: https://wondeed.com/faq
-- Payout guide: https://wondeed.com/blog/get-paid-for-clipping-upi-crypto
+- Payout guide: https://wondeed.com/blog/get-paid-for-clipping-upi-paypal-crypto
 - All docs as text: https://wondeed.com/llms-full.txt

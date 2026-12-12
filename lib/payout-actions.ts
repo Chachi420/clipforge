@@ -9,7 +9,6 @@ import { formatMoney } from "@/lib/format";
 import { attempt } from "./action-result";
 import { loadOwed } from "./payout-owed";
 import { loadPayoutMethods } from "./payout-methods";
-import { isPayoutMethod } from "./campaign-payout-methods";
 import { MIN_PAYOUT_USD } from "./payout-math";
 import { enforceLimits } from "./campaign-limits";
 
@@ -43,10 +42,6 @@ async function requestPayout__impl(): Promise<{ amount: number }> {
     throw new Error("We couldn't work out your balance. Please try again.");
   }
   if (!method) throw new Error("Add a payout method first, so we know where to send the money.");
-  // A PayPal method saved before PayPal was dropped: no one can pay it.
-  if (!isPayoutMethod(method.method)) {
-    throw new Error("We no longer pay by PayPal. Add UPI or a crypto wallet in Payments and make it your default.");
-  }
 
   if (owed.total < MIN_PAYOUT_USD) {
     throw new Error(

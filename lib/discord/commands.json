@@ -83,11 +83,12 @@
             "type": 3, "name": "type", "description": "Method", "required": true,
             "choices": [
               { "name": "UPI", "value": "upi" },
+              { "name": "PayPal", "value": "paypal" },
               { "name": "USDT (Ethereum)", "value": "usdt_eth" },
               { "name": "USDC (Ethereum)", "value": "usdc_eth" }
             ]
           },
-          { "type": 3, "name": "identifier", "description": "UPI ID or 0x wallet address", "required": true, "max_length": 254 }
+          { "type": 3, "name": "identifier", "description": "UPI ID, PayPal email or 0x wallet address", "required": true, "max_length": 254 }
         ]
       }
     ]

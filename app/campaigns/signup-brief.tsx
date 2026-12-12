@@ -15,7 +15,7 @@ const STEPS = [
   },
   {
     title: "Post and get paid",
-    body: `Link the accounts you post from, add UPI or crypto, and earn on every verified view. Cash out from $${MIN_PAYOUT_USD}.`,
+    body: `Link the accounts you post from, add UPI, PayPal or crypto, and earn on every verified view. Cash out from $${MIN_PAYOUT_USD}.`,
     done: false,
   },
 ];

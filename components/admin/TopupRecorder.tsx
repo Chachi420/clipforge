@@ -138,6 +138,7 @@ export default function TopupRecorder({
               onChange={(e) => setMethod(e.target.value)}
             >
               <option value="">Not specified</option>
+              <option value="paypal">PayPal</option>
               <option value="crypto">Crypto</option>
               <option value="wire">Wire</option>
             </select>

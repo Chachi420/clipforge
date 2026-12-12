@@ -129,7 +129,7 @@ const PAYOUT_STAGES: (Node & { when: string })[] = [
   {
     icon: Clock,
     title: "Money sent",
-    body: "To your UPI or crypto wallet.",
+    body: "To your UPI, PayPal or crypto wallet.",
     when: "Within 24 hours",
   },
 ];

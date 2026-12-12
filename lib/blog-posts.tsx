@@ -77,7 +77,7 @@ export const BLOG_POSTS: BlogPost[] = [
           <li>
             <strong className="text-ink">Earn.</strong> Views are re-scanned
             periodically and your earnings climb as they come in. Request a payout once you
-            have $10 and it goes out via UPI or crypto within 24 hours, after review.
+            have $10 and it goes out via UPI, PayPal or crypto within 24 hours, after review.
           </li>
         </ol>
         <h2 className={h2}>You don&apos;t need a big following</h2>
@@ -100,7 +100,7 @@ export const BLOG_POSTS: BlogPost[] = [
           <li>Sign in and verify at least one account so it shows as Active.</li>
           <li>Join one campaign and read its brief twice before filming.</li>
           <li>Post your first clip, submit the URL, and watch the view tracking page.</li>
-          <li>Add a payout method (UPI or crypto) now so nothing blocks your first payout.</li>
+          <li>Add a payout method (UPI, PayPal or crypto) now so nothing blocks your first payout.</li>
         </ul>
         <p className={p}>
           Your first clip probably won&apos;t go viral — almost nobody&apos;s does.
@@ -352,26 +352,30 @@ export const BLOG_POSTS: BlogPost[] = [
     ),
   },
   {
-    slug: "get-paid-for-clipping-upi-crypto",
-    title: "How to Get Paid for Clipping by UPI or Crypto",
+    slug: "get-paid-for-clipping-upi-paypal-crypto",
+    title: "How to Get Paid for Clipping by UPI, PayPal or Crypto",
     category: "Earnings",
     readTime: "4 min read",
     published: "2026-12-12",
     excerpt:
-      "The three payout methods Wondeed supports, the $10 minimum, how to request a payout, and the mistakes that delay your money.",
+      "The four payout methods Wondeed supports, the $10 minimum, how to request a payout, and the mistakes that delay your money.",
     content: (
       <>
         <p className={p}>
-          <strong className="text-ink">Short answer:</strong> add a UPI ID or an Ethereum
-          wallet for USDT or USDC, build a balance of at least $10, then
+          <strong className="text-ink">Short answer:</strong> add a UPI ID, a PayPal email,
+          or an Ethereum wallet for USDT or USDC, build a balance of at least $10, then
           press Request payout. Our team reviews the request and sends the money within
           24 hours. There is no monthly cycle: you choose when to get paid.
         </p>
-        <h2 className={h2}>The three payout methods</h2>
+        <h2 className={h2}>The four payout methods</h2>
         <ul className={ul}>
           <li>
             <strong className="text-ink">UPI.</strong> Enter your UPI ID (it looks like
             name@bank). Best if you have an Indian bank account.
+          </li>
+          <li>
+            <strong className="text-ink">PayPal.</strong> Enter the email address on your
+            PayPal account. Works in most countries.
           </li>
           <li>
             <strong className="text-ink">USDT on Ethereum.</strong> Enter an Ethereum
@@ -383,10 +387,8 @@ export const BLOG_POSTS: BlogPost[] = [
           </li>
         </ul>
         <p className={p}>
-          Those are the only three. Wondeed does not pay by PayPal, bank transfer, Bitcoin,
-          or stablecoins on other networks such as Tron or Solana.
-          A PayPal email saved earlier is not supported any more,
-          so add UPI or a wallet and make it your default.
+          Those are the only four. Wondeed does not pay by bank transfer, Bitcoin, or
+          stablecoins on other networks such as Tron or Solana.
         </p>
         <h2 className={h2}>How to add a payout method</h2>
         <p className={p}>
@@ -396,8 +398,8 @@ export const BLOG_POSTS: BlogPost[] = [
           you add becomes your default, and you can change the default any time.
         </p>
         <p className={p}>
-          Wondeed checks the format before saving: a UPI ID must contain @ and a crypto
-          entry must be a valid Ethereum address. It cannot
+          Wondeed checks the format before saving: a UPI ID must contain @, a PayPal entry
+          must be an email, and a crypto entry must be a valid Ethereum address. It cannot
           check that the account is yours, so copy it carefully.
         </p>
         <h2 className={h2}>How to request a payout</h2>
@@ -453,7 +455,7 @@ export const BLOG_POSTS: BlogPost[] = [
         <p className={p}>
           <strong className="text-ink">Short answer:</strong> Content Rewards takes a smaller
           cut from clippers (10% against Wondeed&apos;s 20%) and lets you withdraw from $1.
-          Wondeed pays by UPI or crypto within 24 hours of a request and has no
+          Wondeed pays by UPI, PayPal or crypto within 24 hours of a request and has no
           minimum budget for brands. Vyro asks brands for at least $1,000 and doesn&apos;t
           publish its clipper fees or payout rules on its website.
         </p>
@@ -494,7 +496,7 @@ export const BLOG_POSTS: BlogPost[] = [
               </tr>
               <tr className="border-b border-line/10">
                 <td className="py-2 pr-4 font-semibold text-ink">Payout methods</td>
-                <td className="py-2 pr-4">UPI, USDT/USDC on Ethereum</td>
+                <td className="py-2 pr-4">UPI, PayPal, USDT/USDC on Ethereum</td>
                 <td className="py-2 pr-4">Whop wallet, then your bank</td>
                 <td className="py-2">Not published</td>
               </tr>
@@ -542,9 +544,9 @@ export const BLOG_POSTS: BlogPost[] = [
         <h2 className={h2}>Getting paid</h2>
         <p className={p}>
           On Wondeed you request a payout whenever you have $10, and the team sends it
-          within 24 hours to UPI or an Ethereum wallet for USDT or USDC. There is
+          within 24 hours to UPI, PayPal, or an Ethereum wallet for USDT or USDC. There is
           no fixed round to wait for. Our{" "}
-          <a className="underline" href="/blog/get-paid-for-clipping-upi-crypto">payout guide</a>{" "}
+          <a className="underline" href="/blog/get-paid-for-clipping-upi-paypal-crypto">payout guide</a>{" "}
           covers the details.
         </p>
         <p className={p}>
@@ -600,7 +602,7 @@ export const BLOG_POSTS: BlogPost[] = [
           <strong className="text-ink">Short answer:</strong> Wondeed is a real clipping
           marketplace: brands fund campaigns, clippers post short videos about them, and
           clippers are paid per verified view. It&apos;s free to join, you can request a
-          payout from $10, and the team sends it by UPI or crypto within 24 hours.
+          payout from $10, and the team sends it by UPI, PayPal or crypto within 24 hours.
           It is also a young platform with a small number of live campaigns, so read the
           limits below too.
         </p>
@@ -652,10 +654,10 @@ export const BLOG_POSTS: BlogPost[] = [
         </ul>
         <h2 className={h2}>How you get paid</h2>
         <p className={p}>
-          Save a payout method (a UPI ID or an Ethereum address for USDT or USDC),
-          reach $10, and press Request payout. You get a notification when it&apos;s
+          Save a payout method (a UPI ID, a PayPal email, or an Ethereum address for USDT or
+          USDC), reach $10, and press Request payout. You get a notification when it&apos;s
           marked as paid. The{" "}
-          <a className="underline" href="/blog/get-paid-for-clipping-upi-crypto">payout guide</a>{" "}
+          <a className="underline" href="/blog/get-paid-for-clipping-upi-paypal-crypto">payout guide</a>{" "}
           has the full steps and what can delay a payout.
         </p>
         <h2 className={h2}>What&apos;s still limited</h2>

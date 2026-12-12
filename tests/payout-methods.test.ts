@@ -55,7 +55,7 @@ function fakeDb(table: Row[], failFor?: string) {
 const row = (id: string, user_id: string, identifier: string, is_default: boolean, day: string): Row => ({
   id,
   user_id,
-  type: "upi",
+  type: "paypal",
   identifier,
   is_default,
   created_at: `2026-11-${day}T00:00:00.000Z`,
@@ -71,8 +71,8 @@ describe("loadPayoutMethods", () => {
     ]);
     const out = await loadPayoutMethods(db, ["u1", "u2", "u3"]);
     assert.deepEqual([...out], [
-      ["u1", { method: "upi", address: "old-default" }],
-      ["u2", { method: "upi", address: "newest" }],
+      ["u1", { method: "paypal", address: "old-default" }],
+      ["u2", { method: "paypal", address: "newest" }],
     ]);
   });
 

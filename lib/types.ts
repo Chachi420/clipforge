@@ -8,9 +8,7 @@ export const CONNECTABLE_PLATFORMS: Platform[] = ["instagram", "youtube", "tikto
 export const BIO_CHECK_COOLDOWN_SECONDS = 45;
 export type CampaignStatus = "active" | "paused" | "private" | "pending";
 export type CampaignType = "per_view" | "bounty" | "pot";
-/** Methods Wondeed pays with. PayPal is no longer offered; old rows may still
- *  hold "paypal" (the database enum keeps it), so label them via payoutMethodLabel(). */
-export type PayoutMethod = "upi" | "usdt_eth" | "usdc_eth";
+export type PayoutMethod = "paypal" | "usdt_eth" | "usdc_eth" | "upi";
 export type TrackingStatus = "tracking" | "not_tracking" | "flagged" | "pending_review";
 
 export interface Campaign {
@@ -212,16 +210,11 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
 };
 
 export const PAYOUT_METHOD_LABELS: Record<PayoutMethod, string> = {
-  upi: "UPI",
+  paypal: "PayPal",
   usdt_eth: "USDT (ETH)",
   usdc_eth: "USDC (ETH)",
+  upi: "UPI",
 };
-
-/** Label for any stored method, including a saved PayPal one from before it was dropped. */
-export function payoutMethodLabel(method: string): string {
-  if (method === "paypal") return "PayPal (no longer supported)";
-  return (PAYOUT_METHOD_LABELS as Record<string, string>)[method] ?? method;
-}
 
 // ---------- brand side ----------
 

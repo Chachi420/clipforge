@@ -19,8 +19,6 @@ const nextConfig = {
       { source: "/terms", destination: "/policies/terms-of-service", permanent: true },
       { source: "/privacy", destination: "/policies/privacy-policy", permanent: true },
       { source: "/clippers", destination: "/", permanent: true },
-      // PayPal is no longer a payout method; the guide moved with it.
-      { source: "/blog/get-paid-for-clipping-upi-paypal-crypto", destination: "/blog/get-paid-for-clipping-upi-crypto", permanent: true },
     ];
   },
   async headers() {

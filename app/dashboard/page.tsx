@@ -7,7 +7,6 @@ import OnboardingBanner from "@/components/OnboardingBanner";
 import RequestPayoutCard from "@/components/RequestPayoutCard";
 import { loadOwed } from "@/lib/payout-owed";
 import { MIN_PAYOUT_USD } from "@/lib/payout-math";
-import { isPayoutMethod } from "@/lib/campaign-payout-methods";
 import { createServiceClient } from "@/lib/supabase/service";
 import { Badge, Button, Card, EmptyState, PlatformDot, Stat } from "@/components/ui";
 import { PLATFORM_LABELS, type TrackingStatus } from "@/lib/types";
@@ -96,10 +95,6 @@ export default async function DashboardHome() {
   const uploadHref =
     joinedActive.length > 0 ? `/dashboard/campaigns/${joinedActive[0].slug}` : "/dashboard/campaigns";
 
-  // Payouts go to the default method, else the newest (lib/payout-methods.ts).
-  const payTo = methods.find((m) => m.isDefault) ?? methods[methods.length - 1];
-  const payToIsPayPal = payTo != null && !isPayoutMethod(payTo.type);
-
   const attention = [
     unverifiedAccounts.length > 0 && {
       tone: "warning" as const,
@@ -108,12 +103,7 @@ export default async function DashboardHome() {
     },
     methods.length === 0 && {
       tone: "error" as const,
-      text: "You don't have a payout method yet. Add UPI or a crypto wallet so we can pay you.",
-      href: "/dashboard/payments",
-    },
-    payToIsPayPal && {
-      tone: "error" as const,
-      text: "We no longer pay by PayPal. Add UPI or a crypto wallet and make it your default.",
+      text: "You don't have a payout method yet. Add UPI, PayPal, or a crypto wallet so we can pay you.",
       href: "/dashboard/payments",
     },
     newCampaigns.length > 0 && {
@@ -174,7 +164,7 @@ export default async function DashboardHome() {
             Your earnings
           </h2>
           <Suspense fallback={<p className="text-sm text-ink-faint">Working out your balance…</p>}>
-            <Earnings userId={userId} requested={requested} hasMethod={payTo != null && !payToIsPayPal} />
+            <Earnings userId={userId} requested={requested} hasMethod={methods.length > 0} />
           </Suspense>
         </section>
 

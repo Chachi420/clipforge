@@ -69,7 +69,7 @@ pages + the clipper-side data model.
 2. **Rates** — global $/100K + per-platform overrides; min views per post + total.
 3. **Bounties** — per-streamer rows: name, rate, requirements, budget cap.
 4. **Budget & schedule** — budget cap, duration mode (deadline date vs until-budget-spent),
-   payout method offered to clippers (UPI / USDT / USDC).
+   payout method offered to clippers (PayPal / USDT / USDC).
 5. **Rules & brief** — source footage links, do/don't list, review → Launch (draft → active).
 
 ### 2d. Schema additions
@@ -114,7 +114,7 @@ marketplace → receive clip submissions → review and Mark Paid a cycle.
 ### 3d. Payout execution
 - Brand clicks **Mark Paid** (per cycle or per clipper) → generate receipt →
   execute payment:
-  - **UPI:** sent by the team (PayPal was dropped, 2026-12-12).
+  - **PayPal:** PayPal Payouts API (needs PayPal Business).
   - **Crypto:** USDT/USDC on Ethereum via a managed rail (Coinbase Commerce / BitPay)
     — self-custody signing is a later optimization, not MVP.
 - Payout → `paid`; receipt PDF stored (Supabase Storage).
@@ -126,7 +126,7 @@ marketplace → receive clip submissions → review and Mark Paid a cycle.
 *Acceptance:* submit a clip URL → views accrue automatically → cycle closes →
 estimate appears → brand marks paid → money moves → receipt generated. Zero spreadsheets.
 
-*Need from you:* choice of crypto rail;
+*Need from you:* PayPal Business account (when we reach 3d); choice of crypto rail;
   platform API keys as we graduate from oEmbed.
 
 ---
@@ -184,7 +184,7 @@ estimate appears → brand marks paid → money moves → receipt generated. Zer
 | Domain | ~$12/yr |
 | Resend (email) | $0 (free tier) |
 | Worker host (Fly.io/Render) | $0–$7 |
-| UPI / crypto rail fees | per-transaction |
+| PayPal / crypto rail fees | per-transaction |
 | **Total to start** | **≈ $0–$10/mo** |
 
 Well inside your $300–500 starting budget, with headroom.
@@ -203,5 +203,5 @@ Well inside your $300–500 starting budget, with headroom.
 2. **Phase 1** — Supabase live + Discord login (smallest step to "real")
 3. **Phase 2** — Brand dashboard + creation wizard + Mark Paid queue
 4. **Phase 3a–3c** — tracking worker + cycle engine (product becomes self-running)
-5. **Phase 3d** — real money movement (needs legal review)
+5. **Phase 3d** — real money movement (needs PayPal Business + legal review)
 6. **Phases 4–6** — trust, growth, launch

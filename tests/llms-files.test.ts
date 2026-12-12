@@ -50,10 +50,10 @@ describe("nodeToMarkdown", () => {
     const body = h(
       Fragment,
       null,
-      h("ul", null, h("li", null, "UPI"), h("li", null, "Crypto")),
+      h("ul", null, h("li", null, "UPI"), h("li", null, "PayPal")),
       h("ol", null, h("li", null, "Earn $10"), h("li", null, "Request"))
     );
-    assert.equal(nodeToMarkdown(body, base), "- UPI\n- Crypto\n\n1. Earn $10\n1. Request");
+    assert.equal(nodeToMarkdown(body, base), "- UPI\n- PayPal\n\n1. Earn $10\n1. Request");
   });
 
   it("converts a table with a header rule", () => {

@@ -32,7 +32,7 @@ export default function CampaignBriefForm() {
   const [daysLeft, setDaysLeft] = useState("30");
   const [minViewsPerPost, setMinViewsPerPost] = useState("1000");
   const [minViewsTotal, setMinViewsTotal] = useState("");
-  const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(["upi"]);
+  const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(["paypal"]);
   const [rules, setRules] = useState("");
   const [eligibility, setEligibility] = useState<EligibilityState>(emptyEligibility);
   const [content, setContent] = useState<ContentRequirementsState>(emptyContentRequirements);

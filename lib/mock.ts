@@ -41,7 +41,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_clix", slug: "clix-and-lacy", name: "Clix & Lacy",
     iconUrl: "", status: "active", type: "per_view", category: "Gaming",
-    platforms: ["tiktok", "instagram", "youtube", "x"], payoutMethods: ["upi"],
+    platforms: ["tiktok", "instagram", "youtube", "x"], payoutMethods: ["paypal"],
     ratePer100k: 100, platformRates: { tiktok: 100, instagram: 100, youtube: 100, x: 100 },
     minViewsPerPost: 1000, minViewsTotal: 100000, daysLeft: 46,
     startDate: "2026-09-20", durationMode: "deadline", payoutMode: "payrate",
@@ -66,7 +66,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_rumble", slug: "rumble", name: "Rumble",
     iconUrl: "", status: "active", type: "pot", category: "Sports",
-    platforms: ["tiktok", "instagram", "youtube", "x"], payoutMethods: ["upi"],
+    platforms: ["tiktok", "instagram", "youtube", "x"], payoutMethods: ["paypal"],
     ratePer100k: 0, potValue: 16000, minViewsPerPost: 1000, minViewsTotal: 5000,
     daysLeft: 28, startDate: "2026-09-10", durationMode: "budget", payoutMode: "pot",
     rules: "Pot-style payout: earnings are a proportional share of total campaign views.",
@@ -74,7 +74,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_vayner", slug: "vaynermedia", name: "VaynerMedia",
     iconUrl: "", status: "private", type: "per_view", category: "Brands",
-    platforms: ["tiktok", "instagram"], payoutMethods: ["upi"],
+    platforms: ["tiktok", "instagram"], payoutMethods: ["paypal"],
     ratePer100k: 180, minViewsPerPost: 5000, minViewsTotal: 50000, daysLeft: 60,
     startDate: "2026-10-01", durationMode: "deadline", payoutMode: "payrate",
     rules: "Private campaign — apply for access.",
@@ -82,7 +82,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_adin", slug: "adin-ross", name: "Adin Ross",
     iconUrl: "", status: "paused", type: "per_view", category: "TV & Streaming",
-    platforms: ["tiktok", "instagram", "youtube"], payoutMethods: ["upi"],
+    platforms: ["tiktok", "instagram", "youtube"], payoutMethods: ["paypal"],
     ratePer100k: 100, minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 0,
     startDate: "2026-07-15", durationMode: "deadline", payoutMode: "payrate",
     rules: "Campaign paused.",
@@ -90,7 +90,7 @@ export const campaigns: Campaign[] = [
   {
     id: "c_pod", slug: "mic-drop-pod", name: "Mic Drop Podcast", coverUrl: "/clips/podcast-host.jpg",
     iconUrl: "", status: "active", type: "per_view", category: "Podcasts",
-    platforms: ["tiktok", "youtube"], payoutMethods: ["upi"],
+    platforms: ["tiktok", "youtube"], payoutMethods: ["paypal"],
     ratePer100k: 80, minViewsPerPost: 1000, minViewsTotal: 25000, daysLeft: 52,
     startDate: "2026-09-15", durationMode: "deadline", payoutMode: "payrate",
     rules: "Clip the best 20–60 seconds. Add your own hook and captions.",
@@ -143,7 +143,7 @@ export const payoutCycles: PayoutCycle[] = [
 ];
 
 export const paymentMethods: PaymentMethodRow[] = [
-  { id: "pm1", type: "upi", label: "UPI", masked: "de***@upi", isDefault: true },
+  { id: "pm1", type: "paypal", label: "PayPal", masked: "de***@example.com", isDefault: true },
   { id: "pm2", type: "usdt_eth", label: "USDT (ETH)", masked: "0xa0d9…dA4d", isDefault: false },
 ];
 
