@@ -442,6 +442,152 @@ export const BLOG_POSTS: BlogPost[] = [
       </>
     ),
   },
+  {
+    slug: "wondeed-vs-content-rewards-vs-vyro",
+    title: "Wondeed vs Content Rewards vs Vyro: Fees, Payouts and Minimums",
+    category: "Getting Started",
+    readTime: "6 min read",
+    published: "2026-12-12",
+    excerpt:
+      "A side-by-side look at three clipping platforms: what each takes, when clippers get paid, the minimum brand budget, and where each one is stronger. Every competitor fact links to its source.",
+    content: (
+      <>
+        <p className={p}>
+          <strong className="text-ink">Short answer:</strong> Content Rewards takes a smaller
+          cut from clippers (10% against Wondeed&apos;s 20%) and lets you withdraw from $1.
+          Wondeed pays by UPI, PayPal or crypto within 24 hours of a request and has no
+          minimum budget for brands. Vyro asks brands for at least $1,000 and doesn&apos;t
+          publish its clipper fees or payout rules on its website.
+        </p>
+        <p className={p}>
+          We checked every competitor fact on their own websites on 12 December 2026.
+          Pricing and terms change, so follow the links before you decide. Where a site
+          doesn&apos;t say something, we write &quot;not published&quot; rather than guess.
+        </p>
+        <h2 className={h2}>At a glance</h2>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-left text-sm text-ink-soft">
+            <thead>
+              <tr className="border-b border-line/10 text-ink">
+                <th className="py-2 pr-4 font-semibold"></th>
+                <th className="py-2 pr-4 font-semibold">Wondeed</th>
+                <th className="py-2 pr-4 font-semibold">Content Rewards</th>
+                <th className="py-2 font-semibold">Vyro</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-b border-line/10">
+                <td className="py-2 pr-4 font-semibold text-ink">Fee</td>
+                <td className="py-2 pr-4">20% standard, agreed per campaign</td>
+                <td className="py-2 pr-4">10% of clipper earnings; 0% on per-post and retainer campaigns of $5,000+</td>
+                <td className="py-2">Not published</td>
+              </tr>
+              <tr className="border-b border-line/10">
+                <td className="py-2 pr-4 font-semibold text-ink">Minimum withdrawal</td>
+                <td className="py-2 pr-4">$10</td>
+                <td className="py-2 pr-4">$1</td>
+                <td className="py-2">Not published</td>
+              </tr>
+              <tr className="border-b border-line/10">
+                <td className="py-2 pr-4 font-semibold text-ink">When you&apos;re paid</td>
+                <td className="py-2 pr-4">On request, within 24 hours</td>
+                <td className="py-2 pr-4">CPM: rounds of 7 days earning plus a 3-day hold</td>
+                <td className="py-2">Not published</td>
+              </tr>
+              <tr className="border-b border-line/10">
+                <td className="py-2 pr-4 font-semibold text-ink">Payout methods</td>
+                <td className="py-2 pr-4">UPI, PayPal, USDT/USDC on Ethereum</td>
+                <td className="py-2 pr-4">Whop wallet, then your bank</td>
+                <td className="py-2">Not published</td>
+              </tr>
+              <tr className="border-b border-line/10">
+                <td className="py-2 pr-4 font-semibold text-ink">Minimum brand budget</td>
+                <td className="py-2 pr-4">None</td>
+                <td className="py-2 pr-4">$1,000</td>
+                <td className="py-2">$1,000</td>
+              </tr>
+              <tr>
+                <td className="py-2 pr-4 font-semibold text-ink">Platforms that pay</td>
+                <td className="py-2 pr-4">TikTok, Instagram, YouTube (X clips can&apos;t earn yet)</td>
+                <td className="py-2 pr-4">Set per campaign</td>
+                <td className="py-2">All four, X included</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 className={h2}>Fees</h2>
+        <p className={p}>
+          <strong className="text-ink">Wondeed:</strong> the standard fee is 20% of campaign
+          spend, agreed per campaign, and it comes out of the campaign rate. Clippers pay
+          nothing to join or post.
+        </p>
+        <p className={p}>
+          <strong className="text-ink">Content Rewards:</strong> its{" "}
+          <a className="underline" href="https://b4e0vdqv6zgqeqj4pfgm.apps.whop.com/terms" rel="noopener noreferrer">
+            creator terms
+          </a>{" "}
+          (updated 17 November 2026) charge clippers 10% on CPM and pool campaigns, 10% on
+          per-post and retainer campaigns under $5,000, and 0% on those of $5,000 or more.
+          Content Rewards Inc runs it and says it is independent of Whop, which processes
+          its payouts. Older campaigns hosted on Whop itself follow{" "}
+          <a className="underline" href="https://whop.com/content-rewards-terms-of-service/" rel="noopener noreferrer">
+            Whop&apos;s own terms
+          </a>
+          , where Whop takes 10% from the brand.
+        </p>
+        <p className={p}>
+          <strong className="text-ink">Vyro:</strong> its{" "}
+          <a className="underline" href="https://vyro.com/" rel="noopener noreferrer">website</a>{" "}
+          says brands set a rate per thousand verified views and a budget cap, and that
+          flagged views are never billed. It doesn&apos;t publish a fee.
+        </p>
+        <h2 className={h2}>Getting paid</h2>
+        <p className={p}>
+          On Wondeed you request a payout whenever you have $10, and the team sends it
+          within 24 hours to UPI, PayPal, or an Ethereum wallet for USDT or USDC. There is
+          no fixed round to wait for. Our{" "}
+          <a className="underline" href="/blog/get-paid-for-clipping-upi-paypal-crypto">payout guide</a>{" "}
+          covers the details.
+        </p>
+        <p className={p}>
+          Content Rewards pays CPM campaigns in rounds: seven days of earning, then a
+          three-day hold, so a payout lands about every ten days. You can withdraw from
+          your Whop wallet from $1; the transfer fee and speed depend on the method you
+          pick. Vyro&apos;s website doesn&apos;t describe its payout minimum, method or
+          timing.
+        </p>
+        <h2 className={h2}>How views are counted</h2>
+        <p className={p}>
+          Wondeed reads YouTube views from YouTube&apos;s official API and Instagram and
+          TikTok views from the public post, and its team approves every clip before its
+          views count. Content Rewards says it verifies views through the social
+          platforms&apos; APIs and gives each clip a fraud-risk score from a third-party
+          provider. Vyro says creators connect their accounts so it reads metrics from the
+          platforms directly, and posts pass compliance and fraud checks before they count.
+        </p>
+        <h2 className={h2}>Which one fits you</h2>
+        <ul className={ul}>
+          <li>
+            <strong className="text-ink">Choose Content Rewards</strong> if a lower fee and a
+            $1 withdrawal matter most.
+          </li>
+          <li>
+            <strong className="text-ink">Choose Vyro</strong> if you&apos;re a brand with
+            $1,000 or more that wants campaigns on all four networks, X included.
+          </li>
+          <li>
+            <strong className="text-ink">Choose Wondeed</strong> if you want UPI payouts,
+            payment within 24 hours of asking, or (as a brand) to start without a minimum
+            budget.
+          </li>
+        </ul>
+        <p className={p}>
+          You don&apos;t have to pick only one: nothing in Wondeed&apos;s rules stops you
+          joining campaigns elsewhere too.
+        </p>
+      </>
+    ),
+  },
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {

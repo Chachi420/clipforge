@@ -57,7 +57,8 @@ const MIN_FOLLOWERS =
   /\d[\d,]*\s*k?\+\s*followers?|(at least|minimum( of)?|below|under)\s+\d[\d,]*\s*k?\s*followers?|followers?[^.]{0,30}\b(below|under|at least)\s+\d/i;
 
 const NETWORKS = /YouTube|TikTok|Instagram|Reels|Shorts/;
-const X_CAVEAT = /isn['’]t (live|available)|not (live|available)|can['’]t earn|coming soon/i;
+// JSX copy writes the apostrophe as &apos;.
+const X_CAVEAT = /isn(['’]|&apos;)t (live|available)|not (live|available)|can(['’]|&apos;)t earn|coming soon/i;
 
 const FACTS: Fact[] = [
   {
