@@ -13,6 +13,7 @@ import { revalidatePath } from "next/cache";
 import { getSessionUser } from "./auth";
 import { isAdminUser, ADMIN_EMAIL } from "./admin";
 import type { Bounty, Campaign, EligibilityType } from "./types";
+import { brandSpend } from "./brand-spend";
 
 /** Actor label for panel actions — the gate guarantees this is the admin. */
 const PANEL_ACTOR = ADMIN_EMAIL;
@@ -272,11 +273,9 @@ async function getBrandBalances(
   return out;
 }
 
-/** Paid, requested, and earned but not yet requested (migration 033). */
+/** Spend including the fee (lib/brand-spend.ts). */
 async function brandCommitted(db: ReturnType<typeof adminDb>, brandId: string): Promise<number> {
-  const { data, error } = await db.rpc("brand_committed", { p_brand: brandId });
-  if (error) throw new Error(`brand total failed: ${error.message}`);
-  return Number(data ?? 0);
+  return brandSpend(db, brandId);
 }
 
 /** Brand wallet balance with the service-role client (bypasses RLS):

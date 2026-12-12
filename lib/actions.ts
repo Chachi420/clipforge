@@ -17,6 +17,7 @@ import { isUniqueViolation } from "./account-ownership";
 import { verifyPendingAccount, type PendingAccount, type VerifyResult } from "./verification";
 export type { VerifyResult } from "./verification";
 import { extractYouTubeVideoId, resolveVideoOwner } from "./youtube";
+import { brandSpend } from "./brand-spend";
 
 async function authed() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -132,12 +133,14 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   {
     const { data: topups } = await svc.from("brand_topups").select("amount").eq("brand_id", (campaign as any).brand_id);
     const funded = (topups ?? []).reduce((s: number, t: any) => s + Number(t.amount ?? 0), 0);
-    // Paid, requested, and earned but not yet requested (migration 033).
-    const { data: spent, error: spentError } = await svc.rpc("brand_committed", {
-      p_brand: (campaign as any).brand_id,
-    });
-    if (spentError) throw new Error("We couldn't check this campaign's funds. Please try again.");
-    if (funded - Number(spent ?? 0) <= 0) {
+    // Spend including the fee (lib/brand-spend.ts).
+    let spent: number;
+    try {
+      spent = await brandSpend(svc, (campaign as any).brand_id);
+    } catch {
+      throw new Error("We couldn't check this campaign's funds. Please try again.");
+    }
+    if (funded - spent <= 0) {
       throw new Error("This campaign's brand is out of funds — clips can't be accepted right now.");
     }
   }

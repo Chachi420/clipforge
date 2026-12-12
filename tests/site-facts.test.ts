@@ -144,6 +144,31 @@ const FACTS: Fact[] = [
         ? "offers a payout method the code doesn't support"
         : null,
   },
+  {
+    name: "a budget cap includes the fee (#25)",
+    evidence: () => {
+      const limits = read("lib/campaign-limits.ts");
+      assert.match(limits, /campaignSpend\(db, campaign\.id, campaign\.platform_take_rate\)/);
+      assert.match(limits, /brandSpend\(db, campaign\.brand_id\)/);
+      assert.match(read("lib/payout-math.ts"), /clipperTotal \/ \(1 - takeRateOf\(campaignRate\)\)/);
+    },
+    contradicts: (line) =>
+      /fee (is )?(charged |added )?on top|plus (the |a )?(20% |platform )?fee|cap (doesn['’]t|does not) include/i.test(line)
+        ? "says the fee comes on top of the budget cap"
+        : null,
+  },
+  {
+    name: "unused budget stays in the brand's balance (no automatic refund)",
+    evidence: () => {
+      for (const f of ["lib/brand-actions.ts", "lib/admin-actions.ts", "lib/campaign-limits.ts"]) {
+        assert.doesNotMatch(read(f), /refund/i);
+      }
+    },
+    contradicts: (line) =>
+      /(is|are|gets?) (automatically )?refunded|refund(ed)? (when|at) the campaign ends/i.test(line)
+        ? "promises a refund the code doesn't do"
+        : null,
+  },
 ];
 
 describe("public copy agrees with the code", () => {

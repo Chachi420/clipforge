@@ -12,6 +12,7 @@ import { adminDb } from "./admin-db";
 import { insertNotificationInternal } from "./admin-internal";
 import type { Platform, PayoutMethod, EligibilityType, RateTier, ResourceLink } from "./types";
 import { cleanResourceLinks } from "./resource-links";
+import { brandSpend, campaignSpend } from "./brand-spend";
 
 /**
  * Throws/redirects unless the caller is a signed-in user with
@@ -377,22 +378,19 @@ async function pauseCampaign__impl(campaignId: string) {
   revalidatePath("/brand", "layout");
 }
 
-/** Everything the campaign has cost: paid, requested and earned (migration 033). */
+/** Everything the campaign has cost the brand, fee included (lib/brand-spend.ts). */
 async function accruedPayouts(campaignId: string): Promise<number> {
-  const { data, error } = await adminDb().rpc("campaign_committed", { p_campaign: campaignId });
-  if (error) throw new Error(error.message);
-  return Number(data ?? 0);
+  return campaignSpend(adminDb(), campaignId);
 }
 
 /** Everything the brand has been charged or owes, against what it has paid in. */
 async function outOfFunds(brandId: string): Promise<boolean> {
   const db = adminDb();
-  const { data: spent, error } = await db.rpc("brand_committed", { p_brand: brandId });
-  if (error) throw new Error(error.message);
+  const spent = await brandSpend(db, brandId);
   const { data: topups, error: topupsError } = await db.from("brand_topups").select("amount").eq("brand_id", brandId);
   if (topupsError) throw new Error(topupsError.message);
   const funded = (topups ?? []).reduce((s: number, t: any) => s + Number(t.amount ?? 0), 0);
-  return Number(spent ?? 0) > 0 && Number(spent ?? 0) >= funded;
+  return spent > 0 && spent >= funded;
 }
 
 async function resumeCampaign__impl(campaignId: string) {
