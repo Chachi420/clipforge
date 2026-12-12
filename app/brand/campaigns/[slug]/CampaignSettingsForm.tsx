@@ -30,7 +30,11 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
   const [minViewsTotal, setMinViewsTotal] = useState(String(campaign.minViewsTotal));
   const [daysLeft, setDaysLeft] = useState(String(campaign.daysLeft));
   const [category, setCategory] = useState(campaign.category);
-  const [platforms, setPlatforms] = useState<Platform[]>(campaign.platforms);
+  const [platforms, setPlatforms] = useState<Platform[]>(
+    // Old campaigns can hold X, which clippers can't post to: drop it so the
+    // form only sends platforms it shows (the server rejects the rest).
+    campaign.platforms.filter((p) => CONNECTABLE_PLATFORMS.includes(p)),
+  );
   const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(campaign.payoutMethods);
   const [rules, setRules] = useState(campaign.rules);
   const [eligibility, setEligibility] = useState<EligibilityState>({
