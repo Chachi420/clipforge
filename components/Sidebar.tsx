@@ -23,7 +23,8 @@ const NAV = [
   { href: "/dashboard/campaigns", label: "Campaigns", icon: Clapperboard },
   { href: "/dashboard/clips", label: "Clips", icon: Film },
   { href: "/dashboard/payments", label: "Payments", icon: CreditCard },
-  { href: "/dashboard/teams", label: "Teams", icon: Users },
+  // Hidden for now; the /dashboard/teams page still exists.
+  // { href: "/dashboard/teams", label: "Teams", icon: Users },
   { href: "/dashboard/accounts", label: "Accounts", icon: AtSign },
   { href: "/dashboard/agents", label: "AI agents", icon: Bot },
   { href: "/dashboard/feedback", label: "Feedback", icon: MessageSquarePlus },
