@@ -128,6 +128,20 @@ const FACTS: Fact[] = [
         ? "promises automatic detection that isn't built"
         : null,
   },
+  {
+    name: "payouts go by UPI, PayPal, or USDT/USDC on Ethereum only",
+    evidence: () => {
+      assert.match(
+        read("lib/types.ts"),
+        /export type PayoutMethod = "paypal" \| "usdt_eth" \| "usdc_eth" \| "upi";/
+      );
+    },
+    contradicts: (line) =>
+      /bitcoin|\bBTC\b|bank transfer|wire transfer|venmo|cash app|\bTRC-?20\b|\bSOL\b/i.test(line) &&
+      !/does not pay|doesn['’]t pay|not supported/i.test(line)
+        ? "offers a payout method the code doesn't support"
+        : null,
+  },
 ];
 
 describe("public copy agrees with the code", () => {

@@ -351,6 +351,97 @@ export const BLOG_POSTS: BlogPost[] = [
       </>
     ),
   },
+  {
+    slug: "get-paid-for-clipping-upi-paypal-crypto",
+    title: "How to Get Paid for Clipping by UPI, PayPal or Crypto",
+    category: "Earnings",
+    readTime: "4 min read",
+    published: "2026-12-12",
+    excerpt:
+      "The four payout methods Wondeed supports, the $10 minimum, how to request a payout, and the mistakes that delay your money.",
+    content: (
+      <>
+        <p className={p}>
+          <strong className="text-ink">Short answer:</strong> add a UPI ID, a PayPal email,
+          or an Ethereum wallet for USDT or USDC, build a balance of at least $10, then
+          press Request payout. Our team reviews the request and sends the money within
+          24 hours. There is no monthly cycle: you choose when to get paid.
+        </p>
+        <h2 className={h2}>The four payout methods</h2>
+        <ul className={ul}>
+          <li>
+            <strong className="text-ink">UPI.</strong> Enter your UPI ID (it looks like
+            name@bank). Best if you have an Indian bank account.
+          </li>
+          <li>
+            <strong className="text-ink">PayPal.</strong> Enter the email address on your
+            PayPal account. Works in most countries.
+          </li>
+          <li>
+            <strong className="text-ink">USDT on Ethereum.</strong> Enter an Ethereum
+            address (0x followed by 40 characters).
+          </li>
+          <li>
+            <strong className="text-ink">USDC on Ethereum.</strong> Same address format as
+            USDT.
+          </li>
+        </ul>
+        <p className={p}>
+          Those are the only four. Wondeed does not pay by bank transfer, Bitcoin, or
+          stablecoins on other networks such as Tron or Solana.
+        </p>
+        <h2 className={h2}>How to add a payout method</h2>
+        <p className={p}>
+          On the website, open <strong className="text-ink">Dashboard → Payments</strong> and
+          add your method. In our Discord server, use the{" "}
+          <code>/payout-method add</code> command. You can save more than one; the first
+          you add becomes your default, and you can change the default any time.
+        </p>
+        <p className={p}>
+          Wondeed checks the format before saving: a UPI ID must contain @, a PayPal entry
+          must be an email, and a crypto entry must be a valid Ethereum address. It cannot
+          check that the account is yours, so copy it carefully.
+        </p>
+        <h2 className={h2}>How to request a payout</h2>
+        <ol className="mt-4 list-decimal space-y-3 pl-6 text-ink-soft marker:font-bold marker:text-electric-deep">
+          <li>Earn at least $10 from approved clips. Balances are kept in US dollars.</li>
+          <li>Press <strong className="text-ink">Request payout</strong> on your dashboard. The request covers your whole available balance.</li>
+          <li>Our team reviews the clips behind it and sends the money to your default method within 24 hours.</li>
+          <li>You get a notification when the payout is marked as paid.</li>
+        </ol>
+        <h2 className={h2}>What delays or blocks a payout</h2>
+        <ul className={ul}>
+          <li>
+            <strong className="text-ink">A request is already waiting.</strong> You can have
+            one open request at a time. New earnings wait for the next one.
+          </li>
+          <li>
+            <strong className="text-ink">Less than $10 available.</strong> Anything under $10
+            stays on your balance until you reach it.
+          </li>
+          <li>
+            <strong className="text-ink">No payout method saved.</strong> Add one first.
+          </li>
+          <li>
+            <strong className="text-ink">Deleted or private clips.</strong> Keep every
+            submitted post public until you are paid. A clip we can&apos;t see is a clip we
+            can&apos;t verify.
+          </li>
+          <li>
+            <strong className="text-ink">Fake views.</strong> Our team reviews every payout
+            request. Bought or botted views are removed, and a suspended account can&apos;t
+            request payouts.
+          </li>
+        </ul>
+        <h2 className={h2}>Crypto: check the network</h2>
+        <p className={p}>
+          USDT and USDC are sent on Ethereum. If your address belongs to an exchange, make
+          sure that exchange accepts USDT or USDC deposits on the Ethereum network. Coins
+          sent to an address that doesn&apos;t accept them may be lost.
+        </p>
+      </>
+    ),
+  },
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {
