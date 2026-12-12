@@ -11,7 +11,7 @@ export default function ClipperTermsPage() {
   return (
     <article>
       <h1 className="display text-4xl">Clipper Terms</h1>
-      <p className="mt-3 text-sm text-ink-faint">Last updated: October 2026 · Beta terms</p>
+      <p className="mt-3 text-sm text-ink-faint">Last updated: December 2026 · Beta terms</p>
       <p className={pCls}>
         These terms apply to everyone earning as a clipper on Wondeed, on top of the
         general Terms of Service.
@@ -29,7 +29,7 @@ export default function ClipperTermsPage() {
       <ul className={listCls}>
         <li>Adding an account issues a unique verification code — place it in that account&apos;s bio.</li>
         <li>Our checker confirms the code is present in the bio.</li>
-        <li>Clip links are only accepted from your verified, Active accounts (Instagram, YouTube Shorts).</li>
+        <li>Clip links are only accepted from your verified, Active accounts (Instagram, TikTok, YouTube).</li>
         <li>Removing the code from your bio can return the account to unverified.</li>
       </ul>
 
@@ -37,15 +37,15 @@ export default function ClipperTermsPage() {
       <ul className={listCls}>
         <li>Only submit original edits you made. Re-uploading other creators&apos; clips is prohibited.</li>
         <li>Follow each campaign&apos;s creative brief and content guidelines.</li>
-        <li>Keep submitted posts public until the payout cycle closes — private or deleted posts can&apos;t be verified, and the earnings may be lost.</li>
+        <li>Keep submitted posts public until you&apos;ve been paid — private or deleted posts can&apos;t be verified, and the earnings may be lost.</li>
         <li>Don&apos;t post content that is unlawful, hateful, or violates the platform&apos;s own rules.</li>
       </ul>
 
       <h2 className={h2Cls}>4. View verification &amp; anti-fraud</h2>
       <p className={pCls}>
-        Earnings are based on verified views only. We read official view counts where
-        platform APIs allow, and count the rest through a manual review queue — views are
-        never fabricated or estimated. Bot engagement, purchased views, engagement pods, or
+        Earnings are based on verified views only. YouTube views come from
+        YouTube&apos;s official API; Instagram and TikTok views are read from the public
+        post. Views are never fabricated or estimated. Bot engagement, purchased views, engagement pods, or
         any artificial inflation is fraud: it leads to an immediate ban and forfeiture of
         all associated earnings.
       </p>
@@ -53,8 +53,8 @@ export default function ClipperTermsPage() {
       <h2 className={h2Cls}>5. Payouts</h2>
       <ul className={listCls}>
         <li>You earn the campaign&apos;s stated rate per 100K verified views.</li>
-        <li>Earnings accrue during the campaign and are paid out in cycles.</li>
-        <li>Every payout passes admin review before release, which can take a few business days.</li>
+        <li>Once you have at least $10, you can request a payout at any time.</li>
+        <li>We review every request and send the money within 24 hours, unless it is held for a fraud investigation.</li>
         <li>Payouts may be held while fraud is investigated; fraudulent earnings are forfeited.</li>
       </ul>
 

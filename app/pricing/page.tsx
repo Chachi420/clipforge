@@ -8,9 +8,9 @@ import { Card, Stat } from "@/components/ui";
 import { Reveal } from "@/components/motion";
 
 export const metadata: Metadata = {
-  title: "Pricing — Wondeed",
+  title: "Wondeed Pricing: 20% Fee, No Subscription",
   description:
-    "How Wondeed pricing works: brands fund campaigns, clippers earn per verified view, and the platform take is agreed per campaign. No subscriptions, no hidden fees.",
+    "Wondeed's standard fee is 20%, agreed per campaign. No subscription or setup cost. Clippers join free and can request a payout from $10.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -27,7 +27,7 @@ const FLOW = [
     icon: Wallet,
     step: "01",
     title: "Brands fund a campaign",
-    body: "A brand sets a budget cap and a per-view rate, then tops up their balance before anything goes live. Spend can never exceed the cap — when the budget runs out, the campaign pauses automatically. Unused budget is refunded when the campaign ends.",
+    body: "A brand sets a budget cap and a per-view rate, then tops up their balance before anything goes live. The cap includes Wondeed's fee. Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap, and unused budget stays in your balance for future campaigns.",
   },
   {
     icon: Percent,
@@ -74,9 +74,9 @@ export default function PricingPage() {
             when views do.
           </Reveal>
           <Reveal immediate as="p" className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-ink-soft md:text-lg">
-            Brands pay for verified views. Clippers earn for producing them. Wondeed
-            keeps a standard cut for running the marketplace. That&apos;s the entire
-            pricing model.
+            Wondeed&apos;s standard fee is 20%, agreed per campaign, with no subscription
+            or setup cost. On a campaign paying $40 per 100K verified views, the clipper
+            receives $32. Clippers join free and can request a payout from $10.
           </Reveal>
         </section>
 
@@ -143,9 +143,9 @@ export default function PricingPage() {
                 </Reveal>
                 <Reveal as="p" className="mt-4 text-sm leading-relaxed text-ink-soft md:text-base">
                   No fees to join, no fees to post. Connect your accounts, get
-                  verified, submit clips to live campaigns. Your earnings accumulate
-                  through the month and pay out once they clear $10 — smaller
-                  balances roll into the next month automatically.
+                  verified, submit clips to live campaigns. Request a payout any
+                  time you have at least $10: we review it and send the money within
+                  24 hours. Smaller balances stay until you reach $10.
                 </Reveal>
               </div>
             </div>

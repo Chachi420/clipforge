@@ -11,7 +11,7 @@ export default function TermsOfServicePage() {
   return (
     <article>
       <h1 className="display text-4xl">Terms of Service</h1>
-      <p className="mt-3 text-sm text-ink-faint">Last updated: October 2026 · Beta terms</p>
+      <p className="mt-3 text-sm text-ink-faint">Last updated: December 2026 · Beta terms</p>
 
       <h2 className={h2Cls}>1. The service</h2>
       <p className={pCls}>
@@ -44,10 +44,11 @@ export default function TermsOfServicePage() {
 
       <h2 className={h2Cls}>4. Payouts</h2>
       <p className={pCls}>
-        Clippers earn per verified view at the rate stated on each campaign. View counts are
-        verified against official platform data or a manual review queue — they are counted,
-        never fabricated. Payouts are processed in cycles and each payout is subject to
-        admin review before release. We may hold or cancel payouts while fraud is being
+        Clippers earn per verified view at the rate stated on each campaign. YouTube views
+        come from YouTube&apos;s official API; Instagram and TikTok views are read from the
+        public post. Views are never fabricated. Clippers can request a payout once they
+        have at least $10. We review every request and send the money within 24 hours,
+        unless it is held for a fraud investigation. We may hold or cancel payouts while fraud is being
         investigated.
       </p>
 
@@ -55,7 +56,7 @@ export default function TermsOfServicePage() {
       <p className={pCls}>
         Either side may close an account at any time. We may suspend or terminate accounts
         that violate these terms, engage in fraud, or abuse the platform. On termination,
-        legitimate unpaid earnings from completed, verified cycles remain payable subject
+        legitimate unpaid earnings from verified views remain payable subject
         to review; earnings tied to fraudulent activity are forfeited.
       </p>
 

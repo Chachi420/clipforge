@@ -12,8 +12,8 @@ import { insertNotificationInternal } from "@/lib/admin-internal";
 import { formatMoney } from "@/lib/format";
 import { loadCampaignUnpaid } from "./payout-owed";
 import { readAllById } from "./payout-views";
+import { brandSpend, campaignSpend, type Db } from "./brand-spend";
 
-type Db = { from: (table: string) => any; rpc: (fn: string, args: any) => any };
 
 function check<T>(what: string, res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(`${what} failed: ${res.error.message}`);
@@ -36,7 +36,7 @@ export async function enforceLimits(
   const campaigns = await readAllById<any>(async (afterId, limit) => {
     let query = db
       .from("campaigns")
-      .select("id, name, status, budget_cap, brand_id")
+      .select("id, name, status, budget_cap, brand_id, platform_take_rate")
       .neq("status", "pending")
       .order("id")
       .limit(limit);
@@ -57,10 +57,12 @@ export async function enforceLimits(
   }
 
   const paused: string[] = [];
+  // One spend total per brand per run, however many of its campaigns are checked.
+  const brandSpent = new Map<string, Promise<number>>();
   for (const c of campaigns) {
     if (c.status !== "active") continue;
     await attempt(c.id, async () => {
-      const reason = await limitReached(db, c);
+      const reason = await limitReached(db, c, brandSpent);
       if (!reason) return;
       // days_left 0 marks it ended, so clipper cards show "Closed".
       check("pause", await db.from("campaigns").update({ status: "paused", days_left: 0 }).eq("id", c.id));
@@ -71,18 +73,20 @@ export async function enforceLimits(
   return { paused, errors };
 }
 
-async function limitReached(db: Db, campaign: any): Promise<string | null> {
+// Caps and funds count the fee too (#25): a $1,000 cap means the brand pays at most $1,000.
+async function limitReached(db: Db, campaign: any, brandSpent: Map<string, Promise<number>>): Promise<string | null> {
   const cap = Number(campaign.budget_cap ?? 0);
   if (cap > 0) {
-    const committed = Number(check("campaign total", await db.rpc("campaign_committed", { p_campaign: campaign.id })));
-    if (committed >= cap) return `earnings (${formatMoney(committed)}) reached the budget cap (${formatMoney(cap)})`;
+    const spent = await campaignSpend(db, campaign.id, campaign.platform_take_rate);
+    if (spent >= cap) return `spend (${formatMoney(spent)}) reached the budget cap (${formatMoney(cap)})`;
   }
   if (!campaign.brand_id) return null;
-  const committed = Number(check("brand total", await db.rpc("brand_committed", { p_brand: campaign.brand_id })));
+  if (!brandSpent.has(campaign.brand_id)) brandSpent.set(campaign.brand_id, brandSpend(db, campaign.brand_id));
+  const committed = await brandSpent.get(campaign.brand_id)!;
   const topups = check<any[]>("topups fetch", await db.from("brand_topups").select("amount").eq("brand_id", campaign.brand_id));
   const funded = (topups ?? []).reduce((s, t) => s + Number(t.amount ?? 0), 0);
   if (committed > 0 && committed >= funded) {
-    return `earnings (${formatMoney(committed)}) reached the funds on your account (${formatMoney(funded)})`;
+    return `spend (${formatMoney(committed)}) reached the funds on your account (${formatMoney(funded)})`;
   }
   return null;
 }

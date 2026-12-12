@@ -13,6 +13,7 @@ import { revalidatePath } from "next/cache";
 import { getSessionUser } from "./auth";
 import { isAdminUser, ADMIN_EMAIL } from "./admin";
 import type { Bounty, Campaign, EligibilityType } from "./types";
+import { brandSpend } from "./brand-spend";
 
 /** Actor label for panel actions — the gate guarantees this is the admin. */
 const PANEL_ACTOR = ADMIN_EMAIL;
@@ -253,8 +254,8 @@ export async function getPendingCampaigns(): Promise<PendingCampaign[]> {
   }));
 }
 
-/** Wallet balance for many brands in three queries (same math as
- *  getBrandBalance). Brands with no top-ups or payouts come back as 0. */
+/** Wallet balance for many brands: top-ups minus spend including the fee
+ *  (lib/brand-spend.ts). Brands with no top-ups or spend come back as 0. */
 async function getBrandBalances(
   db: ReturnType<typeof adminDb>,
   brandIds: string[]
@@ -266,29 +267,23 @@ async function getBrandBalances(
   for (const t of (topups ?? []) as any[]) out[t.brand_id] = (out[t.brand_id] ?? 0) + Number(t.amount ?? 0);
   await Promise.all(
     brandIds.map(async (id) => {
-      out[id] -= await brandCommitted(db, id);
+      out[id] -= await brandSpend(db, id);
     })
   );
   return out;
 }
 
-/** Paid, requested, and earned but not yet requested (migration 033). */
-async function brandCommitted(db: ReturnType<typeof adminDb>, brandId: string): Promise<number> {
-  const { data, error } = await db.rpc("brand_committed", { p_brand: brandId });
-  if (error) throw new Error(`brand total failed: ${error.message}`);
-  return Number(data ?? 0);
-}
+
 
 /** Brand wallet balance with the service-role client (bypasses RLS):
- *  funded = sum(brand_topups.amount); spent = sum(payouts.estimated_amount)
- *  across the brand's payout cycles. */
+ *  funded = sum(brand_topups.amount); spent = spend including the fee (lib/brand-spend.ts). */
 async function getBrandBalance(
   db: ReturnType<typeof adminDb>,
   brandId: string
 ): Promise<{ funded: number; spent: number; balance: number }> {
   const { data: topups } = await db.from("brand_topups").select("amount").eq("brand_id", brandId);
   const funded = (topups ?? []).reduce((s: number, t: any) => s + Number(t.amount ?? 0), 0);
-  const spent = await brandCommitted(db, brandId);
+  const spent = await brandSpend(db, brandId);
   return { funded, spent, balance: funded - spent };
 }
 

@@ -9,6 +9,8 @@ export type DocsArticle = {
   slug: string;
   section: string;
   title: string;
+  /** Meta description: the article's answer in one or two sentences. */
+  description: string;
   body: ReactNode;
 };
 
@@ -64,13 +66,14 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "welcome",
     section: "Getting Started",
     title: "Welcome to Wondeed",
+    description: "Wondeed is a pay-per-view clipping marketplace: brands run campaigns, clippers post short videos and earn for every verified view.",
     body: (
       <>
         <p className={p}>
           Wondeed is a two-sided marketplace: brands run pay-per-view campaigns, and
           clippers post short videos about those campaigns on TikTok, Instagram Reels,
-          YouTube Shorts, and X. Clippers earn for every verified view their clips get —
-          no follower count required beyond account verification.
+          and YouTube Shorts. Clippers earn for every verified view their clips get, and
+          there is no follower minimum (a campaign can set its own).
         </p>
         <h2 className={h2}>How it fits together</h2>
         <ul className={ul}>
@@ -88,8 +91,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             re-scanned periodically and earnings accrue per campaign terms.
           </li>
           <li>
-            <strong className={strong}>Payments</strong> — request a payout once you have $10, paid
-            within 24 hours after review.
+            <strong className={strong}>Payments</strong> — request a payout once you have $10. We
+            review it and send the money within 24 hours.
           </li>
         </ul>
         <h2 className={h2}>Where to go next</h2>
@@ -106,6 +109,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "quickstart",
     section: "Getting Started",
     title: "Quickstart: first payout",
+    description: "How to get your first Wondeed payout: sign up, verify one social account, join a campaign, post and submit a clip, and add a payout method.",
     body: (
       <>
         <p className={p}>
@@ -120,8 +124,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           <li>
             <strong className={strong}>Verify one social account.</strong> In the
             dashboard, open Accounts, add the account you post from, and put the unique
-            verification code in its bio. The checker confirms the code and a 1,000+
-            follower count, then marks the account Active.
+            verification code in its bio. Once the checker finds the code, the
+            account is marked Active. There is no follower minimum.
           </li>
           <li>
             <strong className={strong}>Join a campaign.</strong> Browse campaigns, check
@@ -134,8 +138,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           </li>
           <li>
             <strong className={strong}>Add a payout method.</strong> In Payments, add
-            PayPal or a crypto wallet (USDC/USDT) now — don&apos;t wait until a cycle is
-            closing.
+            UPI, PayPal or a crypto wallet (USDC/USDT). You need one before you can request
+            a payout.
           </li>
         </ol>
         <p className={p}>
@@ -149,6 +153,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "connecting-verifying",
     section: "Accounts",
     title: "Connecting & verifying accounts",
+    description: "Verify a TikTok, Instagram or YouTube account on Wondeed by putting a unique code in your bio. There is no follower minimum.",
     body: (
       <>
         <p className={p}>
@@ -160,7 +165,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <ol className={ol}>
           <li>
             In the dashboard, go to <strong className={strong}>Accounts</strong> and add
-            a social account (TikTok, Instagram, YouTube, or X) with its handle or URL.
+            a social account (TikTok, Instagram, or YouTube) with its handle or URL.
           </li>
           <li>
             Wondeed issues a <strong className={strong}>unique verification code</strong>{" "}
@@ -183,7 +188,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <ul className={ul}>
           <li>Each verification code is unique to one account — don&apos;t reuse codes across accounts.</li>
           <li>Every clip URL you submit must come from an Active account, or it&apos;s rejected automatically.</li>
-          <li>If your follower count drops below 1,000, the account may lose Active status until it recovers.</li>
+          <li>There is no follower minimum to verify an account. A campaign can set its own, shown before you join.</li>
           <li>You can connect multiple accounts across platforms; verify each one separately.</li>
         </ul>
       </>
@@ -193,6 +198,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "browsing-campaigns",
     section: "Campaigns",
     title: "Browsing & joining campaigns",
+    description: "How to find and join a Wondeed campaign: the rate per 100K views, accepted platforms, view thresholds and rules on each campaign card.",
     body: (
       <>
         <p className={p}>
@@ -240,6 +246,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "submit-a-clip",
     section: "Clips",
     title: "Submit a clip",
+    description: "How to submit a clip on Wondeed: post it from a verified account, paste the link within 24 hours, and wait for our team to approve it.",
     body: (
       <>
         <p className={p}>
@@ -249,6 +256,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <h2 className={h2}>The submission flow</h2>
         <ol className={ol}>
           <li>Post your clip on the platform, from one of your verified accounts.</li>
+          <li>Submit it within 24 hours of posting. Older posts are held for review and don&apos;t earn until an admin approves them.</li>
           <li>Copy the post&apos;s URL (the share link from the app works).</li>
           <li>
             In the dashboard, open the campaign and paste the URL into the submit box.
@@ -278,6 +286,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "tracking-views",
     section: "Clips",
     title: "Tracking & view verification",
+    description: "How Wondeed counts views: clips are re-scanned about once a day, from YouTube's official API or the public Instagram or TikTok post.",
     body: (
       <>
         <p className={p}>
@@ -289,10 +298,9 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <h2 className={h2}>How view counts are verified</h2>
         <p className={p}>
           Where a platform offers an official API (YouTube does), view counts are pulled
-          directly and recorded as snapshots over time. For platforms without an
-          accessible API, views are counted through Wondeed&apos;s review process
-          rather than estimated or fabricated — what you see in your dashboard is what
-          was actually observed.
+          directly and recorded as snapshots over time. Instagram and TikTok counts are
+          read from the public post, so a count can lag or briefly fail. Views are never
+          estimated: what you see in your dashboard is what was actually observed.
         </p>
         <h2 className={h2}>Tracking statuses</h2>
         <ul className={ul}>
@@ -321,12 +329,13 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "campaign-rules",
     section: "Rules",
     title: "Campaign rules",
+    description: "The rules for every Wondeed campaign: which clips and accounts qualify, what counts as a verified view, and what gets an account banned.",
     body: (
       <>
         <p className={p}>
-          These rules apply to every campaign on Wondeed. Break them and the
-          system enforces itself — most violations are caught automatically,
-          and the rest go to manual review.
+          These rules apply to every campaign on Wondeed. Links from
+          unverified accounts are rejected automatically, and our team reviews every
+          clip before it can earn.
         </p>
         <h2 className={h2}>Your clips</h2>
         <ul className={ul}>
@@ -365,7 +374,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <ul className={ul}>
           <li>
             Only genuine, organically served views count. Bought, botted, or
-            otherwise fake engagement is stripped out — and faking it can get
+            otherwise fake engagement doesn&apos;t earn, and faking it can get
             your account banned.
           </li>
           <li>
@@ -385,7 +394,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             terms you&apos;re paid on.
           </li>
           <li>
-            Brands set hard budget caps. When a campaign hits its cap, it stops
+            Brands set budget caps. When a check finds a campaign at its cap, it stops
             accruing — your existing verified views are unaffected.
           </li>
         </ul>
@@ -396,6 +405,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "payouts",
     section: "Payments",
     title: "How payouts work",
+    description: "Request a Wondeed payout any time you have at least $10. We review it and send the money within 24 hours by UPI, PayPal, USDC or USDT.",
     body: (
       <>
         <p className={p}>
@@ -404,6 +414,10 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         </p>
         <h2 className={h2}>Supported payout methods</h2>
         <ul className={ul}>
+          <li>
+            <strong className={strong}>UPI</strong> — add your UPI ID in the Payments
+            page.
+          </li>
           <li>
             <strong className={strong}>PayPal</strong> — add the email on your PayPal
             account in the Payments page.
@@ -434,6 +448,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "teams",
     section: "Teams",
     title: "Teams",
+    description: "Teams let clippers organize under a captain who shares what is working. Joining a team is optional and never reduces your pay.",
     body: (
       <>
         <p className={p}>
@@ -462,6 +477,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "settings",
     section: "Settings",
     title: "Profile & public page",
+    description: "How to update your Wondeed profile details, your public clipper page and your session from the Settings page.",
     body: (
       <>
         <p className={p}>

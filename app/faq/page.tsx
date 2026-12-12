@@ -6,7 +6,7 @@ import { JsonLd, faqPageSchema } from "@/components/JsonLd";
 import { FaqGroup } from "./FaqGroup";
 
 export const metadata: Metadata = {
-  title: "FAQ — Wondeed",
+  title: "Wondeed FAQ: Payouts, Views and Fees",
   description:
     "Straight answers about how Wondeed works — for clippers and brands. Verification, payouts, pricing, and view tracking.",
   alternates: { canonical: "/faq" },
@@ -32,7 +32,7 @@ const CLIPPER_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How are my views counted?",
-    a: "YouTube views come straight from the YouTube Data API. Instagram views are fetched through our view-tracking integration. We take a snapshot the moment you upload, then refresh all clips once daily, so only genuine accumulated views count toward your earnings — sudden spikes get flagged for review.",
+    a: "YouTube views come straight from the YouTube Data API. Instagram and TikTok views are read from the public post. We take a snapshot the moment you upload, then refresh all clips once daily, so only genuine accumulated views count toward your earnings.",
   },
   {
     q: "When do I get paid?",
@@ -44,7 +44,7 @@ const CLIPPER_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What gets me suspended?",
-    a: "Fake engagement — viewbots, engagement pods, bought views. Our scan looks for view spikes that don't match real viewing patterns, and flagged clips go to manual review. Suspended accounts can't upload or earn. If you think a flag was wrong, you can appeal through the Grievance Officer page.",
+    a: "Fake engagement — viewbots, engagement pods, bought views. Our team reviews every clip and every payout request, and pauses clips with suspicious views. Suspended accounts can't upload or earn. If you think a flag was wrong, you can appeal through the Grievance Officer page.",
   },
 ];
 
@@ -55,11 +55,11 @@ const BRAND_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Do I pay before the campaign runs?",
-    a: "Yes — brands top up their balance before a campaign goes live. It's prepay only. Your spend can never exceed your budget cap: when the budget runs out, the campaign pauses automatically and clippers stop earning against it.",
+    a: "Yes — brands top up their balance before a campaign goes live. It's prepay only. Your budget cap includes Wondeed's fee. Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap, so clippers stop earning against it.",
   },
   {
     q: "How do I know the views are real?",
-    a: "Three layers. First, clippers can only post from verified accounts — accounts they proved they own with a bio code. Second, views come from official sources — the YouTube Data API for YouTube, our tracking integration for Instagram — not self-reported numbers. Third, spike detection flags unnatural view patterns for manual review before they count toward your spend.",
+    a: "Three layers. First, clippers can only post from verified accounts — accounts they proved they own with a bio code. Second, views are read from the platform — the YouTube Data API for YouTube, the public post for Instagram and TikTok — not self-reported. Third, our team approves every clip before its views count, can pause a suspicious one, and reviews every payout request before money is sent.",
   },
   {
     q: "Who approves the clips?",
@@ -71,7 +71,7 @@ const BRAND_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can I pause or stop a campaign?",
-    a: "Yes. Campaigns pause automatically when the budget cap is hit, and you can pause manually any time from your dashboard. Remaining budget stays in your balance for future campaigns.",
+    a: "Yes. Campaigns pause automatically once spend (including the fee) reaches the budget cap, and you can pause manually any time from your dashboard. Remaining budget stays in your balance for future campaigns.",
   },
   {
     q: "What do I get in the dashboard?",

@@ -26,6 +26,7 @@ import { adminDb } from "@/lib/admin-db";
 import { alreadyOwnedMessage, isUniqueViolation, verifiedByAnotherUser } from "@/lib/account-ownership";
 import { announceCampaign, announceClipApproved } from "@/lib/discord/notify";
 import { insertNotificationInternal as insertNotification, logAdminActionInternal as logAdminAction } from "@/lib/admin-internal";
+import { brandSpend } from "@/lib/brand-spend";
 
 export const dynamic = "force-dynamic";
 
@@ -283,16 +284,11 @@ async function doBrandRequest(
   };
 }
 
-/**
- * Brand balance = funded (sum of brand_topups.amount) − spent
- * (sum of payouts.estimated_amount across the brand's campaigns).
- */
+/** Brand balance = funded (sum of brand_topups.amount) − spend including the fee (lib/brand-spend.ts). */
 async function brandBalance(db: ReturnType<typeof adminDb>, brandId: string): Promise<number> {
   const { data: topups } = await db.from("brand_topups").select("amount").eq("brand_id", brandId);
   const funded = (topups ?? []).reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
-  const { data: spent, error } = await db.rpc("brand_committed", { p_brand: brandId });
-  if (error) throw new Error(`brand total failed: ${error.message}`);
-  return funded - Number(spent ?? 0);
+  return funded - (await brandSpend(db, brandId));
 }
 
 async function doCampaign(

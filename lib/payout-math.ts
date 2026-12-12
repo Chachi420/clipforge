@@ -23,6 +23,20 @@ export function canRequestPayout({ available, requested, hasMethod }: PayoutStat
   return requested === 0 && hasMethod && available !== null && available >= MIN_PAYOUT_USD;
 }
 
+/** A campaign's fee as a usable fraction: its own if set, else the default, never 100%. */
+export function takeRateOf(campaignRate: number | null | undefined): number {
+  return Math.min(0.99, Math.max(0, Number(campaignRate ?? PLATFORM_TAKE_RATE)));
+}
+
+/**
+ * What the brand pays for a clipper total: clippers get the rate minus the fee,
+ * so the brand's cost is that total plus the fee. Budget caps and brand funds
+ * are compared with this (rule decided 2026-12-12, #25: a cap includes the fee).
+ */
+export function brandCost(clipperTotal: number, campaignRate: number | null | undefined): number {
+  return roundCents(clipperTotal / (1 - takeRateOf(campaignRate)));
+}
+
 /** Rounds to whole cents. */
 export function roundCents(n: number): number {
   return Math.round(n * 100) / 100;

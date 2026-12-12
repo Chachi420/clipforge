@@ -3,6 +3,7 @@
 // brand-scoped — callers must pass a verified brandId.
 import { isLive } from "./db";
 import { parseResourceLinks } from "./resource-links";
+import { takeRateOf } from "./payout-math";
 import type {
   Brand, BrandCampaign, BrandKpis, BrandTopup, CampaignClipperRow, Clip,
 } from "./types";
@@ -343,7 +344,7 @@ export async function getCampaignClippers(
   }
   if (!camp) return [];
   const rate = Number((camp as any).rate_per_100k ?? 0);
-  const takeRate = Math.min(0.99, Math.max(0, Number((camp as any).platform_take_rate ?? 0.2)));
+  const takeRate = takeRateOf((camp as any).platform_take_rate);
   // NOTE: clipper emails are deliberately NOT selected — brands get display
   // names only (PII minimization). Admin handles payouts via the admin panel.
   // Names resolve through the PII-safe public_profiles view (a direct join

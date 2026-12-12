@@ -5,7 +5,7 @@ import ClipLanding from "./clip/page";
 // `/` shows the clipper landing page; edits to app/clip/page.tsx land on both.
 // Own title/canonical and site-level JSON-LD stay here.
 export const metadata: Metadata = {
-  title: "Wondeed — Get Paid for Every View Your Clips Earn",
+  title: "Get Paid to Clip Videos, Per View | Wondeed",
   description:
     "Wondeed is a pay-per-view clipping marketplace. Brands post campaigns with a per-view rate; clippers post clips and earn per verified view.",
   alternates: { canonical: "/" },

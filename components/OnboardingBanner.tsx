@@ -35,7 +35,7 @@ export default function OnboardingBanner({
   const steps = [
     {
       title: "Connect your accounts",
-      desc: "Link your TikTok, Reels, Shorts, or X account.",
+      desc: "Link your TikTok, Instagram, or YouTube account.",
       href: "/dashboard/accounts",
       done: hasConnectedAccount,
     },

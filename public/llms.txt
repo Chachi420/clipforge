@@ -1,6 +1,6 @@
 # Wondeed
 
-Wondeed is a pay-per-view clipping marketplace at https://www.wondeed.com.
+Wondeed is a pay-per-view clipping marketplace at https://wondeed.com.
 
 ## What it is
 
@@ -8,35 +8,41 @@ Brands run clipping campaigns: they set a budget cap and a per-view rate, fund t
 
 ## For clippers
 
-- Connect social accounts (YouTube, TikTok, Instagram, X) and verify ownership with a unique code placed in the account bio. There is no minimum follower count to verify an account; individual campaigns may set their own eligibility rules, such as minimum followers or average views.
+- Connect social accounts (YouTube, TikTok, Instagram; X isn't available yet) and verify ownership with a unique code placed in the account bio. There is no minimum follower count to verify an account; individual campaigns may set their own eligibility rules, such as minimum followers or average views.
 - Browse live campaigns, submit clip links from verified accounts.
 - Every clip is reviewed by an admin before view tracking starts.
-- Views are verified: YouTube via the YouTube Data API, Instagram via a view-tracking integration. Spike detection flags unnatural view patterns for manual review.
-- Earnings settle in monthly payout cycles. The payout minimum is $10; smaller balances carry forward to the next month.
+- Views are verified: YouTube via the YouTube Data API, Instagram and TikTok from the public post. Admins can flag and pause any clip with suspicious views.
+- Payouts are on request: once a clipper has at least $10, they request a payout, the team reviews it, and the money is sent within 24 hours by UPI, PayPal, or crypto (USDC/USDT).
 
 ## For brands
 
 - Request brand access, pick a budget range (under $1K, $1K–$5K, $5K–$25K, $25K+), set a per-view rate and budget cap per campaign.
-- Spend can never exceed the cap: campaigns pause automatically when the budget runs out.
+- The budget cap includes Wondeed's fee: a $1,000 cap means about $1,000 of total spend, up to $800 of it to clippers at the standard 20%.
+- Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap.
 - Live dashboard shows verified views per clip, spend against cap, and per-clipper reach.
 - Campaigns can set minimum view thresholds per post as a quality filter.
 
 ## Trust and safety
 
 - Admin review on every clip before tracking.
-- Verified-view counting from official sources, not self-reported numbers.
-- Fraud detection for fake engagement (viewbots, engagement pods, bought views).
-- Grievance Officer page with complaint process under India's IT Act 2000 and DPDP Act 2023: /policies/grievance-officer
+- View counts are read from the platform, never self-reported.
+- Fake engagement (viewbots, engagement pods, bought views) is banned. Admins review every clip and every payout request.
+- Grievance Officer page with complaint process under India's IT Act 2000 and DPDP Act 2023: https://wondeed.com/policies/grievance-officer
 
 ## Key pages
 
-- Homepage: /
-- For brands: /brands
-- For clippers: /clip
-- Pricing: /pricing
-- FAQ: /faq
-- Trust & Safety: /trust
-- Get started: /onboard
-- Blog: /blog
-- Docs: /docs
-- Contact: /contact
+- Homepage (for clippers): https://wondeed.com/
+- For brands: https://wondeed.com/brands
+- Live campaigns: https://wondeed.com/campaigns
+- Pricing: https://wondeed.com/pricing
+- FAQ: https://wondeed.com/faq
+- Trust & Safety: https://wondeed.com/trust
+- Get started: https://wondeed.com/onboard
+- Blog: https://wondeed.com/blog
+- Docs: https://wondeed.com/docs
+- Contact: https://wondeed.com/contact
+
+## Plain-text versions
+
+- Pricing facts: https://wondeed.com/pricing.md
+- All docs and guides in one file: https://wondeed.com/llms-full.txt

@@ -12,6 +12,7 @@ import { adminDb } from "./admin-db";
 import { insertNotificationInternal } from "./admin-internal";
 import type { Platform, PayoutMethod, EligibilityType, RateTier, ResourceLink } from "./types";
 import { cleanResourceLinks } from "./resource-links";
+import { brandSpend, campaignSpend } from "./brand-spend";
 
 /**
  * Throws/redirects unless the caller is a signed-in user with
@@ -377,22 +378,15 @@ async function pauseCampaign__impl(campaignId: string) {
   revalidatePath("/brand", "layout");
 }
 
-/** Everything the campaign has cost: paid, requested and earned (migration 033). */
-async function accruedPayouts(campaignId: string): Promise<number> {
-  const { data, error } = await adminDb().rpc("campaign_committed", { p_campaign: campaignId });
-  if (error) throw new Error(error.message);
-  return Number(data ?? 0);
-}
 
 /** Everything the brand has been charged or owes, against what it has paid in. */
 async function outOfFunds(brandId: string): Promise<boolean> {
   const db = adminDb();
-  const { data: spent, error } = await db.rpc("brand_committed", { p_brand: brandId });
-  if (error) throw new Error(error.message);
+  const spent = await brandSpend(db, brandId);
   const { data: topups, error: topupsError } = await db.from("brand_topups").select("amount").eq("brand_id", brandId);
   if (topupsError) throw new Error(topupsError.message);
   const funded = (topups ?? []).reduce((s: number, t: any) => s + Number(t.amount ?? 0), 0);
-  return Number(spent ?? 0) > 0 && Number(spent ?? 0) >= funded;
+  return spent > 0 && spent >= funded;
 }
 
 async function resumeCampaign__impl(campaignId: string) {
@@ -402,7 +396,7 @@ async function resumeCampaign__impl(campaignId: string) {
   // while clipper cards still read Closed, so ask for more days first.
   const { data: row, error: readError } = await supabase
     .from("campaigns")
-    .select("days_left, budget_cap")
+    .select("days_left, budget_cap, platform_take_rate")
     .eq("id", id)
     .single();
   if (readError || !row) throw new Error(readError?.message ?? "Campaign not found.");
@@ -412,7 +406,7 @@ async function resumeCampaign__impl(campaignId: string) {
   // Same rules as lib/campaign-limits: without them, a campaign resumed with
   // new days but the old cap or no funds would earn until the next daily check.
   const cap = Number((row as any).budget_cap ?? 0);
-  if (cap > 0 && (await accruedPayouts(id)) >= cap) {
+  if (cap > 0 && (await campaignSpend(adminDb(), id, (row as any).platform_take_rate)) >= cap) {
     throw new Error("This campaign has reached its budget cap. Raise the cap in Settings, then resume.");
   }
   if (await outOfFunds(brandId)) {

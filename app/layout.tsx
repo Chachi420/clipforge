@@ -31,11 +31,9 @@ export const metadata: Metadata = {
   description:
     "Brands run pay-per-view clipping campaigns; clippers post clips and earn per verified view. Real rates up front, hard budget caps, no minimum followers to verify.",
   alternates: { canonical: "/" },
+  // No title/description/url here: pages without their own share card then use
+  // their own title and description instead of the home page's.
   openGraph: {
-    title: "Wondeed — The Pay-Per-View Clipping Marketplace",
-    description:
-      "Brands run pay-per-view clipping campaigns; clippers post clips and earn per verified view.",
-    url: "/",
     siteName: "Wondeed",
     type: "website",
     images: [
@@ -49,9 +47,6 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Wondeed — The Pay-Per-View Clipping Marketplace",
-    description:
-      "Brands run pay-per-view clipping campaigns; clippers post clips and earn per verified view.",
     images: ["/opengraph-image"],
   },
 };

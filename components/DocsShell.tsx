@@ -72,8 +72,6 @@ export default function DocsShell({ slug }: { slug: string }) {
     </nav>
   );
 
-  const isIndex = slug === "welcome";
-
   return (
     <div className="min-h-screen text-ink">
       <MarketingNav />
@@ -84,13 +82,7 @@ export default function DocsShell({ slug }: { slug: string }) {
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.3em] text-ink-faint">
               <BookOpen size={14} aria-hidden /> Docs
             </div>
-            {isIndex ? (
-              <h1 className="display mt-3 text-3xl md:text-4xl">Wondeed guides</h1>
-            ) : (
-              <div className="display mt-3 text-3xl md:text-4xl">
-                Wondeed guides
-              </div>
-            )}
+            <div className="display mt-3 text-3xl md:text-4xl">Wondeed guides</div>
           </div>
           <button
             onClick={() => setOpen(!open)}

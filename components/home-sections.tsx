@@ -34,7 +34,7 @@ export function HomeHero({ clips = [] }: { clips?: ShowcaseClip[] }) {
           style={{ animationDelay: "160ms" }}
         >
           Brands post campaigns with a per-view rate. You clip, post, and earn per
-          verified view — payouts on request via PayPal or crypto.
+          verified view — payouts on request via UPI, PayPal or crypto.
         </p>
         <div
           className="rise mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center"
@@ -117,7 +117,7 @@ const STEPS = [
   {
     n: "02",
     title: "Post clips",
-    body: "Cut clips from the campaign's content, post them on your TikTok, Reels, Shorts, or X, and paste the links in.",
+    body: "Cut clips from the campaign's content, post them on your TikTok, Reels, or Shorts, and paste the links in.",
   },
   {
     n: "03",
@@ -208,7 +208,7 @@ const CLIPPER_BULLETS = [
 
 const BRAND_BULLETS = [
   "Pay only for verified views that actually happened",
-  "Hard budget caps — never spend more than you approve",
+  "Budget caps that include the fee — campaigns pause when they're reached",
   "A live dashboard showing every clip and its reach",
 ];
 
@@ -304,15 +304,15 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do I know the view counts are real?",
-    a: "We pull numbers directly from the platform APIs, strip out bot traffic, and humans spot-check the rest. Brands see the same dashboard you do — if a view didn't happen, nobody pays for it and nobody earns from it.",
+    a: "We read YouTube views from its official API and Instagram and TikTok views from the public post, and our team approves every clip before it earns. Brands see the same dashboard you do — if a view didn't happen, nobody pays for it and nobody earns from it.",
   },
   {
     q: "When do I actually get paid?",
-    a: "Whenever you ask, once you have at least $10. Your verified views convert to earnings at the campaign's published rate, and after review the money is sent to your PayPal or crypto wallet within 24 hours.",
+    a: "Whenever you ask, once you have at least $10. Your verified views convert to earnings at the campaign's published rate, and after review the money is sent to your UPI, PayPal or crypto wallet within 24 hours.",
   },
   {
     q: "How are views verified?",
-    a: "View counts are pulled directly from the platforms, filtered through viewbot detection, and spot-checked by manual review. Only verified views count toward earnings and brand billing.",
+    a: "View counts are read directly from the platforms, and our team approves every clip before its views count. Only verified views count toward earnings and brand billing.",
   },
   {
     q: "What does it cost brands?",
@@ -324,7 +324,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Which platforms can I post clips to?",
-    a: "TikTok, Instagram Reels, YouTube Shorts, and X. Every clip link you submit has to come from one of your verified accounts — a link from anywhere else gets rejected.",
+    a: "TikTok, Instagram Reels, and YouTube Shorts. X isn't available yet. Every clip link you submit has to come from one of your verified accounts — a link from anywhere else gets rejected.",
   },
   {
     q: "Can I join more than one campaign at a time?",
@@ -332,7 +332,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What happens when a campaign's budget runs out?",
-    a: "Every campaign has a hard budget cap, so it stops taking new views once the budget is allocated. Views are logged as they happen, so everything verified up to that point is already on your balance.",
+    a: "Every campaign has a budget cap that includes the fee. Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap. Views are logged as they happen, so everything verified up to that point is already on your balance.",
   },
 ];
 

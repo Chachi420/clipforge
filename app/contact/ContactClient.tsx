@@ -18,7 +18,7 @@ const FAQS = [
   },
   {
     q: "How are views verified?",
-    a: "Wondeed reads official view counts from the platform (e.g. YouTube's public API), and snapshots them over time. For platforms without a free API, views are counted from a manual review queue rather than estimated. Only genuine, organically served views count — bought, botted, or otherwise fake engagement is removed and can get an account banned.",
+    a: "Wondeed reads view counts from the platform and snapshots them over time: YouTube views come from YouTube's official API, and Instagram and TikTok views are read from the public post. Nothing is self-reported or estimated, and our team approves every clip before its views count. Only genuine, organically served views count — bought, botted, or otherwise fake engagement is removed and can get an account banned.",
   },
   {
     q: "When do payouts happen?",

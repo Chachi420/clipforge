@@ -34,6 +34,7 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
   {
     heading: "Account",
     links: [
+      { href: "/onboard", label: "Get started" },
       { href: "/login", label: "Sign in" },
       { href: "/brand/login", label: "Brand sign in" },
       { href: "/login?next=/dashboard/agents", label: "API & MCP" },
@@ -61,7 +62,7 @@ export default function MarketingFooter() {
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-5">
           {COLUMNS.map((col) => (
             <nav key={col.heading} aria-label={`Footer — ${col.heading}`}>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-white/40">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-white/60">
                 {col.heading}
               </h2>
               <ul className="mt-4 space-y-0 sm:space-y-3">
@@ -91,7 +92,7 @@ export default function MarketingFooter() {
           ))}
         </div>
         <div className="mt-12 flex flex-col gap-6 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-white/40">© 2026 Wondeed</p>
+          <p className="text-sm text-white/60">© 2026 Wondeed</p>
           <div className="lg:hidden">
             <ThemeToggle />
           </div>
