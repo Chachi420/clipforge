@@ -22,6 +22,7 @@ const NAV = [
   { href: "/admin/billing", label: "Billing" },
   { href: "/admin/feedback", label: "Feedback" },
   { href: "/admin/audit", label: "Activity" },
+  { href: "/admin/system", label: "System" },
   { href: "/admin/agents", label: "AI agents" },
 ];
 

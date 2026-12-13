@@ -19,6 +19,7 @@ export default async function AdminHome() {
     { label: "Users", desc: "Roles and access", href: "/admin/users" },
     { label: "Billing", desc: "Record brand top-ups", href: "/admin/billing" },
     { label: "Activity", desc: "Admin decision log", href: "/admin/audit" },
+    { label: "System", desc: "Failed sign-ins, links, uploads", href: "/admin/system" },
   ];
 
   return (

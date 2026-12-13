@@ -39,15 +39,17 @@ export function discordIdentityOf(user: UserLike): DiscordIdentity | null {
   return { id, username, avatarUrl: (d.avatar_url as string) ?? null };
 }
 
+const LINK_NOT_SAVED =
+  "We couldn't save your Discord link. Please sign out, sign in again, and check Settings.";
+export const DISCORD_TAKEN =
+  "That Discord account is already linked to another Wondeed account. Sign in with that account, or link a different Discord.";
+
 /**
  * Called from /auth/callback. `providerToken` is the user's Discord OAuth
  * access token (only present right after a Discord sign-in/link). Never
  * throws — login must not fail because Discord is slow. Returns a message
  * for the user when the link can't be stored, else null.
  */
-export const DISCORD_TAKEN =
-  "That Discord account is already linked to another Wondeed account. Sign in with that account, or link a different Discord.";
-
 export async function syncDiscordIdentity(
   user: UserLike,
   providerToken: string | null | undefined,
@@ -89,7 +91,7 @@ export async function syncDiscordIdentity(
       .select("discord_linked_at")
       .eq("id", user.id)
       .maybeSingle();
-    await svc
+    const { error: saveError } = await svc
       .from("profiles")
       .update({
         discord_id: ident.id,
@@ -100,9 +102,12 @@ export async function syncDiscordIdentity(
       })
       .eq("id", user.id);
 
+    if (saveError) throw new Error(saveError.message);
+
     if (inGuild) await syncMemberRoles(user.id).catch(() => {});
   } catch (e) {
     console.error("[discord] syncDiscordIdentity failed:", (e as Error).message);
+    return LINK_NOT_SAVED;
   }
   return null;
 }

@@ -1,11 +1,20 @@
 "use client";
+import { useEffect } from "react";
+import { reportPageError } from "@/lib/page-error-action";
 
 export default function Error({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    reportPageError(error.message, window.location.pathname, error.digest).catch(() => {
+      /* offline or an old tab: nothing more we can do from here */
+    });
+  }, [error]);
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-paper px-6 text-center text-ink">
       <div className="micro-label mb-4">Something broke</div>

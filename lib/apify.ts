@@ -40,6 +40,16 @@ function num(v: unknown): number | null {
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** Every failed run is on our side (token, credit, outage), and callers degrade
+ *  to manual review without saying so: record it where an admin will see it.
+ *  Loaded on demand because this module also runs in plain Node (tests). */
+function failed(platform: ScrapedPlatform, failure: LookupFailure): { failure: LookupFailure } {
+  import("./flow-log")
+    .then((m) => m.recordFlow({ flow: "apify", error: `Apify ${failure}`, detail: platform }))
+    .catch(() => {/* the caller has already logged the cause */});
+  return { failure };
+}
+
 /** Run an actor to completion (or until timeoutSec) and return its items. */
 async function runActor(
   platform: ScrapedPlatform,
@@ -49,7 +59,7 @@ async function runActor(
   const t = token();
   if (!t) {
     console.error(`[apify] ${platform}: APIFY_API_TOKEN is not set`);
-    return { failure: "no_token" };
+    return failed(platform, "no_token");
   }
   const secs = Math.min(Math.max(10, Math.round(timeoutSec)), MAX_RUN_SECONDS);
   const url = `${API}/acts/${ACTORS[platform]}/run-sync-get-dataset-items?timeout=${secs}&clean=true&format=json`;
@@ -68,18 +78,18 @@ async function runActor(
         : "failed";
       // 401/403 = bad token, 402 = out of Apify credit, 408 = run too slow.
       console.error(`[apify] ${platform}: HTTP ${res.status} (${failure})`);
-      return { failure };
+      return failed(platform, failure);
     }
     const items = await res.json();
     if (!Array.isArray(items)) {
       console.error(`[apify] ${platform}: unexpected response shape`);
-      return { failure: "failed" };
+      return failed(platform, "failed");
     }
     return { items };
   } catch (e) {
     const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
     console.error(`[apify] ${platform}: ${timedOut ? "timed out" : "request failed"}: ${errText(e)}`);
-    return { failure: timedOut ? "timeout" : "failed" };
+    return failed(platform, timedOut ? "timeout" : "failed");
   }
 }
 
