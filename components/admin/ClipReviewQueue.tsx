@@ -65,7 +65,7 @@ function PageNameForm({ clipId }: { clipId: string }) {
         </Button>
       </div>
       <p className={`mt-1 max-w-[220px] text-xs ${error ? "text-status-error" : "text-ink-faint"}`} role={error ? "alert" : undefined}>
-        {error ?? "Account not found. Add it from the post."}
+        {error ?? "Account not found. Add its name to approve."}
       </p>
     </form>
   );
@@ -350,7 +350,7 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
                             </Button>
                             <Button
                               onClick={() => runSingle(c.id, "approve")}
-                              disabled={busy === c.id || bulkBusy}
+                              disabled={busy === c.id || bulkBusy || !c.handle}
                               className="!px-3 !py-1.5 text-xs"
                             >
                               <Check size={14} /> {busy === c.id ? "…" : "Approve"}

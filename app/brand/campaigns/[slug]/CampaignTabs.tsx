@@ -76,7 +76,7 @@ function ClipsTab({ clips }: { clips: Clip[] }) {
     return (
       <EmptyState
         title="No clips yet"
-        body="Clips submitted to this campaign will show up here with verified views, engagement, and tracking status."
+        body="Clips our team approves for this campaign will show up here with verified views, engagement, and tracking status."
       />
     );
   }

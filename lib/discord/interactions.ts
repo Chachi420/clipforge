@@ -648,7 +648,7 @@ async function cmdAdmin(sub: string) {
         embeds: clips.map((c) =>
           embed({
             title: `${c.clipperName} · ${c.campaignName}`,
-            description: `${c.platform} · ${c.handle || "unknown account"}\n${c.postUrl}`,
+            description: `${c.platform} · ${c.handle || "page not read"} · page ownership ${c.ownerVerified ? "verified" : "not verified"}\n${c.postUrl}`,
             color: COLOR.warn,
           })
         ),

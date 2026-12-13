@@ -42,15 +42,12 @@ async function aggregates(ctx: ToolContext, campaigns: any[]) {
   for (const r of (data ?? []) as any[]) {
     const a = out.get(r.campaign_id) ?? { views: 0, clips: 0, clippers: 0, spend: 0, pendingReview: 0 };
     if (r.tracking_status === "pending_review") a.pendingReview++;
-    if (!APPROVED_STATUSES.includes(r.tracking_status)) {
-      out.set(r.campaign_id, a);
-      continue;
-    }
+    out.set(r.campaign_id, a);
+    if (!APPROVED_STATUSES.includes(r.tracking_status)) continue;
     const v = latest(r).views;
     a.views += v;
     a.clips++;
     a.spend += (v / 100000) * (rate.get(r.campaign_id) ?? 0);
-    out.set(r.campaign_id, a);
     const u = users.get(r.campaign_id) ?? new Set();
     u.add(r.user_id);
     users.set(r.campaign_id, u);

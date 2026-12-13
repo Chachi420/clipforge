@@ -295,17 +295,23 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           read from the public post, so a count can lag or briefly fail. Views are never
           estimated: what you see in your dashboard is what was actually observed.
         </p>
-        <h2 className={h2}>Tracking statuses</h2>
+        <h2 className={h2}>Clip statuses</h2>
         <ul className={ul}>
           <li>
-            <strong className={strong}>Tracking</strong> — the clip is being scanned
-            normally and views are accruing.
+            <strong className={strong}>In review</strong> — our team is checking the clip.
+            We review every clip within 24 hours.
           </li>
           <li>
-            <strong className={strong}>Pending review</strong> — the clip needs a manual
-            check (for example, the post may have been edited or the URL changed). It
-            usually clears on its own; if it doesn&apos;t, make sure the post is still
-            public.
+            <strong className={strong}>Verified</strong> — the clip is approved. It is
+            scanned once a day and its views count.
+          </li>
+          <li>
+            <strong className={strong}>Flagged</strong> — something looks wrong, so the clip
+            isn&apos;t counted for pay. Open it to see the reason.
+          </li>
+          <li>
+            <strong className={strong}>Not approved</strong> — the clip was turned down and
+            won&apos;t earn.
           </li>
         </ul>
         <h2 className={h2}>What to expect</h2>

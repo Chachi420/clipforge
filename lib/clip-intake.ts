@@ -44,9 +44,36 @@ export async function refuseAlreadySubmitted(svc: Db, urls: string[], userId: st
   if ((data ?? []).length > 0) throw new Error(ALREADY_SUBMITTED);
 }
 
+/** Keep the first link of each post: /reel/X and /p/X are the same one. Links
+ *  that aren't a single post stay, so the upload can explain what's wrong. */
+export function oneLinkPerPost(urls: string[]): string[] {
+  const seen = new Set<string>();
+  return urls.filter((u) => {
+    const platform = detectPlatform(u);
+    const key = (platform && mediaKey(platform, u)) || u;
+    return seen.has(key) ? false : (seen.add(key), true);
+  });
+}
+
 /** Refuse a post from a page another clipper has proven they own. */
 export async function refuseOthersPage(svc: Db, platform: Platform, handle: string, userId: string): Promise<void> {
   if (await verifiedByAnotherUser(svc, platform, handle, userId)) throw new Error(alreadyOwnedMessage(handle));
+}
+
+/** The same for a YouTube channel, by its id: that survives a rename and is
+ *  known even when the channel's handle can't be read. */
+export async function refuseOthersChannel(svc: Db, channelId: string, userId: string): Promise<void> {
+  const { data, error } = await svc
+    .from("social_accounts")
+    .select("handle")
+    .eq("platform", "youtube")
+    .eq("platform_user_id", channelId)
+    .eq("verified", true)
+    .neq("user_id", userId)
+    .limit(1);
+  if (error) throw new Error("We couldn't check these links right now. Please try again.");
+  const taken = (data ?? [])[0] as { handle: string } | undefined;
+  if (taken) throw new Error(alreadyOwnedMessage(taken.handle));
 }
 
 /**

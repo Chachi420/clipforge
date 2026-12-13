@@ -1,5 +1,6 @@
 /** Small builders for Discord messages, embeds and components. */
 import { siteUrl } from "./config";
+import { CLIP_STATUS } from "../clip-status";
 
 export const EPHEMERAL = 64;
 export const COLOR = { brand: 0x111111, ok: 0x22a559, warn: 0xe0a106, bad: 0xd93b3b, info: 0x5865f2 };
@@ -86,8 +87,8 @@ export function note(content: string, components: any[] = []) {
 }
 
 export const STATUS_LABEL: Record<string, string> = {
-  pending_review: "⏳ In review",
-  tracking: "✅ Verified",
-  not_tracking: "✖️ Not approved",
-  flagged: "🚩 Flagged",
+  pending_review: `⏳ ${CLIP_STATUS.pending_review.label}`,
+  tracking: `✅ ${CLIP_STATUS.tracking.label}`,
+  not_tracking: `✖️ ${CLIP_STATUS.not_tracking.label}`,
+  flagged: `🚩 ${CLIP_STATUS.flagged.label}`,
 };

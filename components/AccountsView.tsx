@@ -154,50 +154,50 @@ function AccountCard({ account }: { account: SocialAccount }) {
             <ChevronDown size={15} className="shrink-0 text-ink-faint transition-transform duration-micro group-open:rotate-180" aria-hidden />
           </summary>
           <div className="px-3 pb-3">
-          <p className="text-xs leading-relaxed text-ink-soft">
-            Proves the page is yours, so its followers count for campaigns with a follower minimum and for bonus rates.
-          </p>
-          {!account.verificationCode ? (
-            <Button variant="outline" onClick={handleGetCode} disabled={gettingCode} className="mt-3 w-full py-2 text-sm">
-              {gettingCode ? "Getting your code…" : "Get my bio code"}
-            </Button>
-          ) : (
-          <>
-          <div className="mt-3 text-xs font-semibold uppercase tracking-wide text-ink-faint">
-            Step 1: add this code to your bio
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-white/10 bg-night/90 px-3 py-2">
-            <code className="tnum truncate font-mono text-base font-bold tracking-widest text-white">
-              {account.verificationCode}
-            </code>
-            <button onClick={copyCode} className="flex shrink-0 items-center gap-1 text-xs text-white/60 hover:text-white">
-              <Copy size={13} /> {copied ? "Copied!" : "Copy"}
-            </button>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-ink-soft">{BIO_INSTRUCTIONS[account.platform]}</p>
-          <div className="mt-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
-              Step 2: verify
-            </div>
-            {autoCheck ? (
-              <Button variant="primary" onClick={handleVerify} disabled={busy} className="mt-2 w-full py-2 text-sm">
-                <BadgeCheck size={15} /> {verifyLabel}
+            <p className="text-xs leading-relaxed text-ink-soft">
+              Proves the page is yours, so its followers count for campaigns with a follower minimum and for bonus rates.
+            </p>
+            {!account.verificationCode ? (
+              <Button variant="outline" onClick={handleGetCode} disabled={gettingCode} className="mt-3 w-full py-2 text-sm">
+                {gettingCode ? "Getting your code…" : "Get my bio code"}
               </Button>
             ) : (
-              <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-                Our review bot checks YouTube, Instagram and TikTok automatically. For {PLATFORM_LABELS[account.platform]},
-                add the code to your bio — the account is activated once the code is found.
-              </p>
+              <>
+                <div className="mt-3 text-xs font-semibold uppercase tracking-wide text-ink-faint">
+                  Step 1: add this code to your bio
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-white/10 bg-night/90 px-3 py-2">
+                  <code className="tnum truncate font-mono text-base font-bold tracking-widest text-white">
+                    {account.verificationCode}
+                  </code>
+                  <button onClick={copyCode} className="flex shrink-0 items-center gap-1 text-xs text-white/60 hover:text-white">
+                    <Copy size={13} /> {copied ? "Copied!" : "Copy"}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-ink-soft">{BIO_INSTRUCTIONS[account.platform]}</p>
+                <div className="mt-3">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
+                    Step 2: verify
+                  </div>
+                  {autoCheck ? (
+                    <Button variant="primary" onClick={handleVerify} disabled={busy} className="mt-2 w-full py-2 text-sm">
+                      <BadgeCheck size={15} /> {verifyLabel}
+                    </Button>
+                  ) : (
+                    <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+                      Our review bot checks YouTube, Instagram and TikTok automatically. For {PLATFORM_LABELS[account.platform]},
+                      add the code to your bio — the account is activated once the code is found.
+                    </p>
+                  )}
+                </div>
+                {result && !result.ok && (
+                  <p className={`mt-2 rounded-md px-3 py-2 text-xs leading-relaxed ${result.manual ? "bg-ink/5 text-ink-soft" : "bg-status-error/10 text-status-error"}`}>
+                    {result.reason}
+                  </p>
+                )}
+              </>
             )}
-          </div>
-          {result && !result.ok && (
-            <p className={`mt-2 rounded-md px-3 py-2 text-xs leading-relaxed ${result.manual ? "bg-ink/5 text-ink-soft" : "bg-status-error/10 text-status-error"}`}>
-              {result.reason}
-            </p>
-          )}
-          </>
-          )}
-          {codeError && <p role="alert" className="mt-2 text-xs text-status-error">{codeError}</p>}
+            {codeError && <p role="alert" className="mt-2 text-xs text-status-error">{codeError}</p>}
           </div>
         </details>
       )}
@@ -268,7 +268,9 @@ export default function AccountsView({ initial }: { initial: SocialAccount[] }) 
           />
         ) : (
           <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {initial.map((a) => <AccountCard key={a.id} account={a} />)}
+            {/* Keyed by page, not id: getting a bio code gives an approved page its
+                row id, and the card must stay open to show the code. */}
+            {initial.map((a) => <AccountCard key={`${a.platform}:${a.handle}`} account={a} />)}
           </div>
         )}
       </div>

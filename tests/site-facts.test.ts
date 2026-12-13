@@ -106,8 +106,9 @@ const FACTS: Fact[] = [
     name: "clips can be submitted without a verified account",
     evidence: () => {
       const src = read("lib/actions.ts");
-      assert.doesNotMatch(src, /must come from a verified account|No verified \$\{/);
-      assert.match(src, /No verified account is needed/);
+      // Behaviour is covered by tests/upload-without-verification.test.ts; this
+      // catches the old "no verified account, no upload" gate coming back.
+      assert.doesNotMatch(src, /(verified|mine)\.length === 0/);
     },
     contradicts: (line, next) => {
       const text = `${line} ${next}`;

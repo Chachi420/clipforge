@@ -265,7 +265,7 @@ export async function getBrandKpis(brandId: string): Promise<BrandKpis> {
   };
 }
 
-/** Top clips for a campaign by latest verified views (brand-verified ownership). */
+/** Top approved clips for a campaign by latest verified views (brand-verified ownership). */
 export async function getCampaignClips(
   brandId: string,
   campaignId: string,
@@ -286,6 +286,7 @@ export async function getCampaignClips(
       "id, campaign_id, bounty_id, platform, post_url, account_handle, streamer_name, tracking_status, submitted_at, clip_metric_snapshots(views, likes, comments)"
     )
     .eq("campaign_id", campaignId)
+    .in("tracking_status", APPROVED_STATUSES)
     .order("submitted_at", { ascending: false })
     .limit(limit * 2)
     // Pin the latest snapshot explicitly: embedded to-many order is not guaranteed.

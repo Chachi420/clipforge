@@ -5,7 +5,7 @@ import { attempt } from "./action-result";
 import { detectPlatform } from "./clip-platform";
 import { classifyFreshness, freshnessRejection, parsePostedAt } from "./clip-freshness";
 import { mediaKey } from "./media-key";
-import { ALREADY_SUBMITTED, refuseAlreadySubmitted, refuseOthersPage, sharedPostLookup } from "./clip-intake";
+import { ALREADY_SUBMITTED, oneLinkPerPost, refuseAlreadySubmitted, refuseOthersChannel, refuseOthersPage, sharedPostLookup } from "./clip-intake";
 import { revalidatePath } from "next/cache";
 import { waitUntil } from "@vercel/functions";
 import { redirect } from "next/navigation";
@@ -67,7 +67,7 @@ const norm = (h: string) => h.replace(/^@/, "").toLowerCase();
  *  verified is refused. Returns { inserted } or throws. */
 async function uploadClips__impl(campaignId: string, urls: string[]) {
   const { supabase, userId } = await authed();
-  const clean = Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean))).slice(0, 25);
+  const clean = oneLinkPerPost(urls.map((u) => u.trim()).filter(Boolean)).slice(0, 25);
   if (clean.length === 0) throw new Error("No URLs provided.");
 
   // Discord gate: clippers must link Discord and be in the Wondeed server
@@ -90,7 +90,8 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   // campaignId. Campaigns are publicly readable, so this check is cheap.
   const { data: campaign, error: campaignError } = await supabase
     .from("campaigns")
-    .select("id, status, brand_id, platforms")
+    // "*" rather than a column list: visibility_min_followers (036) may not exist yet.
+    .select("*")
     .eq("id", campaignId)
     .single();
   if (campaignError || !campaign) throw new Error("Campaign not found.");
@@ -173,6 +174,18 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     if (reason) throw new Error(`${reason} (${p.url})`);
     prepared.push(p);
   };
+  // A follower minimum only means something on a page the clipper owns, so
+  // these campaigns take clips from verified pages only. A post whose page
+  // couldn't be read is still held for the admin.
+  const followersOnly =
+    (campaign as any).eligibility_type === "followers" || Number((campaign as any).visibility_min_followers ?? 0) > 0;
+  const requireOwnPage = (own: boolean, handle: string) => {
+    if (followersOnly && !own) {
+      throw new Error(
+        `This campaign has a follower minimum, so clips must come from a page you've verified. Verify ${handle} on the Accounts page first.`
+      );
+    }
+  };
   const postLookup = sharedPostLookup(clean);
   await refuseAlreadySubmitted(svc, clean, userId);
   for (const url of clean) {
@@ -196,10 +209,12 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
       }
       // Null when the API isn't configured or the video is unreadable: the
       // clip is held without a page name and the admin fills it in.
+      if (channelId) await refuseOthersChannel(svc, channelId, userId);
       const handle = channelId ? await resolveChannelHandle(channelId) : null;
       // An account verified by hand has no channel id, so match it by handle.
       const ownByHandle = handle !== null && mine.some((a: any) => norm(a.handle) === norm(handle));
       if (handle && !ownByHandle) await refuseOthersPage(svc, platform, handle, userId);
+      if (handle) requireOwnPage(ownByHandle, handle);
       accept({ url, platform, handle: handle ?? "", status: "pending_review", postedAt }, ownByHandle);
     } else {
       // Instagram / TikTok: read the post's author and first stats via Apify.
@@ -213,6 +228,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
       } else {
         const own = mine.some((a: any) => norm(a.handle) === owner);
         if (!own) await refuseOthersPage(svc, platform, `@${owner}`, userId);
+        requireOwnPage(own, `@${owner}`);
         const stats = { views: s!.views, likes: s!.likes, comments: s!.comments };
         accept({ url, platform, handle: `@${owner}`, status: "pending_review", postedAt, stats }, own);
       }

@@ -3,7 +3,7 @@
 
 import { attempt } from "./action-result";
 import { requireFlagReason } from "./clip-status";
-import { cleanHandle } from "./handle";
+import { approvalBlock, fillPageName, payoutBlock, type ClipPage } from "./clip-approval";
 import { isPostTaken, POST_TAKEN_MESSAGE } from "@/lib/duplicate-post";
 import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
@@ -15,7 +15,7 @@ import { insertNotificationInternal, logAdminActionInternal } from "./admin-inte
 import { revalidatePath } from "next/cache";
 import { getSessionUser } from "./auth";
 import { isAdminUser, ADMIN_EMAIL } from "./admin";
-import type { Bounty, Campaign, EligibilityType, Platform } from "./types";
+import type { Bounty, Campaign, EligibilityType } from "./types";
 import { brandSpend } from "./brand-spend";
 
 /** Actor label for panel actions — the gate guarantees this is the admin. */
@@ -187,6 +187,8 @@ async function markPayoutPaid__impl(id: string) {
     .eq("id", id)
     .single();
   if (readError) throw new Error(readError.message);
+  const block = await payoutBlock(db, id);
+  if (block) throw new Error(block);
   const { data: marked, error } = await db
     .from("payouts")
     .update({ status: "paid", final_amount: Number(row?.estimated_amount ?? 0) })
@@ -837,7 +839,7 @@ async function reviewClip__impl(
   const db = adminDb();
   const { data: clip } = await db
     .from("clips")
-    .select("id, user_id, tracking_status, campaigns!inner(name)")
+    .select("id, user_id, platform, account_handle, tracking_status, campaigns!inner(name)")
     .eq("id", id)
     .single();
   if (!clip) throw new Error("Clip not found.");
@@ -847,6 +849,8 @@ async function reviewClip__impl(
 
   if (action === "approve") {
     if (cur !== "pending_review") throw new Error("Only clips awaiting review can be approved.");
+    const block = await approvalBlock(db, clip as unknown as ClipPage);
+    if (block) throw new Error(block);
     const { error } = await db
       .from("clips")
       .update({ tracking_status: "tracking", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote })
@@ -941,22 +945,7 @@ async function reviewClip__impl(
 /** Fill in the page name of a clip in review whose author couldn't be read. */
 async function setClipHandle__impl(id: string, input: string) {
   await requireAdmin();
-  const db = adminDb();
-  const { data } = await db
-    .from("clips")
-    .select("platform, user_id, account_handle, tracking_status")
-    .eq("id", id)
-    .single();
-  const clip = data as { platform: Platform; user_id: string; account_handle: string | null; tracking_status: string } | null;
-  if (!clip) throw new Error("Clip not found.");
-  // A name read from the platform is never overwritten by hand.
-  if (clip.account_handle || clip.tracking_status !== "pending_review") {
-    throw new Error("Only a clip in review with no page name can be filled in.");
-  }
-  const handle = cleanHandle(clip.platform, input);
-  if (await verifiedByAnotherUser(db, clip.platform, handle, clip.user_id)) throw new Error(alreadyOwnedMessage(handle));
-  const { error } = await db.from("clips").update({ account_handle: handle }).eq("id", id);
-  if (error) throw new Error(error.message);
+  const handle = await fillPageName(adminDb(), id, input);
   await logAdminActionInternal({
     actor: PANEL_ACTOR,
     action: "clip.set_handle",
@@ -987,13 +976,19 @@ async function reviewClipsBulk__impl(
   const next = action === "approve" ? "tracking" : "not_tracking";
   const { data: clips, error: readError } = await db
     .from("clips")
-    .select("id, user_id, tracking_status, campaigns(name)")
+    .select("id, user_id, platform, account_handle, tracking_status, campaigns(name)")
     .in("id", cleanIds)
     .eq("tracking_status", "pending_review");
   if (readError) throw new Error(readError.message);
   const eligible = (clips ?? []) as any[];
   const skipped = cleanIds.length - eligible.length;
   if (eligible.length === 0) return { handled: 0, skipped };
+  if (action === "approve") {
+    const blocks = (await Promise.all(eligible.map((c) => approvalBlock(db, c)))).filter(Boolean);
+    if (blocks.length > 0) {
+      throw new Error(`None were approved: ${blocks.length} of the selected clips can't be approved yet. ${blocks[0]}`);
+    }
+  }
   const { data: me } = await db.from("profiles").select("id").eq("email", ADMIN_EMAIL).maybeSingle();
   const reviewer = (me as any)?.id ?? null;
   const { error } = await db

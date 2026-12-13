@@ -47,6 +47,7 @@ let saved: Row[];
 let emailed: Row[];
 let author: string | null;
 let channelHandle: string | null;
+let campaign: Row;
 
 function query(table: string) {
   const filters: ((r: Row) => boolean)[] = [];
@@ -68,7 +69,7 @@ function query(table: string) {
   };
   function run(): Row[] {
     if (table === "profiles") return [{ status: "active", display_name: "Asha" }];
-    if (table === "campaigns") return [{ id: "c1", status: "active", brand_id: "b1", platforms: null, name: "Launch" }];
+    if (table === "campaigns") return [campaign];
     if (table === "campaign_members") return [{ user_id: "u1" }];
     if (table === "brand_topups") return [{ amount: 1000 }];
     if (table === "social_accounts") return accounts.filter((r) => filters.every((f) => f(r)));
@@ -114,6 +115,7 @@ beforeEach(() => {
   emailed = [];
   author = "Fan.Page";
   channelHandle = "@fanchannel";
+  campaign = { id: "c1", status: "active", brand_id: "b1", platforms: null, name: "Launch", eligibility_type: "open" };
 });
 
 describe("uploading without a verified account", () => {
@@ -170,6 +172,35 @@ describe("ownership that is proven still counts", () => {
     assert.equal((await upload(VIDEO)).ok, false);
     assert.equal(saved.length, 0);
   });
+});
+
+describe("a verified YouTube channel is matched by its id", () => {
+  beforeEach(() => {
+    accounts = [{ user_id: "u2", platform: "youtube", handle: "@oldname", platform_user_id: "UC1", verified: true }];
+  });
+  it("after the channel was renamed", async () => {
+    assert.match((await upload(VIDEO)).error, /already verified by another/);
+  });
+  it("when the channel's handle can't be read", async () => {
+    channelHandle = null;
+    assert.match((await upload(VIDEO)).error, /already verified by another/);
+  });
+});
+
+describe("campaigns with a follower minimum", () => {
+  for (const rule of [{ eligibility_type: "followers" }, { visibility_min_followers: 1000 }]) {
+    it(`take clips from verified pages only (${Object.keys(rule)[0]})`, async () => {
+      campaign = { ...campaign, ...rule };
+      assert.match((await upload(REEL)).error, /has a follower minimum/);
+      accounts = [{ user_id: "u1", platform: "instagram", handle: "@fan.page", verified: true }];
+      assert.equal((await upload(REEL)).ok, true);
+    });
+  }
+});
+
+it("two links to the same post in one upload save one clip", async () => {
+  await upload(REEL, "https://www.instagram.com/p/ABC123/", REEL);
+  assert.equal(saved.length, 1);
 });
 
 it("a clipper can't queue the same post twice while it waits for review", async () => {

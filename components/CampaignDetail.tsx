@@ -22,8 +22,9 @@ function missingMessage(e: EligibilityCheck): string {
   const subject =
     m.metric === "followers"
       ? "your biggest verified account has"
-      : "your clips average";
-  return `Need ${tight(m.need)} ${m.metric} — ${subject} ${tight(m.have)}. Verify more accounts or grow your audience to join.`;
+      : "your approved clips average";
+  const fix = m.metric === "followers" ? "Verify more accounts or grow your audience to join." : "Get more clips approved to raise it.";
+  return `Need ${tight(m.need)} ${m.metric} — ${subject} ${tight(m.have)}. ${fix}`;
 }
 
 function statusTone(status: Campaign["status"]) {
