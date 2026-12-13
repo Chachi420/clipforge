@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { failedCallbackPath, linkErrorUrl } from "../lib/auth-callback-error.ts";
+import { explainDiscordLinkError, failedCallbackPath, linkErrorUrl } from "../lib/auth-callback-error.ts";
+
+test("Supabase link errors become plain English with a next step", () => {
+  assert.match(explainDiscordLinkError("Identity is already linked to another user"), /different Wondeed account/);
+  assert.match(explainDiscordLinkError("PKCE code verifier not found in storage."), /different browser/);
+  assert.match(explainDiscordLinkError("access_denied"), /Authorize/);
+  assert.equal(explainDiscordLinkError("something new"), "Discord link failed: something new");
+});
 
 const reasonOf = (path: string) => new URL(path, "https://x.test").searchParams.get("discord_error");
 
