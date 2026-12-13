@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { exchangeCodeForSession } from "@/lib/auth";
 import { syncDiscordIdentity } from "@/lib/discord/link";
+import { failedCallbackPath, linkErrorUrl } from "@/lib/auth-callback-error";
 
 /** After OAuth, send brand logins to /brand (via ?next=) and everyone else to /dashboard. */
 export async function GET(request: Request) {
@@ -10,6 +11,7 @@ export async function GET(request: Request) {
   const safeNext =
     next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 
+  let exchangeError: string | null = null;
   if (code) {
     const { error, session } = await exchangeCodeForSession(code);
     if (!error) {
@@ -17,7 +19,7 @@ export async function GET(request: Request) {
       // to the Wondeed server and sync their roles. Best-effort, bounded so a
       // slow Discord API never blocks the login.
       if (session?.user) {
-        await Promise.race([
+        const problem = await Promise.race([
           syncDiscordIdentity(
             session.user,
             // Only a Discord login carries a Discord token. Never hand another
@@ -25,11 +27,18 @@ export async function GET(request: Request) {
             searchParams.get("via") === "discord" ? session.provider_token : null,
             safeNext.startsWith("/brand") ? "brand" : "clipper"
           ),
-          new Promise((r) => setTimeout(r, 6000)),
+          new Promise<null>((r) => setTimeout(() => r(null), 6000)),
         ]);
+        if (problem) return NextResponse.redirect(`${origin}${linkErrorUrl(problem)}`);
       }
       return NextResponse.redirect(`${origin}${safeNext}`);
     }
+    exchangeError = error.message;
   }
-  return NextResponse.redirect(`${origin}/login`);
+  // No code, or the exchange failed: Supabase put the reason in the query
+  // (e.g. a failed Link Discord). Show it instead of dropping it.
+  if (exchangeError || searchParams.get("error")) {
+    console.warn("[auth/callback] failed:", searchParams.get("error_description") ?? searchParams.get("error") ?? exchangeError);
+  }
+  return NextResponse.redirect(`${origin}${failedCallbackPath(searchParams, exchangeError)}`);
 }

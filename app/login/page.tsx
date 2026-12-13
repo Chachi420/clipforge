@@ -6,6 +6,7 @@ import { Button, Card } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import type { AuthProvider } from "@/lib/types";
 import { DiscordLogo } from "@/components/DiscordLogo";
+import AuthErrorNote from "@/components/AuthErrorNote";
 
 // NEXT_PUBLIC_ vars are inlined at build time, so this is client-safe.
 const isLive = Boolean(
@@ -89,6 +90,7 @@ export default function LoginPage() {
           Signed up with Google? You can keep using it — just link Discord in
           Settings before posting clips.
         </p>
+        <AuthErrorNote />
         {!isLive && (
           <p className="mt-4 rounded-md border border-status-warning/25 bg-status-warning/10 px-3 py-2 text-xs text-ink-soft">
             Demo mode: Supabase isn&apos;t configured, so this signs you into a demo dashboard.

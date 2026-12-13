@@ -42,17 +42,21 @@ export function discordIdentityOf(user: UserLike): DiscordIdentity | null {
 /**
  * Called from /auth/callback. `providerToken` is the user's Discord OAuth
  * access token (only present right after a Discord sign-in/link). Never
- * throws — login must not fail because Discord is slow.
+ * throws — login must not fail because Discord is slow. Returns a message
+ * for the user when the link can't be stored, else null.
  */
+export const DISCORD_TAKEN =
+  "That Discord account is already linked to another Wondeed account. Sign in with that account, or link a different Discord.";
+
 export async function syncDiscordIdentity(
   user: UserLike,
   providerToken: string | null | undefined,
   intent: "clipper" | "brand"
-): Promise<void> {
+): Promise<string | null> {
   const ident = discordIdentityOf(user);
-  if (!ident) return;
+  if (!ident) return null;
   const svc = createServiceClient();
-  if (!svc) return;
+  if (!svc) return null;
   try {
     // Discord account already linked to a different Wondeed account?
     const { data: other } = await svc
@@ -63,7 +67,7 @@ export async function syncDiscordIdentity(
       .maybeSingle();
     if (other) {
       console.warn("[discord] identity already linked to another profile", ident.id);
-      return;
+      return DISCORD_TAKEN;
     }
 
     let inGuild = false;
@@ -100,6 +104,7 @@ export async function syncDiscordIdentity(
   } catch (e) {
     console.error("[discord] syncDiscordIdentity failed:", (e as Error).message);
   }
+  return null;
 }
 
 export type DiscordStatus = {
