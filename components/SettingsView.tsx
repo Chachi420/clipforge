@@ -31,7 +31,16 @@ function Heatmap({ data }: { data: number[] }) {
   );
 }
 
-export default function SettingsView({ profile, activity }: { profile: ClipperProfile; activity: number[] }) {
+export default function SettingsView({
+  profile,
+  activity,
+  discordError = null,
+}: {
+  profile: ClipperProfile;
+  activity: number[];
+  /** Why the last Link Discord failed (from /auth/callback). */
+  discordError?: string | null;
+}) {
   const [publicProfile, setPublicProfile] = useState(profile.publicProfile);
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [bio, setBio] = useState(profile.bio ?? "");
@@ -98,6 +107,7 @@ export default function SettingsView({ profile, activity }: { profile: ClipperPr
             linked={Boolean(profile.discordId)}
             inGuild={Boolean(profile.discordInGuild)}
             username={profile.discordUsername ?? null}
+            linkError={discordError}
           />
         </div>
 

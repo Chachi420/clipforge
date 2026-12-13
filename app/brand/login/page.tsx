@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DiscordLogo } from "@/components/DiscordLogo";
+import AuthErrorNote from "@/components/AuthErrorNote";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Card } from "@/components/ui";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -117,6 +118,7 @@ export default function BrandLoginPage() {
         <p className="mt-6 text-xs text-ink-faint">
           New to Wondeed? Signing in creates your brand account instantly.
         </p>
+        <AuthErrorNote />
         {!isLive && (
           <p className="mt-4 rounded-md border border-status-warning/25 bg-status-warning/10 px-3 py-2 text-xs text-ink-soft">
             Demo mode: Supabase isn&apos;t configured, so this signs you into a demo brand dashboard.

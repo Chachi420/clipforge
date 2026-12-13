@@ -16,14 +16,17 @@ export default function DiscordConnectCard({
   inGuild,
   username,
   compact = false,
+  linkError = null,
 }: {
   linked: boolean;
   inGuild: boolean;
   username: string | null;
   compact?: boolean;
+  /** Why the last Link Discord failed, shown until the next action. */
+  linkError?: string | null;
 }) {
   const [busy, setBusy] = useState<"link" | "check" | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(linkError ? `Discord link failed: ${linkError}` : null);
   const router = useRouter();
 
   async function link() {
