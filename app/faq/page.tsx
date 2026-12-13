@@ -24,11 +24,11 @@ export const metadata: Metadata = {
 const CLIPPER_FAQ: { q: string; a: string }[] = [
   {
     q: "How do I get my account verified?",
-    a: "Connect your account from your dashboard and you'll get a unique verification code. Put that code in the account's bio. Our bot checks the bio automatically on YouTube, Instagram and TikTok. X isn't available yet.",
+    a: "Verifying is optional: you can submit clips without it, and the page is added to your Accounts once we approve a clip from it. Verify to join campaigns with a follower minimum or earn bonus rates. Connect your account from your dashboard and you'll get a unique verification code. Put that code in the account's bio. Our bot checks the bio automatically on YouTube, Instagram and TikTok. X isn't available yet.",
   },
   {
     q: "What happens after I submit a clip?",
-    a: "Every clip sits in pending review until an admin approves it — usually to confirm it's from one of your verified accounts and fits the campaign. Only approved clips get tracked for views. Rejected clips come back with a reason so you know what to fix.",
+    a: "Our team reviews every clip within 24 hours, checking the page it's from and that it fits the campaign. Until then it shows as In review. Only approved clips get tracked for views.",
   },
   {
     q: "How are my views counted?",
@@ -59,11 +59,11 @@ const BRAND_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How do I know the views are real?",
-    a: "Three layers. First, clippers can only post from verified accounts — accounts they proved they own with a bio code. Second, views are read from the platform — the YouTube Data API for YouTube, the public post for Instagram and TikTok — not self-reported. Third, our team approves every clip before its views count, can pause a suspicious one, and reviews every payout request before money is sent.",
+    a: "Three layers. First, we read the page each clip was posted from, and refuse posts from a page another clipper has verified. Second, views are read from the platform — the YouTube Data API for YouTube, the public post for Instagram and TikTok — not self-reported. Third, our team approves every clip before its views count, can pause a suspicious one, and reviews every payout request before money is sent.",
   },
   {
     q: "Who approves the clips?",
-    a: "Every clip passes admin review before it's tracked. That means a human confirms the clip is from a verified account and fits your campaign before a single view counts toward your budget. You can also set minimum view thresholds per post so low-effort clips never earn.",
+    a: "Every clip passes admin review before it's tracked. That means a human checks the clip, the page it was posted from and that it fits your campaign before a single view counts toward your budget. You can also set minimum view thresholds per post so low-effort clips never earn.",
   },
   {
     q: "What budget ranges do you work with?",

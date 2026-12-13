@@ -39,7 +39,7 @@ const FLOW = [
     icon: Coins,
     step: "03",
     title: "Clippers earn per verified view",
-    body: "Clippers post clips from their verified accounts and earn based on verified views. Once they have at least $10 they request a payout, which is reviewed and sent within 24 hours.",
+    body: "Clippers post clips on their own accounts and earn based on verified views. Once they have at least $10 they request a payout, which is reviewed and sent within 24 hours.",
   },
 ];
 
@@ -142,8 +142,8 @@ export default function PricingPage() {
                   For clippers: free to earn
                 </Reveal>
                 <Reveal as="p" className="mt-4 text-sm leading-relaxed text-ink-soft md:text-base">
-                  No fees to join, no fees to post. Connect your accounts, get
-                  verified, submit clips to live campaigns. Request a payout any
+                  No fees to join, no fees to post. Join a campaign,
+                  post your clips and submit the links. Request a payout any
                   time you have at least $10: we review it and send the money within
                   24 hours. Smaller balances stay until you reach $10.
                 </Reveal>

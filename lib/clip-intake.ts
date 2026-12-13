@@ -5,6 +5,8 @@
  */
 import { detectPlatform } from "./clip-platform";
 import { mediaKey } from "./media-key";
+import { alreadyOwnedMessage, verifiedByAnotherUser } from "./account-ownership";
+import type { Platform } from "./types";
 import type { PostStats, ScrapedPlatform } from "./apify";
 
 export const ALREADY_SUBMITTED =
@@ -19,8 +21,10 @@ type Db = { from: (table: string) => any };
 
 /** Refuse posts that already hold a live clip, before any paid lookup runs.
  *  Mirrors the clips_one_per_post index (migration 031), which stays the
- *  authority if two uploads race. */
-export async function refuseAlreadySubmitted(svc: Db, urls: string[]): Promise<void> {
+ *  authority if two uploads race. Also refuses a post this clipper already has
+ *  in review: the index ignores those, because an unproven clip must not block
+ *  the post's real author. */
+export async function refuseAlreadySubmitted(svc: Db, urls: string[], userId: string): Promise<void> {
   const keys = urls.flatMap((u) => {
     const platform = detectPlatform(u);
     const key = platform ? mediaKey(platform, u) : null;
@@ -31,10 +35,45 @@ export async function refuseAlreadySubmitted(svc: Db, urls: string[]): Promise<v
     .from("clips")
     .select("id")
     .in("media_key", keys)
-    .or("tracking_status.in.(tracking,flagged),and(tracking_status.eq.pending_review,media_verified.eq.true)")
+    .or(
+      "tracking_status.in.(tracking,flagged),and(tracking_status.eq.pending_review,media_verified.eq.true)," +
+        `and(tracking_status.eq.pending_review,user_id.eq.${userId})`
+    )
     .limit(1);
   if (error) throw new Error("We couldn't check these links right now. Please try again.");
   if ((data ?? []).length > 0) throw new Error(ALREADY_SUBMITTED);
+}
+
+/** Keep the first link of each post: /reel/X and /p/X are the same one. Links
+ *  that aren't a single post stay, so the upload can explain what's wrong. */
+export function oneLinkPerPost(urls: string[]): string[] {
+  const seen = new Set<string>();
+  return urls.filter((u) => {
+    const platform = detectPlatform(u);
+    const key = (platform && mediaKey(platform, u)) || u;
+    return seen.has(key) ? false : (seen.add(key), true);
+  });
+}
+
+/** Refuse a post from a page another clipper has proven they own. */
+export async function refuseOthersPage(svc: Db, platform: Platform, handle: string, userId: string): Promise<void> {
+  if (await verifiedByAnotherUser(svc, platform, handle, userId)) throw new Error(alreadyOwnedMessage(handle));
+}
+
+/** The same for a YouTube channel, by its id: that survives a rename and is
+ *  known even when the channel's handle can't be read. */
+export async function refuseOthersChannel(svc: Db, channelId: string, userId: string): Promise<void> {
+  const { data, error } = await svc
+    .from("social_accounts")
+    .select("handle")
+    .eq("platform", "youtube")
+    .eq("platform_user_id", channelId)
+    .eq("verified", true)
+    .neq("user_id", userId)
+    .limit(1);
+  if (error) throw new Error("We couldn't check these links right now. Please try again.");
+  const taken = (data ?? [])[0] as { handle: string } | undefined;
+  if (taken) throw new Error(alreadyOwnedMessage(taken.handle));
 }
 
 /**

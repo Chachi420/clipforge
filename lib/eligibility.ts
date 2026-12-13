@@ -218,11 +218,13 @@ async function checkEligibility(
 
   if (type === "engagement") {
     const need = Number((campaign as any).min_avg_views ?? 0);
-    // Average of latest view snapshots across the clipper's clips.
+    // Average of latest view snapshots across the clipper's approved clips.
+    // Only approved ones: anyone can submit someone else's viral post.
     const { data: clips } = await supabase
       .from("clips")
       .select("id")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .eq("tracking_status", "tracking");
     const clipIds = (clips ?? []).map((c: any) => c.id);
     let avgViews = 0;
     if (clipIds.length > 0) {

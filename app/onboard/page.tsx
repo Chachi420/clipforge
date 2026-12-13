@@ -16,7 +16,7 @@ const ROLES = [
     icon: Clapperboard,
     title: "I'm a clipper",
     tagline: "Earn per view",
-    body: "Connect your accounts, get verified, and post clips to live campaigns. You earn for every verified view your clips pull in — request a payout any time you have $10.",
+    body: "Join a live campaign, post clips on your accounts and submit the links. You earn for every verified view your clips pull in — request a payout any time you have $10.",
     href: "/login",
     cta: "Start clipping",
   },

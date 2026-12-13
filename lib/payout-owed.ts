@@ -32,7 +32,7 @@ async function priceClips(db: Db, column: "user_id" | "campaign_id", value: stri
   const clips = await readAllById<any>(async (afterId, limit) => {
     let query = db
       .from("clips")
-      .select("id, user_id, campaign_id, bounty_id, posted_at, submitted_at, freshness_enforced, paid_views")
+      .select("id, user_id, campaign_id, bounty_id, platform, account_handle, posted_at, submitted_at, freshness_enforced, paid_views")
       .eq(column, value)
       .eq("tracking_status", "tracking")
       .order("id")
@@ -58,7 +58,7 @@ async function priceClips(db: Db, column: "user_id" | "campaign_id", value: stri
     ),
     rowsFor(campaignIds, "bounties", "id, campaign_id, rate_per_100k", "campaign_id"),
     rowsFor(campaignIds, "campaign_rate_tiers", "id, campaign_id, min_followers, multiplier", "campaign_id"),
-    rowsFor(userIds, "social_accounts", "id, user_id, follower_count, verified", "user_id"),
+    rowsFor(userIds, "social_accounts", "id, user_id, platform, handle, follower_count, verified", "user_id"),
   ]);
 
   const readSnapshots: SnapshotPageReader = async (clipIds, from, to) =>
@@ -72,6 +72,14 @@ async function priceClips(db: Db, column: "user_id" | "campaign_id", value: stri
         .order("id", { ascending: false })
         .range(from, to)
     );
+
+  // Follower bonuses are for pages the clipper proved they own. Clips approved
+  // with no page name are from before one was required, when every clip had to
+  // come from a verified account, so they keep theirs.
+  const pageKey = (userId: string, platform: string, handle: string) => `${userId}:${platform}:${handle.toLowerCase()}`;
+  const ownedPages = new Set(
+    accounts.filter((a) => a.verified).map((a) => pageKey(a.user_id, a.platform, a.handle))
+  );
 
   // Views per campaign, because an ended one stops counting at its end date.
   const priced: (OwedClip & { userId: string })[] = [];
@@ -105,6 +113,7 @@ async function priceClips(db: Db, column: "user_id" | "campaign_id", value: stri
         userId: c.user_id,
         campaignId: campaign.id,
         bountyId: c.bounty_id ?? null,
+        earnsBonus: !c.account_handle || ownedPages.has(pageKey(c.user_id, c.platform, c.account_handle)),
         now: v.now,
         prev: v.prev,
         paidViews: paidViews(c),

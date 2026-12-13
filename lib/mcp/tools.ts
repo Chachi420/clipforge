@@ -6,6 +6,7 @@
 // raw payout addresses or payment identifiers.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { payoutMethodsOf } from "../campaign-payout-methods";
+import { withApprovedPages } from "../approved-accounts";
 import { bestVerifiedFollowers, isHiddenFrom } from "../campaign-visibility";
 
 export interface ToolContext {
@@ -465,16 +466,30 @@ export const CLIPPER_TOOLS: ToolDef[] = [
   {
     name: "list_my_accounts",
     title: "List my social accounts",
-    description: "My connected social accounts (TikTok, Instagram, YouTube, X): handle, verification status and follower count.",
+    description: "My social accounts (TikTok, Instagram, YouTube, X), including pages added from an approved clip: handle, whether it is verified (bio code) or approved, and follower count.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     async run(_args, ctx) {
-      const { data, error } = await ctx.db
-        .from("social_accounts").select("platform, handle, verified, follower_count, verified_at, connected_at")
-        .eq("user_id", ctx.userId).order("connected_at");
-      check(error, "social accounts");
-      const accounts = (data ?? []).map((r: any) => ({
-        platform: r.platform, handle: r.handle, verified: r.verified,
-        followers: num(r.follower_count), verifiedAt: r.verified_at, connectedAt: r.connected_at,
+      const [connected, approved] = await Promise.all([
+        ctx.db
+          .from("social_accounts").select("id, platform, handle, verified, follower_count, verified_at, connected_at")
+          .eq("user_id", ctx.userId).order("connected_at"),
+        ctx.db
+          .from("clips").select("platform, account_handle")
+          .eq("user_id", ctx.userId).eq("tracking_status", "tracking")
+          .order("submitted_at", { ascending: false }).limit(1000),
+      ]);
+      check(connected.error, "social accounts");
+      check(approved.error, "approved clips");
+      const connectedAt = new Map((connected.data ?? []).map((r: any) => [r.id, r.connected_at]));
+      const accounts = withApprovedPages(
+        (connected.data ?? []).map((r: any) => ({
+          id: r.id, platform: r.platform, handle: r.handle, verified: r.verified,
+          verificationCode: "", followerCount: num(r.follower_count), verifiedAt: r.verified_at,
+        })),
+        (approved.data ?? []).map((r: any) => ({ platform: r.platform, accountHandle: r.account_handle ?? "" }))
+      ).map((a) => ({
+        platform: a.platform, handle: a.handle, verified: a.verified, approved: !!a.approved,
+        followers: a.followerCount, verifiedAt: a.verifiedAt, connectedAt: connectedAt.get(a.id) ?? null,
       }));
       return { accounts, count: accounts.length };
     },

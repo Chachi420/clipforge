@@ -188,6 +188,8 @@ export interface ClipNotifyItem {
   url: string;
   platform: string;
   handle: string;
+  /** False = nobody proved this clipper owns the page; check before approving. */
+  ownerVerified: boolean;
   campaignName: string;
   clipperName: string;
 }
@@ -205,7 +207,8 @@ export async function notifyClipsSubmitted(
       return (
         `<div style="border:1px solid #e5e5e5;border-radius:10px;padding:14px;margin:0 0 12px;">` +
         `<div style="font-size:14px;margin-bottom:6px;"><strong>${esc(c.clipperName)}</strong> ` +
-        `· ${esc(c.platform)}${c.handle ? ` · ${esc(c.handle)}` : ""} · ${esc(c.campaignName)}</div>` +
+        `· ${esc(c.platform)} · ${c.handle ? esc(c.handle) : "page not read"} · ${esc(c.campaignName)}</div>` +
+        `<div style="font-size:13px;color:#555;margin-bottom:6px;">${c.ownerVerified ? "Page ownership verified" : "Page ownership not verified: check it before approving"}</div>` +
         `<div style="font-size:13px;margin-bottom:10px;word-break:break-all;">` +
         `<a href="${esc(c.url)}" style="color:#555;">${esc(c.url)}</a></div>` +
         btn("Approve", approve, "#111") +
@@ -246,7 +249,7 @@ export async function notifyAccountVerification(input: {
       `<strong>${esc(input.platform)}</strong> as <strong>${esc(input.handle)}</strong>.</p>` +
       `<p style="font-size:15px;">Verification code (should be in the bio): ` +
       `<code style="background:#f4f4f4;padding:3px 8px;border-radius:4px;font-size:15px;">${esc(input.code)}</code></p>` +
-      `<p style="font-size:14px;color:#555;">Check the bio for the code and confirm 1,000+ followers, then:</p>` +
+      `<p style="font-size:14px;color:#555;">Check the bio for the code, then:</p>` +
       btn("Approve", approve, "#111") +
       btn("Reject", reject, "#fff").replace(
         'background:#fff;color:#ffffff',

@@ -18,6 +18,7 @@ const clip = (id: string, over: Partial<OwedClip> = {}): OwedClip => ({
   id,
   campaignId: "A",
   bountyId: null,
+  earnsBonus: true,
   now: 100_000,
   prev: 0,
   paidViews: null,
@@ -25,6 +26,14 @@ const clip = (id: string, over: Partial<OwedClip> = {}): OwedClip => ({
 });
 
 describe("computeRequest", () => {
+  it("pays the follower bonus only on clips from verified pages", () => {
+    const out = computeRequest(
+      [clip("own"), clip("unproven", { earnsBonus: false })],
+      new Map([["A", terms({ multiplier: 1.5 })]])
+    );
+    assert.deepEqual(out.clips.map((c) => [c.id, c.payout]), [["own", 48], ["unproven", 32]]);
+  });
+
   it("pays the views not yet paid, across campaigns, as one total", () => {
     const out = computeRequest(
       [clip("1"), clip("2", { campaignId: "B", now: 50_000, prev: 20_000, paidViews: 20_000 })],

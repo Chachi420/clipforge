@@ -8,8 +8,8 @@ Brands run clipping campaigns: they set a budget cap and a per-view rate, fund t
 
 ## For clippers
 
-- Connect social accounts (YouTube, TikTok, Instagram; X isn't available yet) and verify ownership with a unique code placed in the account bio. There is no minimum follower count to verify an account; individual campaigns may set their own eligibility rules, such as minimum followers or average views.
-- Browse live campaigns, submit clip links from verified accounts.
+- Post from your own YouTube, TikTok or Instagram accounts (X isn't available yet). Verifying an account with a unique code in its bio is optional; only verified accounts count for follower minimums and bonus rates. There is no minimum follower count to verify an account; individual campaigns may set their own eligibility rules, such as minimum followers or average views.
+- Browse live campaigns, submit clip links.
 - Every clip is reviewed by an admin before view tracking starts.
 - Views are verified: YouTube via the YouTube Data API, Instagram and TikTok from the public post. Admins can flag and pause any clip with suspicious views.
 - Payouts are on request: once a clipper has at least $10, they request a payout, the team reviews it, and the money is sent within 24 hours by UPI, PayPal, or crypto (USDC/USDT).

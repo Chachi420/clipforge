@@ -36,6 +36,7 @@ import { call } from "../action-result";
 import { cleanHandle, ilikeExact } from "../handle";
 import { detectPlatform } from "../clip-platform";
 import { dropHidden } from "../campaign-visibility";
+import { reviewPromise, reviewReason } from "../clip-status";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -378,7 +379,7 @@ async function cmdSubmit(_uid: string, campaign: string, platform: string | null
   return note(
     `✅ ${res.inserted} clip${res.inserted === 1 ? "" : "s"} submitted to **${c.name}**.` +
       (res.heldForReview > 0
-        ? ` ${res.heldForReview} ${res.heldForReview === 1 ? "is" : "are"} awaiting admin approval — you'll get a DM when reviewed.`
+        ? ` ${reviewPromise(res.heldForReview)} You'll get a DM when it's done.`
         : ""),
     [row(linkButton("My clips", site("/dashboard/clips")))]
   );
@@ -398,11 +399,15 @@ async function cmdClips(uid: string) {
     .slice(0, 10);
   if (clips.length === 0) return note("No clips yet. Join a campaign with `/campaigns`, then `/submit` your links.");
   const names = await campaignNames(clips.map((c) => c.campaignId));
+  const why = (c: (typeof clips)[number]) => {
+    const reason = reviewReason(c.trackingStatus, c.reviewNote);
+    return reason ? `\n> ${reason.title}: ${cut(reason.body.replace(/\s+/g, " "), 150)}` : "";
+  };
   const lines = clips.map(
     (c) =>
       `${STATUS_LABEL[c.trackingStatus] ?? c.trackingStatus} · [${PLATFORM_LABELS[c.platform] ?? c.platform}](${c.postUrl}) · ${num(
         c.views
-      )} views · ${cut(names.get(c.campaignId) ?? "campaign", 40)}`
+      )} views · ${cut(names.get(c.campaignId) ?? "campaign", 40)}${why(c)}`
   );
   return {
     embeds: [embed({ title: "Your latest clips", description: lines.join("\n") })],
@@ -471,14 +476,16 @@ async function cmdAccounts(uid: string) {
   const { getUserSocialAccounts } = await db();
   const accts = await getUserSocialAccounts(uid);
   if (accts.length === 0)
-    return note("No social accounts yet. Add one with `/accounts connect` — clips must come from a verified account.");
+    return note("No social accounts yet. Pages are added here when a clip you `/submit` is approved. For campaigns with a follower minimum, add one with `/accounts connect`.");
   const lines = accts.map(
     (a) =>
-      `${a.verified ? "✅" : "⏳"} ${PLATFORM_LABELS[a.platform] ?? a.platform} **${a.handle}**${
-        a.verified ? ` · ${num(a.followerCount)} followers` : ` · put \`${a.verificationCode}\` in your bio`
+      `${a.verified ? "✅" : a.approved ? "👍" : "⏳"} ${PLATFORM_LABELS[a.platform] ?? a.platform} **${a.handle}**${
+        a.verified
+          ? ` · verified · ${num(a.followerCount)} followers`
+          : `${a.approved ? " · approved" : ""}${a.verificationCode ? ` · optional bio code \`${a.verificationCode}\`` : ""}`
       }`
   );
-  const pending = accts.filter((a) => !a.verified).slice(0, 5);
+  const pending = accts.filter((a) => !a.verified && a.verificationCode).slice(0, 5);
   return {
     embeds: [embed({ title: "Your social accounts", description: lines.join("\n") })],
     components: pending.length
@@ -641,7 +648,7 @@ async function cmdAdmin(sub: string) {
         embeds: clips.map((c) =>
           embed({
             title: `${c.clipperName} · ${c.campaignName}`,
-            description: `${c.platform} · ${c.handle || "unknown account"}\n${c.postUrl}`,
+            description: `${c.platform} · ${c.handle || "page not read"} · page ownership ${c.ownerVerified ? "verified" : "not verified"}\n${c.postUrl}`,
             color: COLOR.warn,
           })
         ),
@@ -846,7 +853,7 @@ async function runComponent(i: Interaction, du: DiscordUser, cid: string) {
       const r = await call(verifySocialAccount(parts[1]));
       if (r.ok) {
         await syncMemberRoles(uid).catch(() => {});
-        return note("✅ Account verified — you can now post clips from it.");
+        return note("✅ Account verified. Its followers now count toward campaign requirements and bonus rates.");
       }
       return note(`${r.waiting ? "⏳" : r.manual ? "🕵️" : "⚠️"} ${r.reason}`, [
         row(button("Try again", `verify:${parts[1]}`, Style.primary)),

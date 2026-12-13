@@ -9,13 +9,13 @@ import { Reveal } from "@/components/motion";
 export const metadata: Metadata = {
   title: "Wondeed Trust & Safety: How Views and Payouts Work",
   description:
-    "How Wondeed keeps views honest and money safe: verified accounts, views read from the platform, admin clip review, and reviewed payouts.",
+    "How Wondeed keeps views honest and money safe: views read from the platform, admin clip review, and reviewed payouts.",
   alternates: { canonical: "/trust" },
 };
 
 /**
  * All claims below reflect real platform behavior:
- * - Bio-code verification; YouTube live via YouTube Data API; IG/TikTok via Apify bio scrape; X not supported — lib/actions.ts
+ * - Optional bio-code verification; YouTube live via YouTube Data API; IG/TikTok via Apify bio scrape; X not supported — lib/actions.ts
  * - Clips held in pending_review until admin approves — lib/actions.ts (uploadClips)
  * - View sources: YouTube Data API (lib/youtube.ts), Instagram/TikTok via Apify (lib/apify.ts)
  * - Flagging is manual (admins) — lib/admin-actions.ts. There is no automatic spike or bot detection.
@@ -25,8 +25,8 @@ export const metadata: Metadata = {
 const PILLARS = [
   {
     icon: UserCheck,
-    title: "Verified accounts only",
-    body: "Clippers post only from accounts they've proven they own — a unique code in the bio, checked by our bot. No verified account, no earnings. Throwaway accounts can't get in.",
+    title: "Every page is checked",
+    body: "We read which page each clip was posted from, and an admin checks it before the clip can earn. Clippers can also prove they own a page with a unique code in its bio, checked by our bot. Once a page is verified, no one else can submit its posts.",
   },
   {
     icon: Eye,
@@ -36,7 +36,7 @@ const PILLARS = [
   {
     icon: ShieldCheck,
     title: "Every clip passes human review",
-    body: "Before a single view counts, an admin confirms the clip is from a verified account and fits the campaign. Uploads sit in pending review until approved. Rejected clips come back with a reason.",
+    body: "Before a single view counts, an admin checks the clip, the page it was posted from and the campaign brief. Uploads stay in review until approved.",
   },
   {
     icon: Zap,

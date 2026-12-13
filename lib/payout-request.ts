@@ -22,6 +22,9 @@ export interface OwedClip {
   id: string;
   campaignId: string;
   bountyId: string | null;
+  /** False when the clip is from a page its clipper hasn't verified: it earns
+   *  the campaign's rate without the follower-tier multiplier. */
+  earnsBonus: boolean;
   /** Latest views, and the views it starts counting from (lib/payout-views). */
   now: number;
   prev: number;
@@ -44,7 +47,7 @@ export function computeRequest(clips: OwedClip[], terms: Map<string, CampaignTer
     for (const c of posts) {
       const gained = Math.max(0, c.now - c.prev);
       const rate = (c.bountyId ? t.bountyRates.get(c.bountyId) : undefined) ?? t.rate;
-      const payout = roundCents((gained / 100_000) * rate * (1 - t.takeRate) * t.multiplier);
+      const payout = roundCents((gained / 100_000) * rate * (1 - t.takeRate) * (c.earnsBonus ? t.multiplier : 1));
       if (payout <= 0) continue;
       owed.clips.push({ id: c.id, campaignId, expected: c.paidViews, paid_views: c.now, payout });
       line.amount = roundCents(line.amount + payout);

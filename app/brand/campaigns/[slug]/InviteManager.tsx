@@ -94,8 +94,8 @@ export default function InviteManager({ campaignId }: { campaignId: string }) {
             </p>
           )}
           <p className="text-xs text-ink-faint">
-            Invited clippers still need a verified account — the invite skips the
-            follower/engagement threshold, not fraud checks.
+            The invite skips the follower/engagement threshold, not fraud checks: our team
+            still reviews every clip.
           </p>
         </form>
       </Card>

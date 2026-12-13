@@ -124,14 +124,17 @@ const clipSeeds: Array<[string, string, Clip["platform"], string, string, number
   ["k6", "c_kick", "instagram", "@_streamerhub_", "Kick Clipping", 31200, 890, 54],
 ];
 
+const DEMO_STATUS: Record<string, Clip["trackingStatus"]> = { k2: "pending_review", k4: "not_tracking", k5: "flagged" };
+
 export const clips: Clip[] = clipSeeds.map(([id, campaignId, platform, handle, streamer, views, likes, comments], i) => ({
   id, campaignId, bountyId: i < 2 ? "b1" : null, platform,
   postUrl: `https://example.com/p/${id}`,
   accountHandle: handle, streamerName: streamer,
-  trackingStatus: i === 3 ? "not_tracking" : "tracking",
+  trackingStatus: DEMO_STATUS[id] ?? "tracking",
+  reviewNote: id === "k5" ? "Views jumped overnight with almost no likes or comments." : null,
   views, likes, comments,
   engagementPct: Math.round(((likes + comments) / Math.max(views, 1)) * 1000) / 10,
-  payout: Math.round((views / 100000) * 120 * 100) / 100,
+  payout: DEMO_STATUS[id] ? 0 : Math.round((views / 100000) * 120 * 100) / 100,
   submittedAt: `2026-09-${10 + i}T12:00:00Z`,
 }));
 

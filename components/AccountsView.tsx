@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, Copy, Plus } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, Copy, Plus } from "lucide-react";
 import Header from "@/components/Header";
 import { Badge, Button, Card, Dialog, EmptyState, Field, FieldGroup, PlatformDot, inputCls } from "@/components/ui";
 import { connectSocialAccount, removeSocialAccount, verifySocialAccount } from "@/lib/actions";
@@ -22,6 +22,8 @@ function AccountCard({ account }: { account: SocialAccount }) {
   const [result, setResult] = useState<VerifyResult | null>(null);
   const [copied, setCopied] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [gettingCode, setGettingCode] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
   // Seconds until the server unlocks the bio check (3-min gate), then auto-retry.
   const [waitLeft, setWaitLeft] = useState<number | null>(null);
   // Client-side cooldown after each bio scrape — bounds verification spend.
@@ -92,6 +94,22 @@ function AccountCard({ account }: { account: SocialAccount }) {
     }
   }
 
+  // A page approved from a clip isn't a connected account until it has a code.
+  const connected = account.verified || account.verificationCode !== "";
+
+  async function handleGetCode() {
+    setGettingCode(true);
+    setCodeError(null);
+    try {
+      await call(connectSocialAccount(account.platform, account.handle));
+      router.refresh();
+    } catch (e) {
+      setCodeError(e instanceof Error ? e.message : "Could not get a code. Please try again.");
+    } finally {
+      setGettingCode(false);
+    }
+  }
+
   const autoCheck = account.platform !== "x";
   const busy = verifying || waitLeft !== null || cooldownLeft !== null;
   const verifyLabel = verifying
@@ -108,9 +126,13 @@ function AccountCard({ account }: { account: SocialAccount }) {
         <span className="flex items-center gap-2 font-semibold text-ink">
           <PlatformDot platform={account.platform} /> {PLATFORM_LABELS[account.platform]}
         </span>
-        <Badge tone={account.verified ? "success" : "warning"}>
-          {account.verified ? "Active" : "Pending"}
-        </Badge>
+        {account.verified ? (
+          <Badge tone="success"><BadgeCheck size={12} className="mr-1" aria-hidden /> Verified</Badge>
+        ) : account.approved ? (
+          <Badge tone="success"><Check size={12} className="mr-1" aria-hidden /> Approved</Badge>
+        ) : (
+          <Badge>Not verified</Badge>
+        )}
       </div>
       <div className="mt-3 truncate font-mono text-sm text-ink-soft">{account.handle}</div>
       {account.verified && account.followerCount > 0 && (
@@ -119,44 +141,68 @@ function AccountCard({ account }: { account: SocialAccount }) {
         </div>
       )}
 
-      {!account.verified && (
-        <div className="mt-4 rounded-card border border-status-warning/25 bg-status-warning/10 p-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-status-warning">
-            Step 1 — add this code to your bio
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-white/10 bg-night/90 px-3 py-2">
-            <code className="tnum truncate font-mono text-base font-bold tracking-widest text-white">
-              {account.verificationCode}
-            </code>
-            <button onClick={copyCode} className="flex shrink-0 items-center gap-1 text-xs text-white/60 hover:text-white">
-              <Copy size={13} /> {copied ? "Copied!" : "Copy"}
-            </button>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-ink-soft">{BIO_INSTRUCTIONS[account.platform]}</p>
-          <div className="mt-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-status-warning">
-              Step 2 — verify
-            </div>
-            {autoCheck ? (
-              <Button variant="primary" onClick={handleVerify} disabled={busy} className="mt-2 w-full py-2 text-sm">
-                <BadgeCheck size={15} /> {verifyLabel}
-              </Button>
-            ) : (
-              <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-                Our review bot checks YouTube, Instagram and TikTok automatically. For {PLATFORM_LABELS[account.platform]},
-                add the code to your bio — the account is activated once the code is found.
-              </p>
-            )}
-          </div>
-          {result && !result.ok && (
-            <p className={`mt-2 rounded-md px-3 py-2 text-xs leading-relaxed ${result.manual ? "bg-ink/5 text-ink-soft" : "bg-status-error/10 text-status-error"}`}>
-              {result.reason}
-            </p>
-          )}
-        </div>
+      {account.approved && !account.verified && (
+        <p className="mt-1 text-xs text-ink-faint">Added from a clip we approved. Clips from this page can earn.</p>
       )}
 
-      <div className="mt-4">
+      {!account.verified && (
+        <details className="group mt-4 rounded-card border border-line/10 bg-ink/[0.03]">
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
+            <span>
+              Verify ownership <span className="font-normal text-ink-faint">(optional)</span>
+            </span>
+            <ChevronDown size={15} className="shrink-0 text-ink-faint transition-transform duration-micro group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="px-3 pb-3">
+            <p className="text-xs leading-relaxed text-ink-soft">
+              Proves the page is yours, so its followers count for campaigns with a follower minimum and for bonus rates.
+            </p>
+            {!account.verificationCode ? (
+              <Button variant="outline" onClick={handleGetCode} disabled={gettingCode} className="mt-3 w-full py-2 text-sm">
+                {gettingCode ? "Getting your code…" : "Get my bio code"}
+              </Button>
+            ) : (
+              <>
+                <div className="mt-3 text-xs font-semibold uppercase tracking-wide text-ink-faint">
+                  Step 1: add this code to your bio
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-white/10 bg-night/90 px-3 py-2">
+                  <code className="tnum truncate font-mono text-base font-bold tracking-widest text-white">
+                    {account.verificationCode}
+                  </code>
+                  <button onClick={copyCode} className="flex shrink-0 items-center gap-1 text-xs text-white/60 hover:text-white">
+                    <Copy size={13} /> {copied ? "Copied!" : "Copy"}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-ink-soft">{BIO_INSTRUCTIONS[account.platform]}</p>
+                <div className="mt-3">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
+                    Step 2: verify
+                  </div>
+                  {autoCheck ? (
+                    <Button variant="primary" onClick={handleVerify} disabled={busy} className="mt-2 w-full py-2 text-sm">
+                      <BadgeCheck size={15} /> {verifyLabel}
+                    </Button>
+                  ) : (
+                    <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+                      Our review bot checks YouTube, Instagram and TikTok automatically. For {PLATFORM_LABELS[account.platform]},
+                      add the code to your bio — the account is activated once the code is found.
+                    </p>
+                  )}
+                </div>
+                {result && !result.ok && (
+                  <p className={`mt-2 rounded-md px-3 py-2 text-xs leading-relaxed ${result.manual ? "bg-ink/5 text-ink-soft" : "bg-status-error/10 text-status-error"}`}>
+                    {result.reason}
+                  </p>
+                )}
+              </>
+            )}
+            {codeError && <p role="alert" className="mt-2 text-xs text-status-error">{codeError}</p>}
+          </div>
+        </details>
+      )}
+
+      {connected && <div className="mt-4">
         <button
           onClick={handleRemove}
           className="w-full rounded-full bg-ink/5 py-1.5 text-xs font-medium text-status-error hover:bg-ink/10"
@@ -168,7 +214,7 @@ function AccountCard({ account }: { account: SocialAccount }) {
             {removeError}
           </p>
         )}
-      </div>
+      </div>}
     </Card>
   );
 }
@@ -200,7 +246,7 @@ export default function AccountsView({ initial }: { initial: SocialAccount[] }) 
     <>
       <Header
         title="Accounts"
-        subtitle="Connect the accounts you post clips from"
+        subtitle="The pages you post clips from"
         action={
           <Button variant="primary" onClick={() => setShowAdd(true)} className="shrink-0">
             <Plus size={15} /> Add account
@@ -210,18 +256,21 @@ export default function AccountsView({ initial }: { initial: SocialAccount[] }) 
       <div className="px-4 py-6 sm:px-8 sm:py-8">
         <div className="mb-6">
           <p className="max-w-xl text-sm text-ink-faint">
-            Only clips posted from <span className="font-semibold text-ink">verified accounts</span> count
-            toward payouts. Add an account, put your verification code in its bio, and verify.
+            When we approve a clip, the page it came from is added here automatically.
+            Verifying a page with a bio code is optional: campaigns with a follower minimum and
+            bonus rates need it.
           </p>
         </div>
         {initial.length === 0 ? (
           <EmptyState
-            title="No accounts connected"
-            body="Connect the Instagram or YouTube accounts you post clips from, then verify each one with its bio code."
+            title="No accounts yet"
+            body="Submit a clip to a campaign you joined. Once we approve it, its page shows up here."
           />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {initial.map((a) => <AccountCard key={a.id} account={a} />)}
+          <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {/* Keyed by page, not id: getting a bio code gives an approved page its
+                row id, and the card must stay open to show the code. */}
+            {initial.map((a) => <AccountCard key={`${a.platform}:${a.handle}`} account={a} />)}
           </div>
         )}
       </div>

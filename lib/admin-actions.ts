@@ -2,6 +2,8 @@
 
 
 import { attempt } from "./action-result";
+import { requireFlagReason } from "./clip-status";
+import { approvalBlock, fillPageName, payoutBlock, type ClipPage } from "./clip-approval";
 import { isPostTaken, POST_TAKEN_MESSAGE } from "@/lib/duplicate-post";
 import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
@@ -97,7 +99,7 @@ async function approveAccount__impl(id: string, followerCount: number) {
       (acct as any).user_id,
       "account_verified",
       `${(acct as any)?.platform ?? "Social"} account verified`,
-      `${(acct as any)?.handle ?? ""} is now verified and can be used for uploads.`
+      `${(acct as any)?.handle ?? ""} is now verified. Its followers count toward campaign requirements and bonus rates.`
     );
   }
   revalidatePath("/admin/verifications");
@@ -185,6 +187,8 @@ async function markPayoutPaid__impl(id: string) {
     .eq("id", id)
     .single();
   if (readError) throw new Error(readError.message);
+  const block = await payoutBlock(db, id);
+  if (block) throw new Error(block);
   const { data: marked, error } = await db
     .from("payouts")
     .update({ status: "paid", final_amount: Number(row?.estimated_amount ?? 0) })
@@ -754,6 +758,8 @@ export interface AdminClip {
   postUrl: string;
   platform: string;
   handle: string;
+  /** The clipper proved they own the page the post is from. */
+  ownerVerified: boolean;
   status: string;
   submittedAt: string;
   /** Platform publish time (ISO); null = not known (legacy clip, or the platform couldn't be read). */
@@ -791,7 +797,7 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
   let q = db
     .from("clips")
     .select(
-      "id, post_url, platform, account_handle, tracking_status, submitted_at, posted_at, review_note, user_id, campaign_id, profiles!clips_user_id_fkey!inner(display_name, email), campaigns!inner(name)"
+      "id, post_url, platform, account_handle, media_verified, tracking_status, submitted_at, posted_at, review_note, user_id, campaign_id, profiles!clips_user_id_fkey!inner(display_name, email), campaigns!inner(name)"
     )
     .order("submitted_at", { ascending: false })
     .limit(500);
@@ -804,6 +810,7 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
     postUrl: r.post_url,
     platform: r.platform,
     handle: r.account_handle ?? "",
+    ownerVerified: r.media_verified === true,
     status: r.tracking_status,
     submittedAt: (r.submitted_at ?? "").slice(0, 16).replace("T", " "),
     postedAt: r.posted_at ?? null,
@@ -832,7 +839,7 @@ async function reviewClip__impl(
   const db = adminDb();
   const { data: clip } = await db
     .from("clips")
-    .select("id, user_id, tracking_status, campaigns!inner(name)")
+    .select("id, user_id, platform, account_handle, tracking_status, campaigns!inner(name)")
     .eq("id", id)
     .single();
   if (!clip) throw new Error("Clip not found.");
@@ -842,6 +849,8 @@ async function reviewClip__impl(
 
   if (action === "approve") {
     if (cur !== "pending_review") throw new Error("Only clips awaiting review can be approved.");
+    const block = await approvalBlock(db, clip as unknown as ClipPage);
+    if (block) throw new Error(block);
     const { error } = await db
       .from("clips")
       .update({ tracking_status: "tracking", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote })
@@ -888,9 +897,10 @@ async function reviewClip__impl(
     );
   } else if (action === "flag") {
     if (cur === "flagged") throw new Error("Clip is already flagged.");
+    const reason = requireFlagReason(note);
     const { error } = await db
       .from("clips")
-      .update({ tracking_status: "flagged", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote })
+      .update({ tracking_status: "flagged", reviewed_by: user.id, reviewed_at: now, review_note: reason })
       .eq("id", id);
     if (error) throw new Error(error.message);
     await logAdminActionInternal({
@@ -905,7 +915,7 @@ async function reviewClip__impl(
       (clip as any).user_id,
       "clip_flagged",
       "Clip flagged for review",
-      `Your clip for "${(clip as any).campaigns?.name ?? "the campaign"}" was flagged and is paused while we review it.`
+      `Your clip for "${(clip as any).campaigns?.name ?? "the campaign"}" was flagged and isn't counted for pay while we review it. Reason: ${reason}`
     );
   } else {
     if (cur !== "flagged") throw new Error("Only flagged clips can be unflagged.");
@@ -932,6 +942,20 @@ async function reviewClip__impl(
   }
 }
 
+/** Fill in the page name of a clip in review whose author couldn't be read. */
+async function setClipHandle__impl(id: string, input: string) {
+  await requireAdmin();
+  const handle = await fillPageName(adminDb(), id, input);
+  await logAdminActionInternal({
+    actor: PANEL_ACTOR,
+    action: "clip.set_handle",
+    targetType: "clip",
+    targetId: id,
+    summary: `Set the page of a clip in review to ${handle}`,
+  });
+  revalidatePath("/admin/clips");
+}
+
 /**
  * Bulk review: approve or reject many clips at once. Only clips still in
  * pending_review are touched; anything already handled is skipped and
@@ -952,13 +976,19 @@ async function reviewClipsBulk__impl(
   const next = action === "approve" ? "tracking" : "not_tracking";
   const { data: clips, error: readError } = await db
     .from("clips")
-    .select("id, user_id, tracking_status, campaigns(name)")
+    .select("id, user_id, platform, account_handle, tracking_status, campaigns(name)")
     .in("id", cleanIds)
     .eq("tracking_status", "pending_review");
   if (readError) throw new Error(readError.message);
   const eligible = (clips ?? []) as any[];
   const skipped = cleanIds.length - eligible.length;
   if (eligible.length === 0) return { handled: 0, skipped };
+  if (action === "approve") {
+    const blocks = (await Promise.all(eligible.map((c) => approvalBlock(db, c)))).filter(Boolean);
+    if (blocks.length > 0) {
+      throw new Error(`None were approved: ${blocks.length} of the selected clips can't be approved yet. ${blocks[0]}`);
+    }
+  }
   const { data: me } = await db.from("profiles").select("id").eq("email", ADMIN_EMAIL).maybeSingle();
   const reviewer = (me as any)?.id ?? null;
   const { error } = await db
@@ -1101,7 +1131,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
     db.from("social_accounts").select("id, platform, handle, verified, follower_count").eq("user_id", id),
     db
       .from("clips")
-      .select("id, post_url, platform, account_handle, tracking_status, submitted_at, posted_at, review_note, campaign_id, campaigns!inner(name)")
+      .select("id, post_url, platform, account_handle, media_verified, tracking_status, submitted_at, posted_at, review_note, campaign_id, campaigns!inner(name)")
       .eq("user_id", id)
       .order("submitted_at", { ascending: false }),
     db
@@ -1134,6 +1164,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
       postUrl: r.post_url,
       platform: r.platform,
       handle: r.account_handle ?? "",
+      ownerVerified: r.media_verified === true,
       status: r.tracking_status,
       submittedAt: (r.submitted_at ?? "").slice(0, 16).replace("T", " "),
       postedAt: r.posted_at ?? null,
@@ -1702,6 +1733,10 @@ export async function rejectBrandRequest(...args: Parameters<typeof rejectBrandR
 
 export async function reviewClip(...args: Parameters<typeof reviewClip__impl>) {
   return attempt(() => reviewClip__impl(...args));
+}
+
+export async function setClipHandle(...args: Parameters<typeof setClipHandle__impl>) {
+  return attempt(() => setClipHandle__impl(...args));
 }
 
 export async function reviewClipsBulk(...args: Parameters<typeof reviewClipsBulk__impl>) {

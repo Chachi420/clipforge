@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button, Dialog, inputCls } from "./ui";
 import { uploadClips } from "@/lib/actions";
 import { call } from "@/lib/action-result";
+import { reviewPromise } from "@/lib/clip-status";
 
 export default function UploadClipDialog({
   campaignId, campaignName, onClose,
@@ -40,13 +41,10 @@ export default function UploadClipDialog({
       <Dialog title="Upload clips" subtitle={campaignName} onClose={finish}>
         <div className="rounded-card border border-status-success/25 bg-status-success/10 p-4 text-sm">
           <p className="font-semibold text-status-success">
-            {done.inserted} clip{done.inserted === 1 ? "" : "s"} uploaded.
+            {done.inserted} link{done.inserted === 1 ? "" : "s"} submitted.
           </p>
           {done.heldForReview > 0 && (
-            <p className="mt-1 text-ink-soft">
-              {done.heldForReview} {done.heldForReview === 1 ? "is" : "are"} awaiting admin approval. Views start
-              tracking once approved.
-            </p>
+            <p className="mt-1 text-ink-soft">{reviewPromise(done.heldForReview)}</p>
           )}
         </div>
         <div className="mt-5 flex justify-end">
@@ -66,7 +64,7 @@ export default function UploadClipDialog({
         aria-label="Clip URLs, one per line"
         className={inputCls}
       />
-      <p className="mt-2 text-xs text-ink-faint">Supports Instagram, YouTube and TikTok. You can also post with /submit in the Wondeed Discord.</p>
+      <p className="mt-2 text-xs text-ink-faint">Supports Instagram, YouTube and TikTok. We read the page name from each link, so there&apos;s no account to set up first. You can also post with /submit in the Wondeed Discord.</p>
       {error && (
         <p role="alert" className="mt-3 rounded-card border border-status-error/25 bg-status-error/10 px-3 py-2 text-sm text-status-error">
           {error}

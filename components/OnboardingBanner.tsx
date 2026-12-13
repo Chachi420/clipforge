@@ -7,14 +7,10 @@ import { Card } from "./ui";
 const STORAGE_KEY = "wondeed-onboarding-dismissed";
 
 export default function OnboardingBanner({
-  hasConnectedAccount,
-  hasVerifiedAccount,
   hasJoinedCampaign,
   hasClips,
   uploadHref,
 }: {
-  hasConnectedAccount: boolean;
-  hasVerifiedAccount: boolean;
   hasJoinedCampaign: boolean;
   hasClips: boolean;
   uploadHref: string;
@@ -34,18 +30,6 @@ export default function OnboardingBanner({
 
   const steps = [
     {
-      title: "Connect your accounts",
-      desc: "Link your TikTok, Instagram, or YouTube account.",
-      href: "/dashboard/accounts",
-      done: hasConnectedAccount,
-    },
-    {
-      title: "Verify with your bio code",
-      desc: "Add your unique code to your bio so we can confirm it's you.",
-      href: "/dashboard/accounts",
-      done: hasVerifiedAccount,
-    },
-    {
       title: "Pick a campaign",
       desc: "Browse campaigns and join one that fits your audience.",
       href: "/dashboard/campaigns",
@@ -53,7 +37,7 @@ export default function OnboardingBanner({
     },
     {
       title: "Submit your first clip",
-      desc: "Post a clip, then paste the link here.",
+      desc: "Post it on your page, then paste the link. We review it within 24 hours.",
       href: uploadHref,
       done: hasClips,
     },
@@ -65,7 +49,7 @@ export default function OnboardingBanner({
         <div>
           <h2 className="text-base font-semibold text-ink">Get started</h2>
           <p className="mt-1 text-sm text-ink-faint">
-            Four steps before your clips can start earning.
+            Two steps before your clips can start earning.
           </p>
         </div>
         <button

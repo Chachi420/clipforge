@@ -80,9 +80,9 @@ export const ELIGIBILITY_LABELS: Record<EligibilityType, string> = {
 };
 
 export const ELIGIBILITY_DESCRIPTIONS: Record<EligibilityType, string> = {
-  open: "Anyone with a verified account can join instantly.",
+  open: "Any clipper can join instantly.",
   followers: "Clippers need a verified account with at least X followers.",
-  engagement: "Clippers need a verified account averaging at least X views.",
+  engagement: "Clippers need approved clips averaging at least X views.",
   invite_only: "Only clippers you invite can join.",
 };
 
@@ -132,6 +132,8 @@ export interface Clip {
   engagementPct: number;
   payout: number;
   submittedAt: string;
+  /** Why the clip was flagged or not approved, for its own clipper. */
+  reviewNote?: string | null;
 }
 
 export interface PayoutCycle {
@@ -160,7 +162,11 @@ export interface SocialAccount {
   id: string;
   platform: Platform;
   handle: string;
+  /** Proven with the bio code (or by an admin): counts for follower rules. */
   verified: boolean;
+  /** An admin approved a clip from this page (lib/approved-accounts.ts). */
+  approved?: boolean;
+  /** Empty for a page that was never connected, only approved from a clip. */
   verificationCode: string;
   followerCount: number;
   verifiedAt: string | null;

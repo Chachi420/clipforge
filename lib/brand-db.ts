@@ -1,6 +1,7 @@
 // Brand-side data access. Mirrors lib/db.ts conventions: Supabase when
 // configured, honest empty/demo shapes otherwise. All functions are
 // brand-scoped — callers must pass a verified brandId.
+import { APPROVED_STATUSES } from "./clip-status";
 import { isLive } from "./db";
 import { parseResourceLinks } from "./resource-links";
 import { takeRateOf } from "./payout-math";
@@ -84,6 +85,7 @@ async function campaignAggs(
     .from("clips")
     .select("id, campaign_id, user_id, clip_metric_snapshots(views)")
     .in("campaign_id", campaignIds)
+    .in("tracking_status", APPROVED_STATUSES)
     // Embedded to-many selects have no guaranteed order: pin the latest
     // snapshot explicitly before reading [0].
     .order("scanned_at", { ascending: false, referencedTable: "clip_metric_snapshots" })
@@ -220,7 +222,8 @@ export async function getBrandKpis(brandId: string): Promise<BrandKpis> {
     const { data: clips, error: clipsError } = await supabase
       .from("clips")
       .select("id, campaign_id")
-      .in("campaign_id", ids);
+      .in("campaign_id", ids)
+      .in("tracking_status", APPROVED_STATUSES);
     if (clipsError) console.error("[brand-db] getBrandKpis clips failed:", brandId, clipsError.message);
     const clipIds = (clips ?? []).map((c: any) => c.id);
     const campaignByClip = new Map((clips ?? []).map((c: any) => [c.id, c.campaign_id]));
@@ -262,7 +265,7 @@ export async function getBrandKpis(brandId: string): Promise<BrandKpis> {
   };
 }
 
-/** Top clips for a campaign by latest verified views (brand-verified ownership). */
+/** Top approved clips for a campaign by latest verified views (brand-verified ownership). */
 export async function getCampaignClips(
   brandId: string,
   campaignId: string,
@@ -283,6 +286,7 @@ export async function getCampaignClips(
       "id, campaign_id, bounty_id, platform, post_url, account_handle, streamer_name, tracking_status, submitted_at, clip_metric_snapshots(views, likes, comments)"
     )
     .eq("campaign_id", campaignId)
+    .in("tracking_status", APPROVED_STATUSES)
     .order("submitted_at", { ascending: false })
     .limit(limit * 2)
     // Pin the latest snapshot explicitly: embedded to-many order is not guaranteed.
@@ -356,6 +360,7 @@ export async function getCampaignClippers(
     .from("clips")
     .select("user_id, clip_metric_snapshots(views)")
     .eq("campaign_id", campaignId)
+    .in("tracking_status", APPROVED_STATUSES)
     .order("scanned_at", { ascending: false, referencedTable: "clip_metric_snapshots" })
     .limit(1, { referencedTable: "clip_metric_snapshots" });
   if (error) console.error("[brand-db] getCampaignClippers failed:", campaignId, error.message);
@@ -432,7 +437,8 @@ export async function getViewsTimeseries(
   const { data: clips, error: clipsError } = await supabase
     .from("clips")
     .select("id")
-    .eq("campaign_id", campaignId);
+    .eq("campaign_id", campaignId)
+    .in("tracking_status", APPROVED_STATUSES);
   if (clipsError) console.error("[brand-db] getViewsTimeseries clips failed:", campaignId, clipsError.message);
   const clipIds = (clips ?? []).map((c: any) => c.id);
   if (clipIds.length === 0) return out;

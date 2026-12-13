@@ -121,7 +121,7 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
             Ready to put this into practice?
           </h2>
           <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-white/60">
-            Join free, verify an account, and post your first clip.
+            Join free, pick a campaign, and post your first clip.
           </p>
           <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link

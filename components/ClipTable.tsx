@@ -2,14 +2,17 @@
 import { safeHref } from "@/lib/safe-url";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { BadgeCheck, Search } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState, PlatformDot, inputCls } from "./ui";
 import { PLATFORM_LABELS, type Clip, type Platform, type TrackingStatus } from "@/lib/types";
+import { CLIP_STATUS, reviewPromise, reviewReason } from "@/lib/clip-status";
 import { formatCompact, formatMoney } from "@/lib/format";
 import { deleteClip } from "@/lib/actions";
 import { call } from "@/lib/action-result";
 
 const PAGE_SIZE = 20;
+// The post's page couldn't be read; the admin fills it in during review.
+const NO_HANDLE = "Page not read yet";
 const PLATFORMS: Platform[] = ["tiktok", "instagram", "youtube", "x"];
 
 const SORTS = [
@@ -19,13 +22,16 @@ const SORTS = [
 ] as const;
 type SortKey = (typeof SORTS)[number]["v"];
 
-const STATUS_META: Record<TrackingStatus, { label: string; tone: "success" | "warning" | "error" | "default" }> = {
-  tracking: { label: "Tracking", tone: "success" },
-  pending_review: { label: "Pending review", tone: "warning" },
-  not_tracking: { label: "Not tracking", tone: "default" },
-  flagged: { label: "Flagged", tone: "error" },
-};
-const STATUS_KEYS = Object.keys(STATUS_META) as TrackingStatus[];
+const STATUS_KEYS = Object.keys(CLIP_STATUS) as TrackingStatus[];
+
+function StatusBadge({ status }: { status: TrackingStatus }) {
+  return (
+    <Badge tone={CLIP_STATUS[status].tone}>
+      {status === "tracking" && <BadgeCheck size={12} className="mr-1" aria-hidden />}
+      {CLIP_STATUS[status].label}
+    </Badge>
+  );
+}
 
 function chip(active: boolean) {
   return `rounded-full px-3.5 py-2 text-sm font-medium ${
@@ -123,7 +129,7 @@ export function ClipTable({ clips }: { clips: Clip[] }) {
               {STATUS_KEYS.map((s) => (
                 <button key={s} type="button" onClick={() => toggleStatus(s)}
                   aria-pressed={statuses.includes(s)} className={chip(statuses.includes(s))}>
-                  {STATUS_META[s].label}
+                  {CLIP_STATUS[s].label}
                 </button>
               ))}
             </div>
@@ -163,14 +169,14 @@ export function ClipTable({ clips }: { clips: Clip[] }) {
                     <tr key={c.id} onClick={() => setOpenId(c.id)}
                       className="cursor-pointer border-b border-line/10 transition-colors duration-micro last:border-0 hover:bg-ink/[0.03]">
                       <td className="px-4 py-3">
-                        <Badge tone={STATUS_META[c.trackingStatus].tone}>{STATUS_META[c.trackingStatus].label}</Badge>
+                        <StatusBadge status={c.trackingStatus} />
                       </td>
                       <td className="px-4 py-3">
                         <span className="flex items-center gap-2 text-ink-soft">
                           <PlatformDot platform={c.platform} /> {PLATFORM_LABELS[c.platform]}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-ink-soft">{c.accountHandle}</td>
+                      <td className="px-4 py-3 text-ink-soft">{c.accountHandle || NO_HANDLE}</td>
                       <td className="tnum px-4 py-3 text-right font-semibold text-ink">{formatCompact(c.views)}</td>
                       <td className="tnum px-4 py-3 text-right text-ink-soft">{formatCompact(c.likes)}</td>
                       <td className="tnum px-4 py-3 text-right font-semibold text-ink">{formatMoney(c.payout)}</td>
@@ -191,9 +197,9 @@ export function ClipTable({ clips }: { clips: Clip[] }) {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-                        <PlatformDot platform={c.platform} /> {c.accountHandle}
+                        <PlatformDot platform={c.platform} /> {c.accountHandle || NO_HANDLE}
                       </span>
-                      <Badge tone={STATUS_META[c.trackingStatus].tone}>{STATUS_META[c.trackingStatus].label}</Badge>
+                      <StatusBadge status={c.trackingStatus} />
                     </div>
                     <div className="tnum mt-3 flex items-baseline justify-between">
                       <span className="text-sm text-ink-faint">{formatCompact(c.views)} views · {formatCompact(c.likes)} likes</span>
@@ -234,6 +240,9 @@ function ClipDetailDialog({ clip, onClose }: { clip: Clip; onClose: () => void }
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const router = useRouter();
+  // Same rule as deleteClip (lib/actions.ts): never a clip that has earned.
+  const canDelete = clip.trackingStatus === "pending_review" || clip.trackingStatus === "not_tracking";
+  const reason = reviewReason(clip.trackingStatus, clip.reviewNote);
 
   async function handleDelete() {
     if (!confirm("Delete this clip? Tracking will stop.")) return;
@@ -250,7 +259,7 @@ function ClipDetailDialog({ clip, onClose }: { clip: Clip; onClose: () => void }
   }
 
   return (
-    <Dialog title="Clip details" subtitle={`${PLATFORM_LABELS[clip.platform]} post · ${clip.accountHandle}`} onClose={onClose}>
+    <Dialog title="Clip details" subtitle={`${PLATFORM_LABELS[clip.platform]} post · ${clip.accountHandle || NO_HANDLE}`} onClose={onClose}>
       <div className="grid grid-cols-2 gap-3">
         {[
           ["Views", formatCompact(clip.views)], ["Likes", formatCompact(clip.likes)],
@@ -263,10 +272,25 @@ function ClipDetailDialog({ clip, onClose }: { clip: Clip; onClose: () => void }
         ))}
         <div className="col-span-2 rounded-card border border-line/10 p-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm text-ink-soft">Tracking status</span>
-            <Badge tone={STATUS_META[clip.trackingStatus].tone}>{STATUS_META[clip.trackingStatus].label}</Badge>
+            <span className="text-sm text-ink-soft">Status</span>
+            <StatusBadge status={clip.trackingStatus} />
           </div>
           <div className="tnum mt-2 text-xs text-ink-faint">Submitted {clip.submittedAt}</div>
+          {clip.trackingStatus === "pending_review" && (
+            <p className="mt-3 text-sm text-ink-soft">{reviewPromise(1)}</p>
+          )}
+          {reason && (
+            <div
+              className={`mt-3 rounded-card border px-3 py-2.5 text-sm ${
+                clip.trackingStatus === "flagged"
+                  ? "border-status-error/25 bg-status-error/10"
+                  : "border-line/10 bg-ink/[0.03]"
+              }`}
+            >
+              <p className={`font-semibold ${clip.trackingStatus === "flagged" ? "text-status-error" : "text-ink"}`}>{reason.title}</p>
+              <p className="mt-0.5 break-words text-ink-soft">{reason.body}</p>
+            </div>
+          )}
           {deleteError && (
             <p role="alert" className="mt-3 rounded-card border border-status-error/25 bg-status-error/10 px-3 py-2 text-sm text-status-error">
               {deleteError}
@@ -277,9 +301,11 @@ function ClipDetailDialog({ clip, onClose }: { clip: Clip; onClose: () => void }
               className="text-sm font-semibold text-ink-soft hover:text-ink hover:underline">
               Open post
             </a>
-            <Button variant="outline" onClick={handleDelete} disabled={deleting}>
-              {deleting ? "Deleting…" : "Delete clip"}
-            </Button>
+            {canDelete && (
+              <Button variant="outline" onClick={handleDelete} disabled={deleting}>
+                {deleting ? "Deleting…" : "Delete clip"}
+              </Button>
+            )}
           </div>
         </div>
       </div>

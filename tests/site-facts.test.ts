@@ -103,6 +103,23 @@ const FACTS: Fact[] = [
     },
   },
   {
+    name: "clips can be submitted without a verified account",
+    evidence: () => {
+      const src = read("lib/actions.ts");
+      // Behaviour is covered by tests/upload-without-verification.test.ts; this
+      // catches the old "no verified account, no upload" gate coming back.
+      assert.doesNotMatch(src, /(verified|mine)\.length === 0/);
+    },
+    contradicts: (line, next) => {
+      const text = `${line} ${next}`;
+      const hit =
+        /unverified\s+accounts?\s+(are|is|get)\s+rejected|only\s+(post|accepted)?\s*from\s+(your\s+)?verified|verified accounts only|(must|has to|have to)\s+(come|be)\s+from\s+(a|an|one of your)\s+(verified|Active)|no verified account, no earnings/i.exec(
+          text
+        );
+      return hit && hit.index < line.length ? "says clips need a verified account, but verifying is optional" : null;
+    },
+  },
+  {
     name: "payouts are on request (no monthly cycle)",
     evidence: () => {
       assert.match(read("lib/payout-actions.ts"), /export async function requestPayout\(/);

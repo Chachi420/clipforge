@@ -33,11 +33,11 @@ export function Badge({
     default: "bg-ink/[0.07] text-ink-soft",
     success: "bg-status-success/15 text-status-success",
     warning: "bg-status-warning/15 text-status-warning",
-    error: "bg-status-error/12 text-status-error",
+    error: "bg-status-error/15 text-status-error",
     // Legacy aliases — do not use in new code.
     green: "bg-status-success/15 text-status-success",
     amber: "bg-status-warning/15 text-status-warning",
-    red: "bg-status-error/12 text-status-error",
+    red: "bg-status-error/15 text-status-error",
     blue: "bg-ink/[0.07] text-ink-soft",
     electric: "bg-ink text-paper",
   };

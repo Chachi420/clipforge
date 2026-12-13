@@ -23,6 +23,7 @@ import {
   type AdminAction,
 } from "@/lib/admin-email";
 import { adminDb } from "@/lib/admin-db";
+import { approvalBlock, payoutBlock, type ClipPage } from "@/lib/clip-approval";
 import { alreadyOwnedMessage, isUniqueViolation, verifiedByAnotherUser } from "@/lib/account-ownership";
 import { announceCampaign, announceClipApproved } from "@/lib/discord/notify";
 import { insertNotificationInternal as insertNotification, logAdminActionInternal as logAdminAction } from "@/lib/admin-internal";
@@ -122,7 +123,7 @@ async function doClip(
 ): Promise<{ ok: boolean; message: string }> {
   const { data: clip } = await db
     .from("clips")
-    .select("id, user_id, tracking_status, post_url, campaigns(name)")
+    .select("id, user_id, platform, account_handle, tracking_status, post_url, campaigns(name)")
     .eq("id", id)
     .single();
   if (!clip) return { ok: false, message: "Clip not found. It may have been deleted." };
@@ -131,6 +132,10 @@ async function doClip(
       ok: true,
       message: `Already handled — this clip is now “${(clip as any).tracking_status}”. Nothing to do.`,
     };
+  if (action === "approve_clip") {
+    const block = await approvalBlock(db, clip as unknown as ClipPage);
+    if (block) return { ok: false, message: block };
+  }
   const now = new Date().toISOString();
   const reviewer = await adminUserId(db);
   const next = action === "approve_clip" ? "tracking" : "not_tracking";
@@ -204,7 +209,7 @@ async function doAccount(
       (acct as any).user_id,
       "account_verified",
       "Account verified",
-      `Your ${(acct as any).platform} account ${(acct as any).handle} is verified — you can now upload clips from it.`
+      `Your ${(acct as any).platform} account ${(acct as any).handle} is verified. Its followers count toward campaign requirements and bonus rates.`
     );
     return { ok: true, message: `Account ${(acct as any).handle} verified. The clipper has been notified.` };
   }
@@ -434,6 +439,8 @@ async function doMarkPaid(
   if (!row) return { ok: false, message: "Payout not found." };
   if ((row as any).status !== "pending")
     return { ok: true, message: `Already handled — this payout is “${(row as any).status}”.` };
+  const block = await payoutBlock(db, id);
+  if (block) return { ok: false, message: block };
   const amount = Number((row as any).estimated_amount ?? 0);
   const { data: marked, error } = await db
     .from("payouts")
@@ -501,7 +508,7 @@ async function actionSummary(
     if (action === "approve_clip" || action === "reject_clip") {
       const { data: clip } = await db
         .from("clips")
-        .select("post_url, platform, account_handle, tracking_status, campaigns(name)")
+        .select("post_url, platform, account_handle, media_verified, tracking_status, campaigns(name)")
         .eq("id", id)
         .single();
       if (!clip)
@@ -510,6 +517,7 @@ async function actionSummary(
         summary: actionTitle(action),
         details:
           `${(clip as any).platform ?? ""}${(clip as any).account_handle ? ` · ${(clip as any).account_handle}` : ""}` +
+          ` (page ownership ${(clip as any).media_verified ? "verified" : "not verified"})` +
           ` — campaign “${(clip as any).campaigns?.name ?? "—"}”. Clip: ${(clip as any).post_url ?? "—"}. ` +
           `Currently: ${(clip as any).tracking_status}.`,
         button,
