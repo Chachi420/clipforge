@@ -43,7 +43,7 @@ const STEPS = [
   {
     n: "02",
     title: "Connect your accounts",
-    body: "Link the TikTok, Instagram, or YouTube accounts you post from (each is verified once, with a code in your bio), then link Discord and join the Wondeed server. It's required before you post, and it's where new campaigns drop first.",
+    body: "Post from your own TikTok, Instagram, or YouTube accounts. Link Discord and join the Wondeed server. It's required before you post, and it's where new campaigns drop first.",
   },
   {
     n: "03",

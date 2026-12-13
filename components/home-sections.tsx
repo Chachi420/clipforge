@@ -320,11 +320,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do my social accounts get verified?",
-    a: "When you add an account, we give you a unique code to put in that account's bio. Our system checks the bio for the code before it goes Active. Only clips from your Active accounts earn.",
+    a: "You can submit clips without verifying first. We read the page from your link, and it's added to your accounts once our team approves the clip. To join campaigns with a follower minimum or earn bonus rates, verify the account with a unique code in its bio.",
   },
   {
     q: "Which platforms can I post clips to?",
-    a: "TikTok, Instagram Reels, and YouTube Shorts. X isn't available yet. Every clip link you submit has to come from one of your verified accounts — a link from anywhere else gets rejected.",
+    a: "TikTok, Instagram Reels, and YouTube Shorts. X isn't available yet. Submit clips you posted on your own accounts; our team checks every link.",
   },
   {
     q: "Can I join more than one campaign at a time?",

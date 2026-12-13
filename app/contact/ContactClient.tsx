@@ -10,7 +10,7 @@ const TOPICS = ["General", "Support", "Partnership", "Brand inquiry"] as const;
 const FAQS = [
   {
     q: "How do I become a clipper?",
-    a: "Sign in with Google, then add your social accounts under Dashboard → Accounts. Each account gets a unique verification code — put it in that account's bio so our checker can confirm it's yours. Once an account is verified as Active, you can join campaigns and submit clip links from it.",
+    a: "Sign in with Google, join a campaign and submit your clip links. We add the page you posted from to your Accounts once a clip is approved. You can also verify an account with a unique code in its bio; only campaigns with a follower minimum and bonus rates need that.",
   },
   {
     q: "How do brands start?",

@@ -86,8 +86,8 @@ export function note(content: string, components: any[] = []) {
 }
 
 export const STATUS_LABEL: Record<string, string> = {
-  pending_review: "⏳ Awaiting review",
-  tracking: "📈 Tracking",
-  not_tracking: "✖️ Not tracking",
+  pending_review: "⏳ In review",
+  tracking: "✅ Verified",
+  not_tracking: "✖️ Not approved",
   flagged: "🚩 Flagged",
 };

@@ -162,7 +162,7 @@ if (created.has(welcome.id)) {
         description:
           "Wondeed pays clippers for views. Everything on the website works here too:\n\n" +
           "**1.** Sign in to Wondeed **with Discord** (or link Discord in Settings) — you'll get the **Clipper** role.\n" +
-          "**2.** `/accounts connect` your Instagram / YouTube and verify it → **Verified Clipper**.\n" +
+          "**2.** Optional: `/accounts connect` your Instagram / YouTube and verify it → **Verified Clipper**.\n" +
           "**3.** `/campaigns` to join one, `/submit` your clip links.\n" +
           "**4.** `/clips` and `/earnings` to track views and payouts. Reviews and payouts arrive by DM.\n\n" +
           "You must be in this server to post clips on Wondeed.",

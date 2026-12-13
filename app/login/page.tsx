@@ -70,8 +70,8 @@ export default function LoginPage() {
         <h1 className="display mt-4 text-2xl">Sign in as a clipper</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           Sign in with Discord — it also gets you into the Wondeed server, where
-          campaigns, payouts and support live. Next: verify your accounts, pick a
-          campaign, post your first clip.
+          campaigns, payouts and support live. Next: pick a
+          campaign and post your first clip.
         </p>
         <div className="mt-8 space-y-3">
           <Button

@@ -4,6 +4,7 @@
 // authenticateApiKey resolved from brands.owner_id = key owner. Clipper data
 // is limited to display names, handles and performance, never emails or
 // payout details (same rule as the brand dashboard).
+import { APPROVED_STATUSES } from "../clip-status";
 import {
   CLIP_STATUSES, PLATFORMS, ToolInputError, check, dateArg, enumArg, latest, limitArg, num,
   type ToolContext, type ToolDef,
@@ -40,10 +41,14 @@ async function aggregates(ctx: ToolContext, campaigns: any[]) {
   const users = new Map<string, Set<string>>();
   for (const r of (data ?? []) as any[]) {
     const a = out.get(r.campaign_id) ?? { views: 0, clips: 0, clippers: 0, spend: 0, pendingReview: 0 };
+    if (r.tracking_status === "pending_review") a.pendingReview++;
+    if (!APPROVED_STATUSES.includes(r.tracking_status)) {
+      out.set(r.campaign_id, a);
+      continue;
+    }
     const v = latest(r).views;
     a.views += v;
     a.clips++;
-    if (r.tracking_status === "pending_review") a.pendingReview++;
     a.spend += (v / 100000) * (rate.get(r.campaign_id) ?? 0);
     out.set(r.campaign_id, a);
     const u = users.get(r.campaign_id) ?? new Set();
@@ -226,6 +231,7 @@ export const BRAND_TOOLS: ToolDef[] = [
       const { data, error } = await ctx.db.from("clips")
         .select("user_id, clip_metric_snapshots(views, scanned_at)")
         .eq("campaign_id", c.id)
+        .in("tracking_status", APPROVED_STATUSES)
         .order("scanned_at", { ascending: false, referencedTable: "clip_metric_snapshots" })
         .limit(1, { referencedTable: "clip_metric_snapshots" });
       check(error, "clips");

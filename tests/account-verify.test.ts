@@ -14,7 +14,7 @@ const STUBBED: Record<string, string[]> = {
   "next/navigation": ["redirect"],
   "./supabase/server": ["createClient"],
   "./supabase/service": ["createServiceClient"],
-  "./youtube": ["extractYouTubeVideoId", "resolveVideoOwner", "verifyYouTubeAccount"],
+  "./youtube": ["extractYouTubeVideoId", "resolveVideoOwner", "resolveChannelHandle", "verifyYouTubeAccount"],
   "./apify": ["fetchProfile"],
   "./admin-email": ["notifyAccountVerification"],
 };

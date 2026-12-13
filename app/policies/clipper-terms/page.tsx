@@ -25,12 +25,13 @@ export default function ClipperTermsPage() {
       </p>
 
       <h2 className={h2Cls}>2. Account verification</h2>
-      <p className={pCls}>Before you can submit clips, each social account must be verified:</p>
+      <p className={pCls}>You can submit clips without verifying an account first:</p>
       <ul className={listCls}>
-        <li>Adding an account issues a unique verification code — place it in that account&apos;s bio.</li>
-        <li>Our checker confirms the code is present in the bio.</li>
-        <li>Clip links are only accepted from your verified, Active accounts (Instagram, TikTok, YouTube).</li>
-        <li>Removing the code from your bio can return the account to unverified.</li>
+        <li>Only submit clips posted from accounts you own or run. We read the account from each link and check it before approving the clip.</li>
+        <li>Once we approve a clip, the account it came from is added to your Accounts.</li>
+        <li>Verifying an account is optional: place its unique code in that account&apos;s bio and our checker confirms it. Only verified accounts count for campaigns with a follower minimum and for bonus rates.</li>
+        <li>Posts from an account another clipper has verified are refused.</li>
+        <li>A flagged clip is not counted for pay. We show you the reason.</li>
       </ul>
 
       <h2 className={h2Cls}>3. Content rules</h2>

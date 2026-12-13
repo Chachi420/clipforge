@@ -62,7 +62,7 @@ export function notifyDiscordUser(userId: string, type: string, title: string, b
 // ── Admin review queue ────────────────────────────────────────
 
 export function adminReviewClips(
-  clips: { id: string; url: string; platform: string; handle: string; campaignName: string; clipperName: string }[]
+  clips: { id: string; url: string; platform: string; handle: string; ownerVerified: boolean; campaignName: string; clipperName: string }[]
 ) {
   for (const c of clips.slice(0, 10)) {
     postAdmin({
@@ -74,6 +74,7 @@ export function adminReviewClips(
             { name: "Clipper", value: c.clipperName, inline: true },
             { name: "Platform", value: c.platform, inline: true },
             { name: "Account", value: c.handle || "unknown (manual check)", inline: true },
+            { name: "Page ownership", value: c.ownerVerified ? "Verified" : "Not verified, check before approving", inline: true },
           ],
           color: COLOR.warn,
         }),

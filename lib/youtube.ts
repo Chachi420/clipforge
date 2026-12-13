@@ -54,6 +54,13 @@ export async function resolveVideoOwner(videoId: string): Promise<VideoOwner | n
   return { channelId: snippet.channelId, publishedAt: snippet.publishedAt ?? null };
 }
 
+/** A channel's handle as we store it ("@name", lowercase), or null if unreadable. */
+export async function resolveChannelHandle(channelId: string): Promise<string | null> {
+  const data = await yt("/channels", { part: "snippet", id: channelId });
+  const customUrl = data?.items?.[0]?.snippet?.customUrl;
+  return typeof customUrl === "string" && customUrl ? `@${customUrl.replace(/^@/, "").toLowerCase()}` : null;
+}
+
 /**
  * Verify a YouTube account: bio must contain the verification code.
  */

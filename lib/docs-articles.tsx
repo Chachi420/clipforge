@@ -83,8 +83,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             bounties.
           </li>
           <li>
-            <strong className={strong}>Accounts</strong> — your social accounts, verified
-            once via a code in your bio.
+            <strong className={strong}>Accounts</strong> — the pages you post from, added
+            when we approve a clip. Verifying one with a bio code is optional.
           </li>
           <li>
             <strong className={strong}>Clips</strong> — your submitted posts. Views are
@@ -99,8 +99,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <p className={p}>
           New here? Start with the <strong className={strong}>Quickstart</strong> guide
           to reach your first payout, then read{" "}
-          <strong className={strong}>Connecting &amp; verifying accounts</strong> — it&apos;s
-          the one step everything else depends on.
+          <strong className={strong}>Submit a clip</strong> to see how review works.
         </p>
       </>
     ),
@@ -109,11 +108,11 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "quickstart",
     section: "Getting Started",
     title: "Quickstart: first payout",
-    description: "How to get your first Wondeed payout: sign up, verify one social account, join a campaign, post and submit a clip, and add a payout method.",
+    description: "How to get your first Wondeed payout: sign up, join a campaign, post and submit a clip, and add a payout method.",
     body: (
       <>
         <p className={p}>
-          Five steps stand between you and your first payout. Most clippers complete the
+          Four steps stand between you and your first payout. Most clippers complete the
           setup in under half an hour; the posting is the ongoing work.
         </p>
         <ol className={ol}>
@@ -122,19 +121,13 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             page and sign in with your Google account. No fees, no application.
           </li>
           <li>
-            <strong className={strong}>Verify one social account.</strong> In the
-            dashboard, open Accounts, add the account you post from, and put the unique
-            verification code in its bio. Once the checker finds the code, the
-            account is marked Active. There is no follower minimum.
-          </li>
-          <li>
             <strong className={strong}>Join a campaign.</strong> Browse campaigns, check
             the rate per 100K views and the brief, and join one that fits your accounts.
           </li>
           <li>
             <strong className={strong}>Post and submit.</strong> Publish your clip, then
-            paste the post URL into Wondeed. Submissions must come from a verified,
-            Active account.
+            paste the post URL into Wondeed. Our team reviews and
+            verifies it within 24 hours. There is no account to verify first.
           </li>
           <li>
             <strong className={strong}>Add a payout method.</strong> In Payments, add
@@ -153,13 +146,15 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "connecting-verifying",
     section: "Accounts",
     title: "Connecting & verifying accounts",
-    description: "Verify a TikTok, Instagram or YouTube account on Wondeed by putting a unique code in your bio. There is no follower minimum.",
+    description: "Verifying a TikTok, Instagram or YouTube account on Wondeed is optional. How the bio code works and what a verified account unlocks.",
     body: (
       <>
         <p className={p}>
-          Before any clip you submit can earn, the account it was posted from must be
-          verified. Verification proves you actually control the account and that
-          it&apos;s a real, active presence — not a throwaway.
+          You can submit clips without verifying an account. We read the page from your
+          link, and once our team approves the clip, that page is added to your Accounts
+          as <strong className={strong}>Approved</strong>. Verifying goes one step further:
+          it proves you control the account, so its followers count for campaigns with a
+          follower minimum and for bonus rates.
         </p>
         <h2 className={h2}>How verification works</h2>
         <ol className={ol}>
@@ -180,14 +175,14 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           </li>
           <li>
             Once the code is found, the account status flips to{" "}
-            <strong className={strong}>Active</strong>. You can remove the code from your
+            <strong className={strong}>Verified</strong>. You can remove the code from your
             bio afterward, though leaving it is harmless.
           </li>
         </ol>
         <h2 className={h2}>Rules that matter</h2>
         <ul className={ul}>
           <li>Each verification code is unique to one account — don&apos;t reuse codes across accounts.</li>
-          <li>Every clip URL you submit must come from an Active account, or it&apos;s rejected automatically.</li>
+          <li>Once you verify an account, no other clipper can submit its posts.</li>
           <li>There is no follower minimum to verify an account. A campaign can set its own, shown before you join.</li>
           <li>You can connect multiple accounts across platforms; verify each one separately.</li>
         </ul>
@@ -215,8 +210,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           </li>
           <li>
             <strong className={strong}>Accepted platforms</strong> — only submit clips
-            posted on the listed platforms, from your verified accounts on those
-            platforms.
+            posted on the listed platforms, from your own accounts.
           </li>
           <li>
             <strong className={strong}>Minimum view threshold</strong> — a clip starts
@@ -246,7 +240,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     slug: "submit-a-clip",
     section: "Clips",
     title: "Submit a clip",
-    description: "How to submit a clip on Wondeed: post it from a verified account, paste the link within 24 hours, and wait for our team to approve it.",
+    description: "How to submit a clip on Wondeed: post it from your own account, paste the link within 24 hours, and wait for our team to approve it.",
     body: (
       <>
         <p className={p}>
@@ -255,26 +249,25 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         </p>
         <h2 className={h2}>The submission flow</h2>
         <ol className={ol}>
-          <li>Post your clip on the platform, from one of your verified accounts.</li>
+          <li>Post your clip on the platform, from an account you own or run.</li>
           <li>Submit it within 24 hours of posting. Older posts are held for review and don&apos;t earn until an admin approves them.</li>
           <li>Copy the post&apos;s URL (the share link from the app works).</li>
           <li>
             In the dashboard, open the campaign and paste the URL into the submit box.
           </li>
           <li>
-            Wondeed checks that the URL belongs to one of your{" "}
-            <strong className={strong}>Active, verified accounts</strong>. If it
-            doesn&apos;t, the submission is rejected — this is the most common reason
-            submissions fail.
+            Wondeed reads the page name from the post. Our team reviews and verifies the
+            link within 24 hours.
           </li>
           <li>
-            Accepted clips show up on your Clips page with an initial view count and a
-            tracking status.
+            The clip shows as <strong className={strong}>In review</strong> on your Clips
+            page, then <strong className={strong}>Verified</strong> once approved. If a clip
+            is flagged, open it to see the reason; flagged clips aren&apos;t counted for pay.
           </li>
         </ol>
         <h2 className={h2}>Avoiding rejections</h2>
         <ul className={ul}>
-          <li>Submit only from accounts showing as Active in your Accounts page.</li>
+          <li>Submit only posts from accounts you own or run.</li>
           <li>Match the campaign&apos;s accepted platforms — a TikTok URL won&apos;t count for a Reels-only campaign.</li>
           <li>Don&apos;t submit the same URL to two campaigns.</li>
           <li>Keep the post public. Deleted or privatized posts can&apos;t be verified and won&apos;t earn.</li>
@@ -333,16 +326,14 @@ export const DOCS_ARTICLES: DocsArticle[] = [
     body: (
       <>
         <p className={p}>
-          These rules apply to every campaign on Wondeed. Links from
-          unverified accounts are rejected automatically, and our team reviews every
-          clip before it can earn.
+          These rules apply to every campaign on Wondeed. Our team
+          reviews every clip before it can earn.
         </p>
         <h2 className={h2}>Your clips</h2>
         <ul className={ul}>
           <li>
-            Every clip URL you submit must come from one of your{" "}
-            <strong className={strong}>Active</strong> accounts, or it&apos;s
-            rejected automatically.
+            Every clip URL you submit must be posted from an account you own or run.
+            Posts from an account another clipper has verified are refused.
           </li>
           <li>
             Post the clip on the platform first, then paste the link. We read
@@ -366,8 +357,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             codes across accounts.
           </li>
           <li>
-            You can connect multiple accounts across platforms; verify each one
-            separately.
+            You can connect multiple accounts across platforms. Verifying them is
+            optional, and each one is verified separately.
           </li>
         </ul>
         <h2 className={h2}>Views and earnings</h2>

@@ -4,6 +4,7 @@
 import { cache } from "react";
 import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
+import { withApprovedPages } from "./approved-accounts";
 import { bestVerifiedFollowers, isHiddenFrom } from "./campaign-visibility";
 import * as mock from "./mock";
 import type {
@@ -274,7 +275,7 @@ export async function getUserClips(userId: string, campaignId?: string): Promise
   if (!useSupabase)
     return campaignId ? mock.clips.filter((c) => c.campaignId === campaignId) : mock.clips;
   const supabase = await sb();
-  let q = supabase.from("clips").select(CLIP_SELECT).eq("user_id", userId)
+  let q = supabase.from("clips").select(`${CLIP_SELECT}, review_note`).eq("user_id", userId)
     // Embedded to-many selects have no guaranteed order: pin the latest
     // snapshot explicitly so latestMetrics() reads [0] correctly.
     .order("scanned_at", { ascending: false, referencedTable: "clip_metric_snapshots" })
@@ -283,7 +284,7 @@ export async function getUserClips(userId: string, campaignId?: string): Promise
   if (campaignId) q = q.eq("campaign_id", campaignId);
   const { data, error } = await q;
   if (error) console.error("[db] getUserClips failed:", userId, error.message);
-  return (data ?? []).map(toClip);
+  return (data ?? []).map((r: any) => ({ ...toClip(r), reviewNote: r.review_note ?? null }));
 }
 
 // ---------- public profiles ----------
@@ -401,17 +402,34 @@ function maskIdentifier(id: string): string {
 
 // ---------- social accounts ----------
 
+/** The clipper's connected accounts plus pages approved from their clips. */
 export async function getUserSocialAccounts(userId: string): Promise<SocialAccount[]> {
-  if (!useSupabase) return mock.socialAccounts;
+  if (!useSupabase) return withApprovedPages(mock.socialAccounts, mock.clips.filter((c) => c.trackingStatus === "tracking"));
   const supabase = await sb();
-  const { data, error } = await supabase.from("social_accounts").select("*").eq("user_id", userId).order("connected_at");
+  const [{ data, error }, { data: approved, error: approvedError }] = await Promise.all([
+    supabase.from("social_accounts").select("*").eq("user_id", userId).order("connected_at"),
+    // ponytail: reads the newest 1,000 approved clips (the API's row limit);
+    // use a distinct-pages SQL function if a clipper ever outgrows that.
+    supabase
+      .from("clips")
+      .select("platform, account_handle")
+      .eq("user_id", userId)
+      .eq("tracking_status", "tracking")
+      .order("submitted_at", { ascending: false })
+      .limit(1000),
+  ]);
   if (error) console.error("[db] getUserSocialAccounts failed:", userId, error.message);
-  return (data ?? []).map((r: any) => ({
+  if (approvedError) console.error("[db] approved pages failed:", userId, approvedError.message);
+  const accounts = (data ?? []).map((r: any) => ({
     id: r.id, platform: r.platform, handle: r.handle, verified: r.verified,
     verificationCode: r.verification_code ?? "",
     followerCount: r.follower_count ?? 0,
     verifiedAt: r.verified_at,
   }));
+  return withApprovedPages(
+    accounts,
+    (approved ?? []).map((r: any) => ({ platform: r.platform, accountHandle: r.account_handle ?? "" }))
+  );
 }
 
 // ---------- teams ----------

@@ -204,7 +204,7 @@ async function doAccount(
       (acct as any).user_id,
       "account_verified",
       "Account verified",
-      `Your ${(acct as any).platform} account ${(acct as any).handle} is verified — you can now upload clips from it.`
+      `Your ${(acct as any).platform} account ${(acct as any).handle} is verified. Its followers count toward campaign requirements and bonus rates.`
     );
     return { ok: true, message: `Account ${(acct as any).handle} verified. The clipper has been notified.` };
   }

@@ -1,10 +1,10 @@
 "use client";
 import { safeHref } from "@/lib/safe-url";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, X, Flag, FlagOff, Search } from "lucide-react";
+import { BadgeCheck, Check, X, Flag, FlagOff, Search } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState, Field, PlatformDot } from "@/components/ui";
-import { reviewClip, reviewClipsBulk, type AdminClip } from "@/lib/admin-actions";
+import { reviewClip, reviewClipsBulk, setClipHandle, type AdminClip } from "@/lib/admin-actions";
 import { PLATFORM_LABELS } from "@/lib/types";
 import { formatCompact } from "@/lib/format";
 import { call } from "@/lib/action-result";
@@ -28,6 +28,48 @@ type ConfirmState =
   | { kind: "flag"; id: string }
   | { kind: "bulk-reject" }
   | null;
+
+/** Page name for a clip whose author couldn't be read from the post. */
+function PageNameForm({ clipId }: { clipId: string }) {
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await call(setClipHandle(clipId, value));
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the page name.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-1.5">
+      <div className="flex items-center gap-1.5">
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="@pagename"
+          aria-label="Page name, as shown on the post"
+          className="w-32 rounded-lg border border-line/20 bg-paper px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:border-ink/40 focus:outline-none"
+        />
+        <Button type="submit" variant="outline" disabled={saving || !value.trim()} className="!min-h-0 !px-3 !py-1.5 text-xs">
+          {saving ? "Saving…" : "Save"}
+        </Button>
+      </div>
+      <p className={`mt-1 max-w-[220px] text-xs ${error ? "text-status-error" : "text-ink-faint"}`} role={error ? "alert" : undefined}>
+        {error ?? "Account not found. Add it from the post."}
+      </p>
+    </form>
+  );
+}
 
 export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -130,7 +172,7 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
           : `Reject ${count} clip${count === 1 ? "" : "s"}`;
     const hint =
       confirming.kind === "flag"
-        ? "Flagging pauses earnings until you review it."
+        ? "A flagged clip isn't counted for pay until you unflag it."
         : "The clipper will see your reason.";
     const onConfirm = () => {
       const n = note.trim() || undefined;
@@ -140,12 +182,12 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
     };
     return (
       <Dialog title={title} subtitle={hint} onClose={() => { setConfirming(null); setNote(""); }}>
-        <Field label="Reason (shown to the clipper)">
+        <Field label={confirming.kind === "flag" ? "Reason (required, shown to the clipper)" : "Reason (shown to the clipper)"}>
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={3}
-            placeholder="Optional — helps the clipper fix it next time"
+            placeholder={confirming.kind === "flag" ? "What looks wrong with this clip?" : "Optional — helps the clipper fix it next time"}
             className="w-full rounded-lg border border-line/20 bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-ink/40 focus:outline-none"
           />
         </Field>
@@ -155,7 +197,7 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
           </Button>
           <Button
             onClick={onConfirm}
-            disabled={busy !== null || bulkBusy}
+            disabled={busy !== null || bulkBusy || (confirming.kind === "flag" && !note.trim())}
             className="!bg-status-error hover:!bg-status-error/90"
           >
             {confirming.kind === "flag" ? "Flag clip" : `Reject${isBulk ? ` ${count}` : ""}`}
@@ -265,7 +307,12 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
                         <PlatformDot platform={c.platform} />
                         {PLATFORM_LABELS[c.platform as keyof typeof PLATFORM_LABELS] ?? c.platform}
                         {c.handle ? ` · ${c.handle}` : ""}
+                        {c.ownerVerified && <BadgeCheck size={13} className="text-status-success" aria-label="Page ownership verified" />}
                       </div>
+                      {c.status === "pending_review" && !c.handle && <PageNameForm clipId={c.id} />}
+                      {c.status === "pending_review" && c.handle && !c.ownerVerified && (
+                        <div className="mt-0.5 text-xs text-ink-faint">Page ownership not verified</div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-ink">{c.clipperName}</div>
@@ -339,7 +386,7 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
         </Card>
       )}
       <p className="text-xs text-ink-faint">
-        Approving starts view tracking and earnings. Rejecting stops the clip permanently. Flagging pauses a live clip until you review it.
+        Approving starts view tracking and earnings. Rejecting stops the clip permanently. Flagging stops a clip counting for pay until you unflag it, and the clipper sees your reason. Approving also adds the page to the clipper&apos;s Accounts.
       </p>
       {confirmDialog()}
     </div>

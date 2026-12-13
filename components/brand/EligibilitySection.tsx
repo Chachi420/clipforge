@@ -114,7 +114,7 @@ export default function EligibilitySection({
       )}
 
       {value.type === "engagement" && (
-        <Field label="Minimum average views (on a verified account)">
+        <Field label="Minimum average views (across approved clips)">
           <input
             className={inputCls}
             type="number"

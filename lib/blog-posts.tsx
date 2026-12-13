@@ -54,10 +54,9 @@ export const BLOG_POSTS: BlogPost[] = [
             Google — it takes under a minute and there is no fee to join.
           </li>
           <li>
-            <strong className="text-ink">Verify your accounts.</strong> Add the social
-            accounts you post from (TikTok, Instagram, YouTube). Wondeed gives you a
-            unique verification code to put in each account&apos;s bio; a bot checks the
-            bio for the code. Once verified, the account shows as Active.
+            <strong className="text-ink">Link Discord.</strong> Connect your Discord
+            account and join the Wondeed server. It&apos;s required before you submit
+            clips, and new campaigns are posted there first.
           </li>
           <li>
             <strong className="text-ink">Join a campaign.</strong> Browse live campaigns
@@ -71,8 +70,8 @@ export const BLOG_POSTS: BlogPost[] = [
           </li>
           <li>
             <strong className="text-ink">Submit the URL.</strong> Paste the link to each
-            published post into Wondeed. It has to come from one of your Active,
-            verified accounts — links from unverified accounts are rejected automatically.
+            published post into Wondeed. We read the page name from the link, and
+            our team reviews it within 24 hours.
           </li>
           <li>
             <strong className="text-ink">Earn.</strong> Views are re-scanned
@@ -84,9 +83,8 @@ export const BLOG_POSTS: BlogPost[] = [
         <p className={p}>
           This is the part most people get wrong. You are paid per verified view, not per
           follower — a clip from a small account that the algorithm picks up can
-          out-earn a clip from a large one. The bio-code check exists so brands
-          know the account is real and active, not a throwaway; beyond that, it&apos;s
-          the clip&apos;s performance that matters, not your follower count.
+          out-earn a clip from a large one. Our team checks every clip and the page it
+          came from; beyond that, it&apos;s the clip&apos;s performance that matters, not your follower count.
         </p>
         <h2 className={h2}>Phone-only is completely fine</h2>
         <p className={p}>
@@ -97,7 +95,7 @@ export const BLOG_POSTS: BlogPost[] = [
         </p>
         <h2 className={h2}>What to do this week</h2>
         <ul className={ul}>
-          <li>Sign in and verify at least one account so it shows as Active.</li>
+          <li>Sign in and link your Discord account.</li>
           <li>Join one campaign and read its brief twice before filming.</li>
           <li>Post your first clip, submit the URL, and watch the view tracking page.</li>
           <li>Add a payout method (UPI, PayPal or crypto) now so nothing blocks your first payout.</li>
@@ -342,10 +340,10 @@ export const BLOG_POSTS: BlogPost[] = [
         </p>
         <h2 className={h2}>A starter checklist</h2>
         <ul className={ul}>
-          <li>Verify your TikTok account (code in bio) before posting for campaigns.</li>
+          <li>Verify your TikTok account (code in bio) if a campaign has a follower minimum.</li>
           <li>Read the campaign brief — allowed content, banned content, required hashtags or mentions.</li>
           <li>Film vertical, caption everything, hook in the first 2 seconds.</li>
-          <li>Post 1–3x daily, submit each URL from your verified account.</li>
+          <li>Post 1–3x daily, submit each URL within 24 hours of posting.</li>
           <li>Leave posts public until you&apos;ve been paid for their views.</li>
         </ul>
       </>
@@ -637,9 +635,8 @@ export const BLOG_POSTS: BlogPost[] = [
             Verified funds badge when its brand has deposited money with Wondeed.
           </li>
           <li>
-            <strong className="text-ink">Clippers prove they own their accounts.</strong> You
-            put a one-time code in your bio and a bot checks it. Clips from unverified
-            accounts are rejected.
+            <strong className="text-ink">Every clip is reviewed.</strong> Our team checks each
+            clip and the page it was posted from before it can earn.
           </li>
           <li>
             <strong className="text-ink">Views come from the platform.</strong> YouTube views
@@ -767,7 +764,7 @@ export const BLOG_POSTS: BlogPost[] = [
         </p>
         <h2 className={h2}>What you only pay for</h2>
         <ul className={ul}>
-          <li>Views on clips our team approved, from accounts the clipper verified.</li>
+          <li>Views on clips our team approved.</li>
           <li>Views read from the platform: YouTube&apos;s official API, or the public Instagram or TikTok post.</li>
           <li>Not bought or botted views: our team reviews every clip and every payout request and removes fake engagement.</li>
         </ul>

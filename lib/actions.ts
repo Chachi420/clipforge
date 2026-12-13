@@ -5,7 +5,7 @@ import { attempt } from "./action-result";
 import { detectPlatform } from "./clip-platform";
 import { classifyFreshness, freshnessRejection, parsePostedAt } from "./clip-freshness";
 import { mediaKey } from "./media-key";
-import { ALREADY_SUBMITTED, refuseAlreadySubmitted, sharedPostLookup } from "./clip-intake";
+import { ALREADY_SUBMITTED, refuseAlreadySubmitted, refuseOthersPage, sharedPostLookup } from "./clip-intake";
 import { revalidatePath } from "next/cache";
 import { waitUntil } from "@vercel/functions";
 import { redirect } from "next/navigation";
@@ -16,7 +16,7 @@ import { cleanHandle, ilikeExact } from "./handle";
 import { isUniqueViolation } from "./account-ownership";
 import { verifyPendingAccount, type PendingAccount, type VerifyResult } from "./verification";
 export type { VerifyResult } from "./verification";
-import { extractYouTubeVideoId, resolveVideoOwner } from "./youtube";
+import { extractYouTubeVideoId, resolveChannelHandle, resolveVideoOwner } from "./youtube";
 import { brandSpend } from "./brand-spend";
 
 async function authed() {
@@ -60,10 +60,11 @@ function makeVerificationCode(): string {
 const norm = (h: string) => h.replace(/^@/, "").toLowerCase();
 
 
-/** Submit clip URLs to a campaign. Every link must come from one of the
- *  user's verified accounts for that platform, and every clip waits in
- *  `pending_review` until an admin approves it (Wondeed model: approval
- *  for everything). Returns { inserted } or throws. */
+/** Submit clip URLs to a campaign. No verified account is needed: the page
+ *  name is read from each post, and every clip waits in `pending_review`
+ *  until an admin approves it. A post from one of the clipper's own verified
+ *  accounts is marked media_verified; one from a page another clipper has
+ *  verified is refused. Returns { inserted } or throws. */
 async function uploadClips__impl(campaignId: string, urls: string[]) {
   const { supabase, userId } = await authed();
   const clean = Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean))).slice(0, 25);
@@ -151,9 +152,6 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     .eq("user_id", userId)
     .eq("verified", true);
   const verified = accounts ?? [];
-  if (verified.length === 0) {
-    throw new Error("Connect and verify a social account first — clips must come from a verified account.");
-  }
   const byPlatform = (p: Platform) => verified.filter((a: any) => a.platform === p);
 
   type Prepared = { url: string; platform: Platform; mediaKey: string; verified: boolean; handle: string; status: string; postedAt: Date | null; stats?: { views: number | null; likes: number | null; comments: number | null } };
@@ -176,7 +174,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     prepared.push(p);
   };
   const postLookup = sharedPostLookup(clean);
-  await refuseAlreadySubmitted(svc, clean);
+  await refuseAlreadySubmitted(svc, clean, userId);
   for (const url of clean) {
     assertValidClipUrl(url);
     const platform = detectPlatform(url)!;
@@ -185,52 +183,38 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
       throw new Error("X tracking isn't live yet — upload from YouTube, Instagram or TikTok instead.");
     }
     const mine = byPlatform(platform);
-    if (mine.length === 0) {
-      throw new Error(
-        `No verified ${PLATFORM_LABELS[platform]} account. Verify one on the Accounts page before uploading ${PLATFORM_LABELS[platform]} links.`
-      );
-    }
     if (platform === "youtube") {
       const videoId = extractYouTubeVideoId(url);
       if (!videoId) throw new Error(`Could not parse this YouTube link: ${url}`);
       const owner = await resolveVideoOwner(videoId);
       const channelId = owner?.channelId ?? null;
       const postedAt = parsePostedAt(owner?.publishedAt);
-      if (!channelId) {
-        // API not configured or video unreadable — hold for review instead of guessing.
-        accept({ url, platform, handle: "", status: "pending_review", postedAt });
-      } else if (!mine.some((a: any) => a.platform_user_id === channelId)) {
-        // Manually-verified accounts have no platform_user_id — hold for admin
-        // review instead of rejecting (admin verifies channel ownership manually).
-        const manualAcct = mine.find((a: any) => a.platform === "youtube" && !a.platform_user_id);
-        if (manualAcct) {
-          accept({ url, platform, handle: (manualAcct as any).handle, status: "pending_review", postedAt });
-        } else {
-          throw new Error("This YouTube video is not from one of your verified channels.");
-        }
-      } else {
-        const acct = mine.find((a: any) => a.platform_user_id === channelId);
-        accept({ url, platform, handle: (acct as any).handle, status: "pending_review", postedAt }, true);
+      const own = channelId ? mine.find((a: any) => a.platform_user_id === channelId) : undefined;
+      if (own) {
+        accept({ url, platform, handle: (own as any).handle, status: "pending_review", postedAt }, true);
+        continue;
       }
+      // Null when the API isn't configured or the video is unreadable: the
+      // clip is held without a page name and the admin fills it in.
+      const handle = channelId ? await resolveChannelHandle(channelId) : null;
+      // An account verified by hand has no channel id, so match it by handle.
+      const ownByHandle = handle !== null && mine.some((a: any) => norm(a.handle) === norm(handle));
+      if (handle && !ownByHandle) await refuseOthersPage(svc, platform, handle, userId);
+      accept({ url, platform, handle: handle ?? "", status: "pending_review", postedAt }, ownByHandle);
     } else {
-      // Instagram / TikTok: resolve the post's author via Apify and bind it
-      // to one of the clipper's verified accounts. This is the authorship
-      // check — a clipper can't earn on someone else's viral post.
+      // Instagram / TikTok: read the post's author and first stats via Apify.
       const s = (await postLookup(platform)).get(url);
       const postedAt = parsePostedAt(s?.postedAt);
       const owner = s?.ownerUsername?.toLowerCase() ?? null;
       if (!owner) {
         // Couldn't read the author (private/deleted post, Apify failure —
-        // logged in lib/apify.ts): hold for manual review rather than guess.
+        // logged in lib/apify.ts): the admin fills in the page name.
         accept({ url, platform, handle: "", status: "pending_review", postedAt });
-      } else if (!mine.some((a: any) => norm(a.handle) === owner)) {
-        const label = PLATFORM_LABELS[platform];
-        throw new Error(
-          `This post is from @${owner}, which is not one of your verified ${label} accounts. Connect and verify @${owner} first, or upload from a verified account.`
-        );
       } else {
+        const own = mine.some((a: any) => norm(a.handle) === owner);
+        if (!own) await refuseOthersPage(svc, platform, `@${owner}`, userId);
         const stats = { views: s!.views, likes: s!.likes, comments: s!.comments };
-        accept({ url, platform, handle: `@${owner}`, status: "pending_review", postedAt, stats }, true);
+        accept({ url, platform, handle: `@${owner}`, status: "pending_review", postedAt, stats }, own);
       }
     }
   }
@@ -256,7 +240,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   const { data: inserted, error } = await svc
     .from("clips")
     .insert(rows)
-    .select("id, post_url, platform, account_handle");
+    .select("id, post_url, platform, account_handle, media_verified");
   // 23505 = the one-clip-per-post index (migration 031). The insert is one
   // statement, so none of this batch was saved.
   if (error?.code === "23505") {
@@ -329,6 +313,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
         url: c.post_url as string,
         platform: String(c.platform),
         handle: (c.account_handle as string) || "",
+        ownerVerified: c.media_verified === true,
         campaignName: (camp as any)?.name ?? "a campaign",
         clipperName: (prof as any)?.display_name ?? "A clipper",
       }))

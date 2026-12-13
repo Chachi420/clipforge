@@ -2,6 +2,8 @@
 
 
 import { attempt } from "./action-result";
+import { requireFlagReason } from "./clip-status";
+import { cleanHandle } from "./handle";
 import { isPostTaken, POST_TAKEN_MESSAGE } from "@/lib/duplicate-post";
 import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
@@ -13,7 +15,7 @@ import { insertNotificationInternal, logAdminActionInternal } from "./admin-inte
 import { revalidatePath } from "next/cache";
 import { getSessionUser } from "./auth";
 import { isAdminUser, ADMIN_EMAIL } from "./admin";
-import type { Bounty, Campaign, EligibilityType } from "./types";
+import type { Bounty, Campaign, EligibilityType, Platform } from "./types";
 import { brandSpend } from "./brand-spend";
 
 /** Actor label for panel actions — the gate guarantees this is the admin. */
@@ -97,7 +99,7 @@ async function approveAccount__impl(id: string, followerCount: number) {
       (acct as any).user_id,
       "account_verified",
       `${(acct as any)?.platform ?? "Social"} account verified`,
-      `${(acct as any)?.handle ?? ""} is now verified and can be used for uploads.`
+      `${(acct as any)?.handle ?? ""} is now verified. Its followers count toward campaign requirements and bonus rates.`
     );
   }
   revalidatePath("/admin/verifications");
@@ -754,6 +756,8 @@ export interface AdminClip {
   postUrl: string;
   platform: string;
   handle: string;
+  /** The clipper proved they own the page the post is from. */
+  ownerVerified: boolean;
   status: string;
   submittedAt: string;
   /** Platform publish time (ISO); null = not known (legacy clip, or the platform couldn't be read). */
@@ -791,7 +795,7 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
   let q = db
     .from("clips")
     .select(
-      "id, post_url, platform, account_handle, tracking_status, submitted_at, posted_at, review_note, user_id, campaign_id, profiles!clips_user_id_fkey!inner(display_name, email), campaigns!inner(name)"
+      "id, post_url, platform, account_handle, media_verified, tracking_status, submitted_at, posted_at, review_note, user_id, campaign_id, profiles!clips_user_id_fkey!inner(display_name, email), campaigns!inner(name)"
     )
     .order("submitted_at", { ascending: false })
     .limit(500);
@@ -804,6 +808,7 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
     postUrl: r.post_url,
     platform: r.platform,
     handle: r.account_handle ?? "",
+    ownerVerified: r.media_verified === true,
     status: r.tracking_status,
     submittedAt: (r.submitted_at ?? "").slice(0, 16).replace("T", " "),
     postedAt: r.posted_at ?? null,
@@ -888,9 +893,10 @@ async function reviewClip__impl(
     );
   } else if (action === "flag") {
     if (cur === "flagged") throw new Error("Clip is already flagged.");
+    const reason = requireFlagReason(note);
     const { error } = await db
       .from("clips")
-      .update({ tracking_status: "flagged", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote })
+      .update({ tracking_status: "flagged", reviewed_by: user.id, reviewed_at: now, review_note: reason })
       .eq("id", id);
     if (error) throw new Error(error.message);
     await logAdminActionInternal({
@@ -905,7 +911,7 @@ async function reviewClip__impl(
       (clip as any).user_id,
       "clip_flagged",
       "Clip flagged for review",
-      `Your clip for "${(clip as any).campaigns?.name ?? "the campaign"}" was flagged and is paused while we review it.`
+      `Your clip for "${(clip as any).campaigns?.name ?? "the campaign"}" was flagged and isn't counted for pay while we review it. Reason: ${reason}`
     );
   } else {
     if (cur !== "flagged") throw new Error("Only flagged clips can be unflagged.");
@@ -930,6 +936,35 @@ async function reviewClip__impl(
       `Your clip for "${(clip as any).campaigns?.name ?? "the campaign"}" passed review and is tracking views again.`
     );
   }
+}
+
+/** Fill in the page name of a clip in review whose author couldn't be read. */
+async function setClipHandle__impl(id: string, input: string) {
+  await requireAdmin();
+  const db = adminDb();
+  const { data } = await db
+    .from("clips")
+    .select("platform, user_id, account_handle, tracking_status")
+    .eq("id", id)
+    .single();
+  const clip = data as { platform: Platform; user_id: string; account_handle: string | null; tracking_status: string } | null;
+  if (!clip) throw new Error("Clip not found.");
+  // A name read from the platform is never overwritten by hand.
+  if (clip.account_handle || clip.tracking_status !== "pending_review") {
+    throw new Error("Only a clip in review with no page name can be filled in.");
+  }
+  const handle = cleanHandle(clip.platform, input);
+  if (await verifiedByAnotherUser(db, clip.platform, handle, clip.user_id)) throw new Error(alreadyOwnedMessage(handle));
+  const { error } = await db.from("clips").update({ account_handle: handle }).eq("id", id);
+  if (error) throw new Error(error.message);
+  await logAdminActionInternal({
+    actor: PANEL_ACTOR,
+    action: "clip.set_handle",
+    targetType: "clip",
+    targetId: id,
+    summary: `Set the page of a clip in review to ${handle}`,
+  });
+  revalidatePath("/admin/clips");
 }
 
 /**
@@ -1101,7 +1136,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
     db.from("social_accounts").select("id, platform, handle, verified, follower_count").eq("user_id", id),
     db
       .from("clips")
-      .select("id, post_url, platform, account_handle, tracking_status, submitted_at, posted_at, review_note, campaign_id, campaigns!inner(name)")
+      .select("id, post_url, platform, account_handle, media_verified, tracking_status, submitted_at, posted_at, review_note, campaign_id, campaigns!inner(name)")
       .eq("user_id", id)
       .order("submitted_at", { ascending: false }),
     db
@@ -1134,6 +1169,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
       postUrl: r.post_url,
       platform: r.platform,
       handle: r.account_handle ?? "",
+      ownerVerified: r.media_verified === true,
       status: r.tracking_status,
       submittedAt: (r.submitted_at ?? "").slice(0, 16).replace("T", " "),
       postedAt: r.posted_at ?? null,
@@ -1702,6 +1738,10 @@ export async function rejectBrandRequest(...args: Parameters<typeof rejectBrandR
 
 export async function reviewClip(...args: Parameters<typeof reviewClip__impl>) {
   return attempt(() => reviewClip__impl(...args));
+}
+
+export async function setClipHandle(...args: Parameters<typeof setClipHandle__impl>) {
+  return attempt(() => setClipHandle__impl(...args));
 }
 
 export async function reviewClipsBulk(...args: Parameters<typeof reviewClipsBulk__impl>) {

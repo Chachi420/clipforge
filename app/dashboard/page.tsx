@@ -9,8 +9,9 @@ import { loadOwed } from "@/lib/payout-owed";
 import { MIN_PAYOUT_USD } from "@/lib/payout-math";
 import { createServiceClient } from "@/lib/supabase/service";
 import { Badge, Button, Card, EmptyState, PlatformDot, Stat } from "@/components/ui";
-import { PLATFORM_LABELS, type TrackingStatus } from "@/lib/types";
-import { getCampaigns, getFundedBrandIds, getProfile, getUserClips, getUserPayouts, getUserPaymentMethods, getUserSocialAccounts, isLive } from "@/lib/db";
+import { PLATFORM_LABELS } from "@/lib/types";
+import { CLIP_STATUS } from "@/lib/clip-status";
+import { getCampaigns, getFundedBrandIds, getProfile, getUserClips, getUserPayouts, getUserPaymentMethods, isLive } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { isAdminUser } from "@/lib/admin";
 import { profile as mockProfile } from "@/lib/mock";
@@ -58,14 +59,13 @@ export default async function DashboardHome() {
 
   // The per-user reads don't depend on campaigns: start them now so they
   // run alongside the campaigns → funded-brands chain instead of after it.
-  const userDataPromise: Promise<[PayoutCycle[], Clip[], SocialAccount[], PaymentMethodRow[]]> = userId
+  const userDataPromise: Promise<[PayoutCycle[], Clip[], PaymentMethodRow[]]> = userId
     ? Promise.all([
         getUserPayouts(userId),
         getUserClips(userId),
-        getUserSocialAccounts(userId),
         getUserPaymentMethods(userId),
       ])
-    : Promise.resolve([[], [], [], []]);
+    : Promise.resolve([[], [], []]);
   // Don't leave a rejection unhandled if the campaigns chain throws first.
   userDataPromise.catch(() => {});
 
@@ -76,14 +76,13 @@ export default async function DashboardHome() {
     campaigns.map((c) => c.brandId).filter((b): b is string => Boolean(b))
   );
 
-  const [payouts, clips, accounts, methods] = await userDataPromise;
+  const [payouts, clips, methods] = await userDataPromise;
 
   const requested = payouts
     .filter((p) => p.status === "awaiting_mark_paid")
     .reduce((sum, p) => sum + p.estimatedAmount, 0);
 
-  const unverifiedAccounts = accounts.filter((a) => !a.verified);
-  const hasVerifiedAccount = accounts.some((a) => a.verified);
+  const flaggedClips = clips.filter((c) => c.trackingStatus === "flagged").length;
 
   const dateStr = new Date().toLocaleDateString("en-US", {
     weekday: "long",
@@ -96,10 +95,10 @@ export default async function DashboardHome() {
     joinedActive.length > 0 ? `/dashboard/campaigns/${joinedActive[0].slug}` : "/dashboard/campaigns";
 
   const attention = [
-    unverifiedAccounts.length > 0 && {
-      tone: "warning" as const,
-      text: `${pluralize(unverifiedAccounts.length, "social account needs", "social accounts need")} the bio code before your clips can count.`,
-      href: "/dashboard/accounts",
+    flaggedClips > 0 && {
+      tone: "error" as const,
+      text: `${pluralize(flaggedClips, "clip is", "clips are")} flagged and not counted for pay. See the reason in your clips.`,
+      href: "/dashboard/clips",
     },
     methods.length === 0 && {
       tone: "error" as const,
@@ -123,10 +122,8 @@ export default async function DashboardHome() {
     <>
       <Greeting name={name} dateStr={dateStr} />
       <div className="space-y-8 px-4 py-6 sm:px-8 sm:py-8">
-        {(!hasVerifiedAccount || clips.length === 0) && (
+        {clips.length === 0 && (
           <OnboardingBanner
-            hasConnectedAccount={accounts.length > 0}
-            hasVerifiedAccount={hasVerifiedAccount}
             hasJoinedCampaign={joinedActive.length > 0}
             hasClips={clips.length > 0}
             uploadHref={uploadHref}
@@ -226,18 +223,7 @@ export default async function DashboardHome() {
                 .sort((a, b) => b.views - a.views)
                 .slice(0, 5)
                 .map((clip) => {
-                  const tone: Record<TrackingStatus, "success" | "warning" | "error" | "default"> = {
-                    tracking: "success",
-                    pending_review: "warning",
-                    flagged: "error",
-                    not_tracking: "default",
-                  };
-                  const label: Record<TrackingStatus, string> = {
-                    tracking: "Tracking",
-                    pending_review: "Pending review",
-                    flagged: "Flagged",
-                    not_tracking: "Not tracking",
-                  };
+                  const status = CLIP_STATUS[clip.trackingStatus];
                   return (
                     <div key={clip.id} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-card bg-ink/[0.06]">
@@ -248,7 +234,7 @@ export default async function DashboardHome() {
                           <span className="truncate text-sm font-semibold text-ink">
                             {clip.accountHandle || PLATFORM_LABELS[clip.platform]}
                           </span>
-                          <Badge tone={tone[clip.trackingStatus]}>{label[clip.trackingStatus]}</Badge>
+                          <Badge tone={status.tone}>{status.label}</Badge>
                         </div>
                         <div className="tnum mt-0.5 text-xs text-ink-faint">
                           {formatCompact(clip.views)} views · {formatCompact(clip.likes)} likes
