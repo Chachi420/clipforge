@@ -6,6 +6,7 @@ import { DiscordLogo } from "@/components/DiscordLogo";
 import { recheckDiscordMembership } from "@/lib/actions";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 import { call } from "@/lib/action-result";
+import { explainDiscordLinkError } from "@/lib/auth-callback-error";
 
 /**
  * Discord link status + actions. Clippers must link Discord and be in the
@@ -26,12 +27,15 @@ export default function DiscordConnectCard({
   linkError?: string | null;
 }) {
   const [busy, setBusy] = useState<"link" | "check" | null>(null);
-  const [msg, setMsg] = useState<string | null>(linkError ? `Discord link failed: ${linkError}` : null);
+  const [msg, setMsg] = useState<string | null>(null);
+  // Why the last Link Discord failed: shown as an alert until the next try.
+  const [failure, setFailure] = useState<string | null>(linkError ? explainDiscordLinkError(linkError) : null);
   const router = useRouter();
 
   async function link() {
     setBusy("link");
     setMsg(null);
+    setFailure(null);
     // Loaded on click: this card renders on every dashboard page, and the
     // Supabase browser client is only needed to start the Discord link.
     const { createClient } = await import("@/lib/supabase/client");
@@ -88,6 +92,11 @@ export default function DiscordConnectCard({
                   : `Linked as ${username ?? "your Discord account"}. Join the Wondeed server to start posting.`
                 : `Linked as ${username ?? "your Discord account"} and in the Wondeed server. Use /submit, /clips and /earnings there.`}
           </p>
+          {failure && (
+            <p role="alert" className="mt-3 rounded-md border border-status-error/30 bg-status-error/10 px-3 py-2 text-sm text-ink">
+              {failure}
+            </p>
+          )}
           {msg && <p className="mt-2 text-sm text-ink-faint">{msg}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
