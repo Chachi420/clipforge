@@ -22,13 +22,13 @@ export default function CampaignCard({
   funded?: boolean;
   /** Public pages: no reward rate or budget; signed-in clippers see them in the dashboard. */
   hideMoney?: boolean;
-  /** Short, wide layout for the dashboard home. */
+  /** Fixed-width card for the dashboard home's scrolling row. */
   compact?: boolean;
   onOpen: (c: Campaign) => void;
 }) {
   const ended = isEnded(campaign);
   const joined = Boolean(campaign.isJoined) && !ended;
-  const cls = `group flex w-full flex-col overflow-hidden rounded-card border border-line/10 bg-surface text-left transition-[border-color,transform,box-shadow] duration-200 ease-out hover:border-ink/25 [@media(hover:hover)_and_(prefers-reduced-motion:no-preference)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-xl motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-[0.99] ${ended ? "opacity-75" : ""}`;
+  const cls = `group flex ${compact ? "w-[min(19.5rem,82vw)] shrink-0 snap-start" : "w-full"} flex-col overflow-hidden rounded-card border border-line/10 bg-surface text-left transition-[border-color,transform,box-shadow] duration-200 ease-out hover:border-ink/25 [@media(hover:hover)_and_(prefers-reduced-motion:no-preference)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-xl motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-[0.99] ${ended ? "opacity-75" : ""}`;
 
   const content = compact ? (
     <CompactBody campaign={campaign} funded={funded} joined={joined} ended={ended} />
@@ -111,22 +111,22 @@ function CompactBody({ campaign, funded, joined, ended }: { campaign: Campaign; 
   const live = campaign.status === "active" && !ended;
   return (
     <>
-      <div className="h-32 w-full overflow-hidden sm:h-44">
+      <div className="aspect-video w-full overflow-hidden">
         <CampaignCover campaign={campaign} className="transition-transform duration-500 group-hover:scale-[1.03]" />
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 px-4 pb-4 pt-3.5 sm:px-5">
-        <p className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
-          <span className={`inline-flex items-center gap-2 font-medium ${live ? "text-status-success" : "text-ink-soft"}`}>
+      <div className="flex flex-1 flex-col gap-1.5 px-4 pb-3.5 pt-3">
+        <p className="flex flex-wrap items-center justify-between gap-x-3 text-xs">
+          <span className={`inline-flex items-center gap-1.5 font-medium ${live ? "text-status-success" : "text-ink-soft"}`}>
             {live && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />}
             {statusLabel(campaign)}
             {funded && !ended && ", verified funds"}
           </span>
           <span className="text-ink-faint">{campaign.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}</span>
         </p>
-        <h3 className="line-clamp-2 text-lg font-bold text-ink">{campaign.name}</h3>
+        <h3 className="line-clamp-1 text-base font-bold text-ink">{campaign.name}</h3>
       </div>
-      <div className="flex items-center justify-between gap-4 border-t border-line/10 px-4 py-3.5 sm:px-5">
-        <dl className="flex gap-5 whitespace-nowrap sm:gap-6">
+      <div className="flex items-center justify-between gap-3 border-t border-line/10 px-4 py-3">
+        <dl className="flex gap-5 whitespace-nowrap">
           <div>
             <dt className="text-xs text-ink-faint">Reward rate</dt>
             <dd className="tnum text-sm font-bold text-ink">{rewardText(campaign, " / 100K views")}</dd>
@@ -137,8 +137,7 @@ function CompactBody({ campaign, funded, joined, ended }: { campaign: Campaign; 
           </div>
         </dl>
         <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-ink">
-          {joined ? "Open" : "View"}
-          <span className="-ml-0.5 hidden sm:inline md:hidden xl:inline">campaign</span> <ArrowUpRight size={15} aria-hidden />
+          {joined ? "Open" : "View"} <ArrowUpRight size={15} aria-hidden />
         </span>
       </div>
     </>

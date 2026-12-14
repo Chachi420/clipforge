@@ -19,6 +19,8 @@ const nextConfig = {
       { source: "/terms", destination: "/policies/terms-of-service", permanent: true },
       { source: "/privacy", destination: "/policies/privacy-policy", permanent: true },
       { source: "/clippers", destination: "/", permanent: true },
+      // Feedback became Support (Dec 2026).
+      { source: "/:area(dashboard|brand|admin)/feedback", destination: "/:area/support", permanent: true },
     ];
   },
   async headers() {

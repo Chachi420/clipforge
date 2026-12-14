@@ -12,7 +12,7 @@ import {
   Ellipsis,
   Home,
   LogOut,
-  MessageSquarePlus,
+  LifeBuoy,
   Settings,
 } from "lucide-react";
 import { signOutAction } from "@/lib/actions";
@@ -25,7 +25,7 @@ const NAV = [
   { href: "/dashboard/payments", label: "Payments", icon: CreditCard },
   // Hidden for now; the /dashboard/teams page still exists.
   // { href: "/dashboard/teams", label: "Teams", icon: Users },
-  { href: "/dashboard/feedback", label: "Feedback", icon: MessageSquarePlus },
+  { href: "/dashboard/support", label: "Support", icon: LifeBuoy },
 ];
 
 // Rarely needed, so folded under "More" (with Sign out).

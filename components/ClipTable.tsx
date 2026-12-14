@@ -1,6 +1,7 @@
 "use client";
 import { safeHref } from "@/lib/safe-url";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Search } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState, PlatformDot, inputCls } from "./ui";
@@ -303,6 +304,9 @@ function ClipDetailDialog({ clip, onClose }: { clip: Clip; onClose: () => void }
             >
               <p className={`font-semibold ${clip.trackingStatus === "flagged" ? "text-status-error" : "text-ink"}`}>{reason.title}</p>
               <p className="mt-0.5 break-words text-ink-soft">{reason.body}</p>
+              <Link href="/dashboard/support" prefetch={false} className="mt-1.5 inline-block font-semibold text-ink underline underline-offset-2">
+                Ask support
+              </Link>
             </div>
           )}
           {deleteError && (

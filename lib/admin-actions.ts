@@ -1572,9 +1572,9 @@ async function updateCampaignTakeRate__impl(id: string, takeRate: number) {
   revalidatePath("/brand", "layout");
 }
 
-// ── Feedback ─────────────────────────────────────────────────
+// ── Support ──────────────────────────────────────────────────
 
-/** Platform feedback for triage, newest first. Returns [] before migration 027. */
+/** Support requests for triage, newest first. Returns [] before migration 027. */
 export async function getAdminFeedback(statusFilter?: string): Promise<AdminFeedbackItem[]> {
   await requireAdmin();
   const db = adminDb();
@@ -1609,8 +1609,9 @@ export async function getAdminFeedback(statusFilter?: string): Promise<AdminFeed
   }));
 }
 
-/** Move feedback through new → planned → done / closed, with an optional
- *  note the user sees. Planned/done/closed notify the user. */
+/** Move a support request through received → in progress → resolved / closed,
+ *  or answer it as it is. The user is notified of every reply and of every
+ *  move except a reopen. */
 async function updateFeedback__impl(id: string, status: FeedbackStatus, note?: string) {
   await requireAdmin();
   if (!["new", "planned", "done", "closed"].includes(status)) throw new Error("Invalid status.");
@@ -1621,11 +1622,12 @@ async function updateFeedback__impl(id: string, status: FeedbackStatus, note?: s
     .eq("id", id)
     .maybeSingle();
   if (readError) throw new Error(readError.message);
-  if (!row) throw new Error("Feedback not found.");
+  if (!row) throw new Error("Support request not found.");
   const cleanNote = note?.trim().slice(0, 1000) || null;
   const { error } = await db
     .from("platform_feedback")
-    .update({ status, admin_note: cleanNote, reviewed_at: new Date().toISOString() })
+    // Moving a request on without a new reply keeps the last one.
+    .update({ status, ...(cleanNote && { admin_note: cleanNote }), reviewed_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw new Error(error.message);
   const snippet = String((row as any).message ?? "").slice(0, 80);
@@ -1634,26 +1636,25 @@ async function updateFeedback__impl(id: string, status: FeedbackStatus, note?: s
     action: "feedback.status",
     targetType: "feedback",
     targetId: id,
-    summary: `Marked feedback “${snippet}${snippet.length >= 80 ? "…" : ""}” as ${FEEDBACK_STATUS_LABELS[status]}`,
+    summary: `${status === (row as any).status ? "Replied to" : "Updated"} support request “${snippet}${snippet.length >= 80 ? "…" : ""}” (${FEEDBACK_STATUS_LABELS[status]})`,
     metadata: { from: (row as any).status, to: status, note: cleanNote },
   });
-  if ((row as any).user_id && status !== "new" && status !== (row as any).status) {
-    const title =
-      status === "planned"
-        ? "Your feedback is planned"
-        : status === "done"
-          ? "Your feedback shipped"
-          : "Update on your feedback";
+  const moved = status !== "new" && status !== (row as any).status;
+  if ((row as any).user_id && (cleanNote || moved)) {
+    let title = "Support replied to you";
+    if (moved && status === "planned") title = "We're working on your support request";
+    if (moved && status === "done") title = "Your support request is resolved";
+    if (moved && status === "closed") title = "Your support request is closed";
     await insertNotificationInternal(
       (row as any).user_id,
       "feedback_update",
       title,
-      cleanNote ?? `“${snippet}${snippet.length >= 80 ? "…" : ""}” is now ${FEEDBACK_STATUS_LABELS[status].toLowerCase()}. Thanks for helping improve Wondeed.`
+      cleanNote ?? `“${snippet}${snippet.length >= 80 ? "…" : ""}” is now ${FEEDBACK_STATUS_LABELS[status].toLowerCase()}. Open Support to read it.`
     );
   }
-  revalidatePath("/admin/feedback");
-  revalidatePath("/dashboard/feedback");
-  revalidatePath("/brand/feedback");
+  revalidatePath("/admin/support");
+  revalidatePath("/dashboard/support");
+  revalidatePath("/brand/support");
 }
 
 // ── Client-facing wrappers ──────────────────────────────────

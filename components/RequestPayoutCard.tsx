@@ -18,7 +18,7 @@ type Props = {
   destination: PayoutDestination;
 };
 
-const amountCls = "tnum text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl";
+const amountCls = "tnum text-2xl font-bold leading-tight tracking-tight text-ink sm:text-3xl";
 
 /** A clipper's money in one panel: what they have, what is on its way, and
  *  the one thing to do next. */
@@ -26,10 +26,10 @@ export default function RequestPayoutCard({ available, requested, destination }:
   const reached = available !== null && available >= MIN_PAYOUT_USD;
   const pct = Math.min(100, ((available ?? 0) / MIN_PAYOUT_USD) * 100);
   return (
-    <Card className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-5 p-4 sm:p-6 lg:grid-cols-[1.2fr_0.8fr_1.35fr] lg:items-center lg:gap-8">
+    <Card className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-4 p-4 sm:p-5 lg:grid-cols-[1.2fr_0.8fr_1.35fr] lg:items-center lg:gap-7">
       <div className="min-w-0">
         <p className="text-sm text-ink-soft">Available to request</p>
-        <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5">
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-2.5">
           <span className={amountCls}>{available === null ? "—" : formatMoneyExact(available)}</span>
           {available !== null && (
             <span className="text-sm text-ink-faint">
@@ -45,11 +45,11 @@ export default function RequestPayoutCard({ available, requested, destination }:
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(pct)}
-              className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink/15"
+              className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-ink/15"
             >
               <div className="h-full rounded-full bg-ink" style={{ width: `${pct}%` }} />
             </div>
-            <p className="mt-2.5 text-sm text-ink-faint">
+            <p className="mt-2 text-sm text-ink-faint">
               {reached
                 ? `You have passed the ${formatMoney(MIN_PAYOUT_USD)} minimum`
                 : available > 0
@@ -64,13 +64,13 @@ export default function RequestPayoutCard({ available, requested, destination }:
         <p className="text-sm text-ink-soft">
           Requested<span className="hidden sm:inline">, not yet paid</span>
         </p>
-        <p className={`${amountCls} mt-1.5`}>{requested === null ? "—" : formatMoneyExact(requested)}</p>
-        <p className="mt-2.5 text-sm text-ink-faint">
+        <p className={`${amountCls} mt-1`}>{requested === null ? "—" : formatMoneyExact(requested)}</p>
+        <p className="mt-2 text-sm text-ink-faint">
           {requested === null ? "Not available right now" : requested > 0 ? "Paid within 24 hours" : "No open requests"}
         </p>
       </div>
 
-      <div className="col-span-2 rounded-card border border-line/15 bg-ink/[0.05] p-4 sm:p-5 lg:col-span-1">
+      <div className="col-span-2 rounded-card border border-line/15 bg-ink/[0.05] p-4 lg:col-span-1">
         <NextStep available={available} requested={requested} destination={destination} />
       </div>
     </Card>
@@ -99,7 +99,7 @@ function Step({
           <p className="mt-0.5 break-words text-sm text-ink-soft">{body}</p>
         </div>
       </div>
-      {children && <div className="mt-4">{children}</div>}
+      {children && <div className="mt-3">{children}</div>}
     </>
   );
 }

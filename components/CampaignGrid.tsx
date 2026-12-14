@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import CampaignCard from "./CampaignCard";
+import ScrollRow from "./ScrollRow";
 import CampaignOverlay, { OVERLAY_TRANSITION_NAME } from "./CampaignOverlay";
 import { cardEl } from "./campaign-meta";
 import type { Campaign } from "@/lib/types";
@@ -17,7 +18,7 @@ type Props = {
   columns?: string;
   /** Public page: the overlay's join button links here (Discord). See CampaignOverlay. */
   joinHref?: string;
-  /** Short, wide cards (dashboard home). */
+  /** Dashboard home: one sideways-scrolling row of equal cards; ignores `columns`. */
   compact?: boolean;
 };
 
@@ -118,13 +119,12 @@ function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinH
   }, [open, pathname]);
 
   const funded = new Set(fundedBrandIds);
+  const cards = list.map((c) => (
+    <CampaignCard key={c.id} campaign={c} funded={funded.has(c.brandId ?? "")} hideMoney={Boolean(joinHref)} compact={compact} onOpen={handleOpen} />
+  ));
   return (
     <>
-      <div className={`grid gap-4 ${columns}`}>
-        {list.map((c) => (
-          <CampaignCard key={c.id} campaign={c} funded={funded.has(c.brandId ?? "")} hideMoney={Boolean(joinHref)} compact={compact} onOpen={handleOpen} />
-        ))}
-      </div>
+      {compact ? <ScrollRow>{cards}</ScrollRow> : <div className={`grid gap-4 ${columns}`}>{cards}</div>}
       {open && <CampaignOverlay key={open.slug} campaign={open} onClose={handleClose} onJoined={markJoined} joinHref={joinHref} />}
     </>
   );

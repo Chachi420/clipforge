@@ -16,7 +16,7 @@ import { isAdminUser } from "@/lib/admin";
 import { profile as mockProfile } from "@/lib/mock";
 import type { Clip, PayoutCycle } from "@/lib/types";
 
-const MAX_CAMPAIGNS = 4;
+const MAX_CAMPAIGNS = 12;
 const MAX_CLIPS = 5;
 
 /** Reads the view history to price the balance, so it streams in after the page. */
@@ -70,8 +70,8 @@ export default async function DashboardHome() {
   if (hasJoined) browseLabel = newCampaigns.length > 0 ? `Browse ${newCampaigns.length} more` : "Browse campaigns";
 
   let subtitle: ReactNode = today();
-  if (isNew) subtitle = "Join a campaign to start earning";
-  else if (!discordReady) subtitle = <DiscordNeeded linked={Boolean(profile.discordId)} />;
+  if (!discordReady) subtitle = <DiscordNeeded linked={Boolean(profile.discordId)} />;
+  else if (isNew) subtitle = "Join a campaign to start earning";
 
   return (
     <>
@@ -83,7 +83,7 @@ export default async function DashboardHome() {
           <UploadClipsButton campaigns={joinedActive.map((c) => ({ slug: c.slug, name: c.name }))} primary={discordReady} />
         }
       />
-      <div className="space-y-9 px-4 py-6 sm:px-8 sm:py-8">
+      <div className="space-y-8 px-4 py-6 sm:px-8 sm:py-8">
         {flaggedClips > 0 && (
           <Link
             href="/dashboard/clips"
@@ -104,7 +104,7 @@ export default async function DashboardHome() {
               <div
                 aria-busy="true"
                 aria-label="Working out your balance"
-                className="h-[22rem] animate-pulse rounded-card bg-ink/5 motion-reduce:animate-none lg:h-[13.5rem]"
+                className="h-[23.5rem] animate-pulse rounded-card bg-ink/5 motion-reduce:animate-none sm:h-[17rem] lg:h-[12.4rem]"
               />
             }
           >
@@ -120,7 +120,6 @@ export default async function DashboardHome() {
             <CampaignGrid
               campaigns={shownCampaigns}
               fundedBrandIds={[...fundedBrands]}
-              columns="md:grid-cols-2"
               compact
             />
           ) : (

@@ -2,7 +2,7 @@
 import BrandMark from "./BrandMark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, Clapperboard, CreditCard, Home, LogOut, MessageSquarePlus, Settings } from "lucide-react";
+import { Bot, Clapperboard, CreditCard, Home, LogOut, LifeBuoy, Settings } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import { signOutAction } from "@/lib/actions";
 
@@ -11,7 +11,7 @@ const NAV = [
   { href: "/brand/campaigns", label: "Campaigns", icon: Clapperboard },
   { href: "/brand/billing", label: "Billing", icon: CreditCard },
   { href: "/brand/agents", label: "AI agents", icon: Bot },
-  { href: "/brand/feedback", label: "Feedback", icon: MessageSquarePlus },
+  { href: "/brand/support", label: "Support", icon: LifeBuoy },
 ];
 
 /**

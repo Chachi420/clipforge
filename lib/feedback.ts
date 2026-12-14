@@ -1,19 +1,24 @@
-/** Shared feedback constants and types (plain module: server + client). */
+/**
+ * Support requests: shared constants and types (plain module: server + client).
+ * People see "Support"; the code and the platform_feedback table keep the name
+ * they were built with, and the stored category and status values are fixed by
+ * that table (migration 027), so only the labels changed.
+ */
 
 export type FeedbackCategory = "bug" | "feature" | "improvement" | "other";
 export type FeedbackStatus = "new" | "planned" | "done" | "closed";
 
 export const FEEDBACK_CATEGORIES: { value: FeedbackCategory; label: string; hint: string }[] = [
-  { value: "feature", label: "Feature request", hint: "Something new you'd like Wondeed to do" },
-  { value: "improvement", label: "Improvement", hint: "Make an existing part better or easier" },
-  { value: "bug", label: "Bug", hint: "Something is broken or behaves wrongly" },
-  { value: "other", label: "Other", hint: "Anything else on your mind" },
+  { value: "other", label: "Get help", hint: "Payments, clips, campaigns or your account" },
+  { value: "bug", label: "Report a problem", hint: "Something is broken or behaves wrongly" },
+  { value: "feature", label: "Suggest a feature", hint: "Something new you'd like Wondeed to do" },
+  { value: "improvement", label: "Suggest an improvement", hint: "Make an existing part better or easier" },
 ];
 
 export const FEEDBACK_STATUS_LABELS: Record<FeedbackStatus, string> = {
   new: "Received",
-  planned: "Planned",
-  done: "Shipped",
+  planned: "In progress",
+  done: "Resolved",
   closed: "Closed",
 };
 
