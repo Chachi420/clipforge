@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import WarmLink, { useWarmMenu } from "@/components/WarmLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bot, Clapperboard, CreditCard, Home, LogOut, Menu, LifeBuoy, Settings, X } from "lucide-react";
@@ -15,6 +15,9 @@ const NAV = [
   { href: "/brand/settings", label: "Settings", icon: Settings },
 ];
 
+// Loaded when the menu opens; the rest load on touch.
+const MOST_USED = ["/brand", "/brand/campaigns", "/brand/billing"];
+
 /**
  * Brand mobile chrome: slim top bar (logo + theme + hamburger) that opens
  * a full overlay drawer. Brief §9.5 — same drawer rules as the clipper app:
@@ -23,6 +26,7 @@ const NAV = [
 export default function BrandMobileNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  useWarmMenu(open, MOST_USED);
 
   useEffect(() => {
     setOpen(false);
@@ -43,14 +47,14 @@ export default function BrandMobileNav() {
     <>
       <div className="sticky top-0 z-40 border-b border-line/10 bg-paper lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
-          <Link href="/brand" className="flex items-center gap-2" aria-label="Wondeed brand home">
+          <WarmLink href="/brand" className="flex items-center gap-2" aria-label="Wondeed brand home">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-sm font-black text-paper">
               C
             </span>
             <span className="text-sm font-bold tracking-tight text-ink">
               WONDEED <span className="micro-label ml-1">Brand</span>
             </span>
-          </Link>
+          </WarmLink>
           <div className="flex items-center gap-1">
             <ThemeToggle />
             <button
@@ -85,7 +89,7 @@ export default function BrandMobileNav() {
               {NAV.map(({ href, label, icon: Icon }) => {
                 const active = href === "/brand" ? pathname === href : pathname.startsWith(href);
                 return (
-                  <Link
+                  <WarmLink
                     key={href}
                     href={href}
                     aria-current={active ? "page" : undefined}
@@ -97,7 +101,7 @@ export default function BrandMobileNav() {
                   >
                     <Icon size={20} aria-hidden />
                     {label}
-                  </Link>
+                  </WarmLink>
                 );
               })}
             </nav>

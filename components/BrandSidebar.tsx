@@ -1,6 +1,6 @@
 "use client";
 import BrandMark from "./BrandMark";
-import Link from "next/link";
+import WarmLink from "@/components/WarmLink";
 import { usePathname } from "next/navigation";
 import { Bot, Clapperboard, CreditCard, Home, LogOut, LifeBuoy, Settings } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
@@ -27,7 +27,7 @@ export default function BrandSidebar({
   const pathname = usePathname();
   return (
     <aside className="flex h-screen w-60 shrink-0 flex-col border-r border-line/10 bg-paper px-3 py-6">
-      <Link href="/brand" className="mb-8 flex items-center gap-2.5 px-2">
+      <WarmLink href="/brand" className="mb-8 flex items-center gap-2.5 px-2">
         <BrandMark name={brand.name} src={brand.logoUrl} className="h-9 w-9 rounded-lg text-base" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-bold tracking-tight text-ink">
@@ -35,13 +35,13 @@ export default function BrandSidebar({
           </span>
           <span className="micro-label">Brand</span>
         </span>
-      </Link>
+      </WarmLink>
 
       <nav className="flex-1 space-y-1" aria-label="Brand">
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = href === "/brand" ? pathname === href : pathname.startsWith(href);
           return (
-            <Link
+            <WarmLink
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
@@ -53,13 +53,13 @@ export default function BrandSidebar({
             >
               <Icon size={18} aria-hidden />
               {label}
-            </Link>
+            </WarmLink>
           );
         })}
       </nav>
 
       <div className="space-y-1 border-t border-line/10 pt-3">
-        <Link
+        <WarmLink
           href="/brand/settings"
           aria-current={pathname === "/brand/settings" ? "page" : undefined}
           className={`flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
@@ -70,7 +70,7 @@ export default function BrandSidebar({
         >
           <Settings size={18} aria-hidden />
           Settings
-        </Link>
+        </WarmLink>
         <form action={signOutAction}>
           <button
             type="submit"

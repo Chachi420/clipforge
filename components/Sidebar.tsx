@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import Link from "next/link";
+import WarmLink, { useWarmMenu } from "@/components/WarmLink";
 import { usePathname } from "next/navigation";
 import {
   Bot,
@@ -28,19 +28,14 @@ const NAV = [
   { href: "/dashboard/support", label: "Support", icon: LifeBuoy },
 ];
 
+// Loaded when the phone menu opens; the rest load on touch.
+const MOST_USED = ["/dashboard/campaigns", "/dashboard/clips", "/dashboard/payments"];
+
 // Rarely needed, so folded under "More" (with Sign out).
 const MORE = [
   { href: "/dashboard/agents", label: "AI agents", icon: Bot },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
-
-// Next prefetches every <Link> in the viewport, and each prefetch is a
-// server render (layout auth + profile queries). With 9 nav links that is a
-// burst of requests on every page load and again when the 60s cache expires.
-// Only the hrefs in this set keep Next's default (auto) prefetch; every other
-// nav link fetches on click.
-// TODO(human): pick the nav targets worth prefetching.
-const PREFETCHED = new Set<string>([]);
 
 export type SidebarProfile = {
   displayName: string;
@@ -68,9 +63,8 @@ function NavItem({
   const active = isActive(pathname, href);
   return (
     <li data-tour={href === "/dashboard/clips" ? "clips" : undefined}>
-      <Link
+      <WarmLink
         href={href}
-        prefetch={PREFETCHED.has(href) ? undefined : false}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
         className={`${itemCls} ${active ? "bg-ink/[0.07] text-ink" : "text-ink-soft hover:bg-ink/5 hover:text-ink"}`}
@@ -82,7 +76,7 @@ function NavItem({
             {tag}
           </span>
         )}
-      </Link>
+      </WarmLink>
     </li>
   );
 }
@@ -101,6 +95,8 @@ export function SidebarNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  // Only the phone menu passes onNavigate, and it is only there while open.
+  useWarmMenu(Boolean(onNavigate), MOST_USED);
   const initial = (profile.displayName || "C").slice(0, 1).toUpperCase();
   // Fall back to the initial if the provider's avatar URL is missing or broken.
   // Remember which URL failed, so a new avatar URL gets a fresh try.
@@ -118,9 +114,8 @@ export function SidebarNav({
   return (
     <div className="flex h-full flex-col">
       {/* Profile block — top, links to settings */}
-      <Link
+      <WarmLink
         href="/dashboard/settings"
-        prefetch={false}
         onClick={onNavigate}
         className="flex min-h-[44px] items-center gap-3 px-4 py-4"
       >
@@ -149,7 +144,7 @@ export function SidebarNav({
           </span>
           <span className="block text-xs text-ink-faint">Clipper account</span>
         </span>
-      </Link>
+      </WarmLink>
 
       <div className="mx-4 border-t border-line/10" aria-hidden />
 

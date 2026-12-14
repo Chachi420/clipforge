@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Card } from "@/components/ui";
@@ -36,7 +36,13 @@ function nextPath(): string | null {
  */
 export default function LoginPage() {
   const [loading, setLoading] = useState<AuthProvider | null>(null);
+  const [failed, setFailed] = useState(false);
   const router = useRouter();
+
+  // Fetch the sign-in code once the page is up, so a click doesn't wait for it.
+  useEffect(() => {
+    if (isLive) createClient().catch(() => {});
+  }, []);
 
   async function signIn(provider: AuthProvider) {
     if (!isLive) {
@@ -45,20 +51,29 @@ export default function LoginPage() {
       return;
     }
     setLoading(provider);
+    setFailed(false);
     const next = nextPath();
     const nextQs = next ? `next=${encodeURIComponent(next)}` : "";
-    const supabase = createClient();
-    await supabase.auth.signInWithOAuth({
-      provider,
-      options:
-        provider === "discord"
-          ? {
-              // guilds.join: Wondeed adds you to its Discord server on sign-in.
-              redirectTo: `${window.location.origin}/auth/callback?via=discord${nextQs ? "&" + nextQs : ""}`,
-              scopes: "identify email guilds.join",
-            }
-          : { redirectTo: `${window.location.origin}/auth/callback${nextQs ? "?" + nextQs : ""}` },
-    });
+    try {
+      const supabase = await createClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options:
+          provider === "discord"
+            ? {
+                // guilds.join: Wondeed adds you to its Discord server on sign-in.
+                redirectTo: `${window.location.origin}/auth/callback?via=discord${nextQs ? "&" + nextQs : ""}`,
+                scopes: "identify email guilds.join",
+              }
+            : { redirectTo: `${window.location.origin}/auth/callback${nextQs ? "?" + nextQs : ""}` },
+      });
+      if (error) throw error;
+      // No error: the browser is on its way, so the button stays busy.
+    } catch (e) {
+      console.error("[login] sign-in failed to start:", e);
+      setFailed(true);
+      setLoading(null);
+    }
   }
 
   return (
@@ -91,6 +106,11 @@ export default function LoginPage() {
           Settings before posting clips.
         </p>
         <AuthErrorNote />
+        {failed && (
+          <p role="alert" className="mt-4 text-sm text-status-error">
+            Couldn&apos;t start the sign-in. Check your connection and try again.
+          </p>
+        )}
         {!isLive && (
           <p className="mt-4 rounded-md border border-status-warning/25 bg-status-warning/10 px-3 py-2 text-xs text-ink-soft">
             Demo mode: Supabase isn&apos;t configured, so this signs you into a demo dashboard.

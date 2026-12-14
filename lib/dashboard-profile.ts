@@ -1,11 +1,13 @@
 import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
-import { getProfile, isLive } from "./db";
+import { getProfileRow, isLive } from "./db";
 import { profile as demo } from "./mock";
 
 export type DashboardProfile = {
   displayName: string;
   avatarUrl: string;
+  /** Null when the profile couldn't be read. */
+  role: string | null;
   discord: { linked: boolean; inGuild: boolean };
 };
 
@@ -19,11 +21,12 @@ export type DashboardProfile = {
  * button, and uploading still checks (lib/discord/link.ts ensureCanPost).
  */
 export const getDashboardProfile = cache(async (user: User | null): Promise<DashboardProfile> => {
-  const p = isLive() ? user && (await getProfile(user.id)) : demo;
+  const p = isLive() ? user && (await getProfileRow(user.id)) : demo;
   if (p) {
     return {
       displayName: p.displayName,
       avatarUrl: p.avatarUrl,
+      role: p.role,
       discord: { linked: Boolean(p.discordId), inGuild: Boolean(p.discordInGuild) },
     };
   }
@@ -31,6 +34,7 @@ export const getDashboardProfile = cache(async (user: User | null): Promise<Dash
   return {
     displayName: meta.full_name || meta.name || (user?.email ?? "Clipper").split("@")[0],
     avatarUrl: meta.avatar_url ?? "",
+    role: null,
     discord: { linked: true, inGuild: true },
   };
 });

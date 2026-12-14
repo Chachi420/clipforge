@@ -116,16 +116,14 @@ async function loadCampaigns(userId?: string): Promise<{ campaigns: Campaign[]; 
   if (!useSupabase) return { campaigns: mock.campaigns, complete: true };
   const supabase = await sb();
   // Pending (unapproved) briefs must not appear in the public explorer.
-  const { data, error } = await supabase.from("campaigns").select("*").neq("status", "pending").order("created_at", { ascending: false });
+  const [{ data, error }, members] = await Promise.all([
+    supabase.from("campaigns").select("*").neq("status", "pending").order("created_at", { ascending: false }),
+    userId ? supabase.from("campaign_members").select("campaign_id").eq("user_id", userId) : null,
+  ]);
   if (error) console.error("[db] getCampaigns failed:", error.message);
-  let complete = !error;
-  let joined: Set<string> | undefined;
-  if (userId) {
-    const { data: m, error: joinedError } = await supabase.from("campaign_members").select("campaign_id").eq("user_id", userId);
-    if (joinedError) console.error("[db] joined campaigns failed:", userId, joinedError.message);
-    complete &&= !joinedError;
-    joined = new Set((m ?? []).map((r: any) => r.campaign_id));
-  }
+  if (members?.error) console.error("[db] joined campaigns failed:", userId, members.error.message);
+  const complete = !error && !members?.error;
+  const joined = members ? new Set<string>((members.data ?? []).map((r: any) => r.campaign_id)) : undefined;
   const campaigns = (data ?? []).map((r) => toCampaign(r, joined));
   // Skip the follower read unless some campaign this clipper hasn't joined uses the rule.
   if (!userId || !campaigns.some((c) => c.visibilityMinFollowers && !c.isJoined)) return { campaigns, complete };
@@ -214,7 +212,7 @@ export interface ClipActivity {
   avgClipsPerDay: number;
 }
 
-export async function getClipActivity(userId: string): Promise<ClipActivity> {
+export const getClipActivity = cache(async (userId: string): Promise<ClipActivity> => {
   const empty: ClipActivity = {
     counts: Array(ACTIVITY_DAYS).fill(0),
     activeDays: 0,
@@ -254,25 +252,34 @@ export async function getClipActivity(userId: string): Promise<ClipActivity> {
   const total = counts.reduce((a, b) => a + b, 0);
   const avgClipsPerDay = activeDays ? Math.round((total / activeDays) * 10) / 10 : 0;
   return { counts, activeDays, avgClipsPerDay };
-}
+});
 
 // ---------- profile ----------
 
-/** Cached per request: the dashboard layout and home page both need it. */
+/** The profile row alone (its clip numbers are 0). Cached per request: the
+ *  dashboard layout and the home page both need it. */
+export const getProfileRow = cache(async (userId: string): Promise<ClipperProfile | null> => {
+  if (!useSupabase) return mock.profile;
+  const supabase = await sb();
+  const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
+  if (error) console.error("[db] getProfile failed:", userId, error.message);
+  return data && toProfile(data);
+});
+
+/** The profile with its clip numbers, which read every clip: Settings and Discord only. */
 export const getProfile = cache(async (userId: string): Promise<ClipperProfile | null> => {
   if (!useSupabase) return mock.profile;
   const supabase = await sb();
   // Three independent reads: run them together, not one after another.
-  const [{ data, error }, { count, error: countError }, activity] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", userId).single(),
+  const [profile, { count, error: countError }, activity] = await Promise.all([
+    getProfileRow(userId),
     supabase.from("clips").select("id", { count: "exact", head: true }).eq("user_id", userId),
     getClipActivity(userId),
   ]);
-  if (error) console.error("[db] getProfile failed:", userId, error.message);
-  if (!data) return null;
+  if (!profile) return null;
   if (countError) console.error("[db] getProfile clip count failed:", userId, countError.message);
   return {
-    ...toProfile(data),
+    ...profile,
     clipsSubmitted: count ?? 0,
     activeDays: activity.activeDays,
     avgClipsPerDay: activity.avgClipsPerDay,

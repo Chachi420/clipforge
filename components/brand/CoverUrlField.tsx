@@ -34,7 +34,7 @@ export default function CoverUrlField({
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return setError("Uploads need Supabase. Paste an image link instead.");
     setUploading(true);
     try {
-      const supabase = createClient();
+      const supabase = await createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();

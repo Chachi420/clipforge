@@ -10,7 +10,6 @@ import Ambient from "@/components/glass/Ambient";
 const display = Fraunces({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
   variable: "--font-display",
 });
 

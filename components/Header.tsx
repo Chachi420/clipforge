@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Bell, Menu } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
+import WarmLink from "./WarmLink";
 import { DiscordLogo } from "./DiscordLogo";
 import { useDashboardMenu } from "./DashboardChrome";
 import { useDiscordLink, type DiscordState } from "./useDiscordLink";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
-import { getUnreadNotificationCount } from "@/app/dashboard/notifications/actions";
 
 const orbCls =
   "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line/15 text-ink transition-colors hover:bg-ink/5";
@@ -110,34 +109,19 @@ function DiscordButton({ linked }: DiscordState) {
 
 /** Bell linking to the notifications inbox, with an unread-count badge. */
 function NotificationBell() {
-  const [unread, setUnread] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    getUnreadNotificationCount()
-      .then((n) => {
-        if (!cancelled) setUnread(n);
-      })
-      .catch(() => {
-        if (!cancelled) setUnread(0);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+  const { unread } = useDashboardMenu();
   return (
-    <Link
+    <WarmLink
       href="/dashboard/notifications"
       aria-label={unread ? `${unread} unread notification${unread === 1 ? "" : "s"}` : "Notifications"}
       className={orbCls}
     >
       <Bell size={18} aria-hidden />
-      {unread != null && unread > 0 && (
+      {unread !== null && unread > 0 && (
         <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-xs font-bold leading-none text-paper sm:text-[10px]">
           {unread > 99 ? "99+" : unread}
         </span>
       )}
-    </Link>
+    </WarmLink>
   );
 }

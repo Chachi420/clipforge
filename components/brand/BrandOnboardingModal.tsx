@@ -20,12 +20,15 @@ export default function BrandOnboardingModal() {
 
   // Pre-fill the operator name from the Google account (editable).
   useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      const meta = (data.user as any)?.user_metadata;
-      const googleName = meta?.full_name || meta?.name || "";
-      if (googleName) setUserName(googleName);
-    });
+    createClient()
+      .then((supabase) => supabase.auth.getUser())
+      .then(({ data }) => {
+        const meta = (data.user as any)?.user_metadata;
+        const googleName = meta?.full_name || meta?.name || "";
+        // Only if they haven't started typing while this loaded.
+        if (googleName) setUserName((typed) => typed || googleName);
+      })
+      .catch((e) => console.error("[brand-onboarding] name prefill failed:", e)); // They type it instead.
   }, []);
 
   const valid = brandName.trim().length > 0 && userName.trim().length > 0;

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import WarmLink from "@/components/WarmLink";
 import { Badge, Card } from "@/components/ui";
 import { getOwed } from "@/lib/clipper-money";
 import { APPROVED_STATUSES, CLIP_STATUS } from "@/lib/clip-status";
@@ -38,9 +38,8 @@ export default function RecentClips({
           const counted = APPROVED_STATUSES.includes(clip.trackingStatus);
           return (
             <li key={clip.id}>
-              <Link
+              <WarmLink
                 href={`/dashboard/clips?clip=${clip.id}`}
-                prefetch={false}
                 className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3.5 text-sm transition-colors hover:bg-ink/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink md:px-5 ${COLUMNS}`}
               >
                 <span className="row-span-2 min-w-0 md:row-span-1">
@@ -71,7 +70,7 @@ export default function RecentClips({
                     <Earned clip={clip} />
                   </Suspense>
                 </span>
-              </Link>
+              </WarmLink>
             </li>
           );
         })}

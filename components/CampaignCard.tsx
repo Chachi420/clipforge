@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import WarmLink from "@/components/WarmLink";
 import { ArrowUpRight, BadgeCheck, Lock } from "lucide-react";
 import { ProgressBar } from "./ui";
 import { PLATFORM_LABELS, type Campaign } from "@/lib/types";
@@ -93,11 +93,10 @@ export default function CampaignCard({
   );
 
   if (joined) {
-    // No prefetch: each one runs a server function per visible card (see Sidebar).
     return (
-      <Link href={`/dashboard/campaigns/${campaign.slug}`} prefetch={false} data-campaign-card={campaign.slug} className={cls}>
+      <WarmLink href={`/dashboard/campaigns/${campaign.slug}`} data-campaign-card={campaign.slug} className={cls}>
         {content}
-      </Link>
+      </WarmLink>
     );
   }
   return (

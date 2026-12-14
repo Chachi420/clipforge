@@ -28,22 +28,26 @@ export default function BrandLoginPage() {
   const [loading, setLoading] = useState(false);
   const [session, setSession] = useState<{ email: string; role: string } | null>(null);
   const [checking, setChecking] = useState(true);
+  const [failed, setFailed] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (data.user) {
-        // Don't gate on role here — requireBrand() in the brand layout
-        // auto-provisions brand access on first visit. A fresh Google signup
-        // via this page still has the default role until then.
-        setSession({
-          email: data.user.email ?? "",
-          role: "brand",
-        });
-      }
-      setChecking(false);
-    });
+    createClient()
+      .then((supabase) => supabase.auth.getUser())
+      .then(({ data }) => {
+        if (data.user) {
+          // Don't gate on role here — requireBrand() in the brand layout
+          // auto-provisions brand access on first visit. A fresh Google signup
+          // via this page still has the default role until then.
+          setSession({
+            email: data.user.email ?? "",
+            role: "brand",
+          });
+        }
+      })
+      // Couldn't look: show the sign-in buttons.
+      .catch((e) => console.error("[brand-login] session check failed:", e))
+      .finally(() => setChecking(false));
   }, []);
 
   async function signIn(provider: "google" | "discord" = "google") {
@@ -52,22 +56,30 @@ export default function BrandLoginPage() {
       return;
     }
     setLoading(true);
-    const supabase = createClient();
-    await supabase.auth.signInWithOAuth({
-      provider,
-      options:
-        provider === "discord"
-          ? {
-              // Brands aren't auto-added to the clipper server (no guilds.join).
-              redirectTo: `${window.location.origin}/auth/callback?next=/brand&via=discord`,
-              scopes: "identify email",
-            }
-          : { redirectTo: `${window.location.origin}/auth/callback?next=/brand` },
-    });
+    setFailed(false);
+    try {
+      const supabase = await createClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options:
+          provider === "discord"
+            ? {
+                // Brands aren't auto-added to the clipper server (no guilds.join).
+                redirectTo: `${window.location.origin}/auth/callback?next=/brand&via=discord`,
+                scopes: "identify email",
+              }
+            : { redirectTo: `${window.location.origin}/auth/callback?next=/brand` },
+      });
+      if (error) throw error;
+    } catch (e) {
+      console.error("[brand-login] sign-in failed to start:", e);
+      setFailed(true);
+      setLoading(false);
+    }
   }
 
   async function signOut() {
-    const supabase = createClient();
+    const supabase = await createClient();
     await supabase.auth.signOut();
     setSession(null);
     router.refresh();
@@ -119,6 +131,11 @@ export default function BrandLoginPage() {
           New to Wondeed? Signing in creates your brand account instantly.
         </p>
         <AuthErrorNote />
+        {failed && (
+          <p role="alert" className="mt-4 text-sm text-status-error">
+            Couldn&apos;t start the sign-in. Check your connection and try again.
+          </p>
+        )}
         {!isLive && (
           <p className="mt-4 rounded-md border border-status-warning/25 bg-status-warning/10 px-3 py-2 text-xs text-ink-soft">
             Demo mode: Supabase isn&apos;t configured, so this signs you into a demo brand dashboard.

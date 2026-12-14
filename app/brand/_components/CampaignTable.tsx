@@ -1,4 +1,4 @@
-import Link from "next/link";
+import WarmLink from "@/components/WarmLink";
 import { Badge, Card, ProgressBar } from "@/components/ui";
 import { formatCompact, formatMoney } from "@/lib/format";
 import { CAMPAIGN_STATUS_LABELS } from "@/lib/types";
@@ -20,7 +20,7 @@ export default function CampaignTable({ campaigns }: { campaigns: BrandCampaign[
       <ul className="divide-y divide-line/10 sm:hidden">
         {campaigns.map((c) => (
           <li key={c.id}>
-            <Link href={`/brand/campaigns/${c.slug}`} className="block px-4 py-4 active:bg-ink/[0.03]">
+            <WarmLink href={`/brand/campaigns/${c.slug}`} className="block px-4 py-4 active:bg-ink/[0.03]">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="truncate font-semibold text-ink">{c.name}</div>
@@ -44,7 +44,7 @@ export default function CampaignTable({ campaigns }: { campaigns: BrandCampaign[
                 <span><span className="font-semibold text-ink">{formatCompact(c.totalViews)}</span> views</span>
                 <span><span className="font-semibold text-ink">{c.clipCount}</span> clips</span>
               </div>
-            </Link>
+            </WarmLink>
           </li>
         ))}
       </ul>
@@ -66,12 +66,12 @@ export default function CampaignTable({ campaigns }: { campaigns: BrandCampaign[
                 className="transition hover:bg-ink/[0.03]"
               >
                 <td className="px-4 py-3">
-                  <Link
+                  <WarmLink
                     href={`/brand/campaigns/${c.slug}`}
                     className="font-semibold text-ink hover:underline"
                   >
                     {c.name}
-                  </Link>
+                  </WarmLink>
                   <div className="mt-0.5 text-xs text-ink-faint">{c.category}</div>
                 </td>
                 <td className="px-4 py-3">
