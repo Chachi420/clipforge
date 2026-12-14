@@ -271,11 +271,13 @@ const CLIP_SELECT = `
   clip_metric_snapshots (views, likes, comments)
 `;
 
-export async function getUserClips(userId: string, campaignId?: string): Promise<Clip[]> {
+/** A clipper's clips, newest first; null when the read failed. */
+export async function readUserClips(userId: string, campaignId?: string): Promise<Clip[] | null> {
   if (!useSupabase)
     return campaignId ? mock.clips.filter((c) => c.campaignId === campaignId) : mock.clips;
   const supabase = await sb();
-  let q = supabase.from("clips").select(`${CLIP_SELECT}, review_note`).eq("user_id", userId)
+  // payout stays out of CLIP_SELECT: public profiles read that too.
+  let q = supabase.from("clips").select(`${CLIP_SELECT}, review_note, payout`).eq("user_id", userId)
     // Embedded to-many selects have no guaranteed order: pin the latest
     // snapshot explicitly so latestMetrics() reads [0] correctly.
     .order("scanned_at", { ascending: false, referencedTable: "clip_metric_snapshots" })
@@ -283,8 +285,16 @@ export async function getUserClips(userId: string, campaignId?: string): Promise
     .order("submitted_at", { ascending: false });
   if (campaignId) q = q.eq("campaign_id", campaignId);
   const { data, error } = await q;
-  if (error) console.error("[db] getUserClips failed:", userId, error.message);
+  if (error) {
+    console.error("[db] getUserClips failed:", userId, error.message);
+    return null;
+  }
   return (data ?? []).map((r: any) => ({ ...toClip(r), reviewNote: r.review_note ?? null }));
+}
+
+/** Same, with a failed read shown as no clips. */
+export async function getUserClips(userId: string, campaignId?: string): Promise<Clip[]> {
+  return (await readUserClips(userId, campaignId)) ?? [];
 }
 
 // ---------- public profiles ----------
@@ -353,7 +363,8 @@ export async function getPublicClips(userId: string): Promise<Clip[]> {
 
 // ---------- payouts ----------
 
-export async function getUserPayouts(userId: string): Promise<PayoutCycle[]> {
+/** A clipper's payouts, newest first; null when the read failed. */
+export async function readUserPayouts(userId: string): Promise<PayoutCycle[] | null> {
   if (!useSupabase) return mock.payoutCycles;
   const supabase = await sb();
   const { data, error } = await supabase
@@ -361,7 +372,10 @@ export async function getUserPayouts(userId: string): Promise<PayoutCycle[]> {
     .select("estimated_amount, status, payout_cycles!inner(id, cycle_number, period_start, period_end, snapshot_at, status, campaigns!inner(id, name))")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
-  if (error) console.error("[db] getUserPayouts failed:", userId, error.message);
+  if (error) {
+    console.error("[db] getUserPayouts failed:", userId, error.message);
+    return null;
+  }
   return (data ?? []).map((r: any) => {
     const c = r.payout_cycles;
     return {
@@ -380,6 +394,11 @@ export async function getUserPayouts(userId: string): Promise<PayoutCycle[]> {
   });
 }
 
+/** Same, with a failed read shown as no payouts. */
+export async function getUserPayouts(userId: string): Promise<PayoutCycle[]> {
+  return (await readUserPayouts(userId)) ?? [];
+}
+
 export async function getUserPaymentMethods(userId: string): Promise<PaymentMethodRow[]> {
   if (!useSupabase) return mock.paymentMethods;
   const supabase = await sb();
@@ -391,7 +410,8 @@ export async function getUserPaymentMethods(userId: string): Promise<PaymentMeth
   }));
 }
 
-function maskIdentifier(id: string): string {
+/** A payout address as the website shows it: enough to recognise, not to copy. */
+export function maskIdentifier(id: string): string {
   if (!id) return "";
   if (id.includes("@")) {
     const [u, d] = id.split("@");

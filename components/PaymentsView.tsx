@@ -16,12 +16,14 @@ const STATUS_LABEL: Record<PayoutCycle["status"], string> = {
 const METHOD_OPTIONS: PayoutMethod[] = ["paypal", "upi", "usdt_eth", "usdc_eth"];
 
 export default function PaymentsView({
-  cycles, methods,
+  cycles, methods, openAdd = false,
 }: {
   cycles: PayoutCycle[]; methods: PaymentMethodRow[];
+  /** Opened by Add payout method on the dashboard (?add=1). */
+  openAdd?: boolean;
 }) {
   const [receiptId, setReceiptId] = useState<string | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
+  const [showAdd, setShowAdd] = useState(openAdd);
   const [mType, setMType] = useState<PayoutMethod>("paypal");
   const [mId, setMId] = useState("");
   const [saving, setSaving] = useState(false);
@@ -55,12 +57,18 @@ export default function PaymentsView({
     URL.revokeObjectURL(url);
   }
 
+  function closeAdd() {
+    setShowAdd(false);
+    // Drop ?add=1 so a reload doesn't open the form again.
+    if (openAdd) window.history.replaceState(null, "", window.location.pathname);
+  }
+
   async function handleAdd() {
     setSaving(true);
     setError(null);
     try {
       await call(addPaymentMethod(mType, mId));
-      setShowAdd(false);
+      closeAdd();
       setMId("");
       router.refresh();
     } catch (e: any) {
@@ -224,7 +232,7 @@ export default function PaymentsView({
       </div>
 
       {showAdd && (
-        <Dialog title="Add payment method" onClose={() => setShowAdd(false)}>
+        <Dialog title="Add payment method" onClose={closeAdd}>
           <div className="space-y-4">
             <Field label="Method">
               <select className={inputCls} value={mType} onChange={(e) => setMType(e.target.value as PayoutMethod)}>
@@ -243,7 +251,7 @@ export default function PaymentsView({
             </Field>
             {error && <p className="rounded-md bg-status-error/10 px-3 py-2 text-sm text-status-error">{error}</p>}
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setShowAdd(false)}>Cancel</Button>
+              <Button variant="ghost" onClick={closeAdd}>Cancel</Button>
               <Button variant="primary" disabled={saving || !mId.trim()} onClick={handleAdd}>
                 {saving ? "Saving…" : "Add method"}
               </Button>

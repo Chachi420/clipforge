@@ -4,10 +4,11 @@ import { getSessionUser } from "@/lib/auth";
 import { getProfile, isLive } from "@/lib/db";
 import { getUserRole } from "@/lib/brand-db";
 import { profile as mockProfile } from "@/lib/mock";
-import DiscordBanner from "@/components/DiscordBanner";
+import { getPayoutDestination, type PayoutDestination } from "@/lib/clipper-money";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   let profile = mockProfile;
+  let destination: PayoutDestination = "unknown";
   if (isLive()) {
     // Cached: the page's own getSessionUser() call reuses this result.
     const user = await getSessionUser();
@@ -16,6 +17,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     const profilePromise = getProfile(user.id);
     // If the role check redirects first, don't leave a rejection unhandled.
     profilePromise.catch(() => {});
+    // Never rejects; the home page reuses the result.
+    const destinationPromise = getPayoutDestination();
     // One role per account: brand-role users belong on the brand side.
     try {
       const role = await Promise.race([
@@ -30,6 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       // Role check failed — let the page load; don't block on infra hiccups.
     }
     const p = await profilePromise;
+    destination = await destinationPromise;
     if (p) {
       profile = p;
     } else {
@@ -47,23 +51,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
       };
     }
   }
-  // Show the Discord banner until the account is linked AND in the server;
-  // once both are done it disappears. Same rule in demo mode.
-  const needsDiscord = !profile.discordId || !profile.discordInGuild;
   return (
     <DashboardShell
       profile={{
         displayName: profile.displayName,
         avatarUrl: profile.avatarUrl,
       }}
+      discord={{ linked: Boolean(profile.discordId), inGuild: Boolean(profile.discordInGuild) }}
+      needsPayoutMethod={destination === "none"}
     >
-      {needsDiscord && (
-        <DiscordBanner
-          linked={Boolean(profile.discordId)}
-          inGuild={Boolean(profile.discordInGuild)}
-          username={profile.discordUsername ?? null}
-        />
-      )}
       {children}
     </DashboardShell>
   );

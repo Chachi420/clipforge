@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { ArrowUpRight, BadgeCheck, Lock } from "lucide-react";
 import { ProgressBar } from "./ui";
-import type { Campaign } from "@/lib/types";
+import { PLATFORM_LABELS, type Campaign } from "@/lib/types";
 import CampaignCover from "./CampaignCover";
 import { PlatformChips, budgetText, coverChipCls, isEnded, rewardText, statusLabel } from "./campaign-meta";
 
@@ -15,19 +15,24 @@ export default function CampaignCard({
   campaign,
   funded = false,
   hideMoney = false,
+  compact = false,
   onOpen,
 }: {
   campaign: Campaign;
   funded?: boolean;
   /** Public pages: no reward rate or budget; signed-in clippers see them in the dashboard. */
   hideMoney?: boolean;
+  /** Short, wide layout for the dashboard home. */
+  compact?: boolean;
   onOpen: (c: Campaign) => void;
 }) {
   const ended = isEnded(campaign);
   const joined = Boolean(campaign.isJoined) && !ended;
   const cls = `group flex w-full flex-col overflow-hidden rounded-card border border-line/10 bg-surface text-left transition-[border-color,transform,box-shadow] duration-200 ease-out hover:border-ink/25 [@media(hover:hover)_and_(prefers-reduced-motion:no-preference)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-xl motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-[0.99] ${ended ? "opacity-75" : ""}`;
 
-  const content = (
+  const content = compact ? (
+    <CompactBody campaign={campaign} funded={funded} joined={joined} ended={ended} />
+  ) : (
     <>
       <div className="relative aspect-[16/10] w-full overflow-hidden">
         <CampaignCover campaign={campaign} className="transition-transform duration-500 group-hover:scale-[1.03]" />
@@ -99,6 +104,44 @@ export default function CampaignCard({
     <button type="button" onClick={() => onOpen(campaign)} aria-haspopup="dialog" data-campaign-card={campaign.slug} className={cls}>
       {content}
     </button>
+  );
+}
+
+function CompactBody({ campaign, funded, joined, ended }: { campaign: Campaign; funded: boolean; joined: boolean; ended: boolean }) {
+  const live = campaign.status === "active" && !ended;
+  return (
+    <>
+      <div className="h-32 w-full overflow-hidden sm:h-44">
+        <CampaignCover campaign={campaign} className="transition-transform duration-500 group-hover:scale-[1.03]" />
+      </div>
+      <div className="flex flex-1 flex-col gap-1.5 px-4 pb-4 pt-3.5 sm:px-5">
+        <p className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+          <span className={`inline-flex items-center gap-2 font-medium ${live ? "text-status-success" : "text-ink-soft"}`}>
+            {live && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />}
+            {statusLabel(campaign)}
+            {funded && !ended && ", verified funds"}
+          </span>
+          <span className="text-ink-faint">{campaign.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}</span>
+        </p>
+        <h3 className="line-clamp-2 text-lg font-bold text-ink">{campaign.name}</h3>
+      </div>
+      <div className="flex items-center justify-between gap-4 border-t border-line/10 px-4 py-3.5 sm:px-5">
+        <dl className="flex gap-5 whitespace-nowrap sm:gap-6">
+          <div>
+            <dt className="text-xs text-ink-faint">Reward rate</dt>
+            <dd className="tnum text-sm font-bold text-ink">{rewardText(campaign, " / 100K views")}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-ink-faint">Budget</dt>
+            <dd className="tnum text-sm font-bold text-ink">{budgetText(campaign)}</dd>
+          </div>
+        </dl>
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-ink">
+          {joined ? "Open" : "View"}
+          <span className="-ml-0.5 hidden sm:inline md:hidden xl:inline">campaign</span> <ArrowUpRight size={15} aria-hidden />
+        </span>
+      </div>
+    </>
   );
 }
 

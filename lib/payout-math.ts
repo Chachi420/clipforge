@@ -23,6 +23,27 @@ export function canRequestPayout({ available, requested, hasMethod }: PayoutStat
   return requested === 0 && hasMethod && available !== null && available >= MIN_PAYOUT_USD;
 }
 
+export type PayoutStep = "waiting" | "unknown" | "no-method" | "below-minimum" | "ready";
+
+/**
+ * The one thing the dashboard's payout box should say. Null means a lookup
+ * failed, which must never read as "$0" or "no payout method". Discord words
+ * and orders its own hint (lib/discord/payout-hint.ts): there the minimum
+ * comes before the payout method.
+ */
+export function payoutStep(s: {
+  available: number | null;
+  requested: number | null;
+  hasMethod: boolean | null;
+}): PayoutStep {
+  if (s.requested) return "waiting";
+  if (s.requested === null || s.available === null || s.hasMethod === null) return "unknown";
+  if (!s.hasMethod) return "no-method";
+  return canRequestPayout({ available: s.available, requested: s.requested, hasMethod: s.hasMethod })
+    ? "ready"
+    : "below-minimum";
+}
+
 /** A campaign's fee as a usable fraction: its own if set, else the default, never 100%. */
 export function takeRateOf(campaignRate: number | null | undefined): number {
   return Math.min(0.99, Math.max(0, Number(campaignRate ?? PLATFORM_TAKE_RATE)));

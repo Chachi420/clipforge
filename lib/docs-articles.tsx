@@ -84,7 +84,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           </li>
           <li>
             <strong className={strong}>Accounts</strong> — the pages you post from, added
-            when we approve a clip. Verifying one with a bio code is optional.
+            when we approve a clip and listed on your Clips page. Verifying one with a bio code is optional.
           </li>
           <li>
             <strong className={strong}>Clips</strong> — your submitted posts. Views are
@@ -159,8 +159,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <h2 className={h2}>How verification works</h2>
         <ol className={ol}>
           <li>
-            In the dashboard, go to <strong className={strong}>Accounts</strong> and add
-            a social account (TikTok, Instagram, or YouTube) with its handle or URL.
+            In the dashboard, open <strong className={strong}>Clips</strong>. Under{" "}
+            <strong className={strong}>Your accounts</strong>, add a social account (TikTok, Instagram, or YouTube) with its handle or URL.
           </li>
           <li>
             Wondeed issues a <strong className={strong}>unique verification code</strong>{" "}
@@ -261,7 +261,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
           </li>
           <li>
             The clip shows as <strong className={strong}>In review</strong> on your Clips
-            page, then <strong className={strong}>Verified</strong> once approved. If a clip
+            page, then <strong className={strong}>Approved</strong> once it passes. If a clip
             is flagged, open it to see the reason; flagged clips aren&apos;t counted for pay.
           </li>
         </ol>
@@ -302,7 +302,7 @@ export const DOCS_ARTICLES: DocsArticle[] = [
             We review every clip within 24 hours.
           </li>
           <li>
-            <strong className={strong}>Verified</strong> — the clip is approved. It is
+            <strong className={strong}>Approved</strong> — the clip passed review. It is
             scanned once a day and its views count.
           </li>
           <li>

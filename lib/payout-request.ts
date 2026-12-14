@@ -60,3 +60,17 @@ export function computeRequest(clips: OwedClip[], terms: Map<string, CampaignTer
   }
   return owed;
 }
+
+/**
+ * Adds what each clip has earned: money already requested or paid
+ * (clips.payout, moved by request_payout) plus what is owed now. Requesting
+ * moves an amount from the second to the first, so nothing counts twice.
+ * Null when the balance could not be read: a partial figure would look final.
+ */
+export function withEarned<T extends { id: string; payout: number }>(
+  clips: readonly T[],
+  owed: Owed | null
+): (T & { earned: number | null })[] {
+  const now = new Map(owed?.clips.map((c) => [c.id, c.payout]));
+  return clips.map((c) => ({ ...c, earned: owed ? roundCents(c.payout + (now.get(c.id) ?? 0)) : null }));
+}

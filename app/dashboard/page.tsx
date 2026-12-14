@@ -1,51 +1,33 @@
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Greeting from "./_components/Greeting";
 import CampaignGrid from "@/components/CampaignGrid";
-import OnboardingBanner from "@/components/OnboardingBanner";
+import DashboardTour from "@/components/DashboardTour";
+import { ClipsUnavailable } from "@/components/EarnedClipTable";
+import RecentClips from "@/components/RecentClips";
 import RequestPayoutCard from "@/components/RequestPayoutCard";
-import { loadOwed } from "@/lib/payout-owed";
-import { MIN_PAYOUT_USD } from "@/lib/payout-math";
-import { createServiceClient } from "@/lib/supabase/service";
-import { Badge, Button, Card, EmptyState, PlatformDot, Stat } from "@/components/ui";
-import { PLATFORM_LABELS } from "@/lib/types";
-import { CLIP_STATUS } from "@/lib/clip-status";
-import { getCampaigns, getFundedBrandIds, getProfile, getUserClips, getUserPayouts, getUserPaymentMethods, isLive } from "@/lib/db";
+import UploadClipsButton from "@/components/UploadClipsButton";
+import { EmptyState } from "@/components/ui";
+import { getOwed, getPayoutDestination } from "@/lib/clipper-money";
+import { getCampaigns, getFundedBrandIds, getProfile, isLive, readUserClips, readUserPayouts } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { isAdminUser } from "@/lib/admin";
 import { profile as mockProfile } from "@/lib/mock";
-import { formatCompact, formatMoney } from "@/lib/format";
-import type { Clip, PaymentMethodRow, PayoutCycle, SocialAccount } from "@/lib/types";
+import type { Clip, PayoutCycle } from "@/lib/types";
 
-function pluralize(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
-}
+const MAX_CAMPAIGNS = 4;
+const MAX_CLIPS = 5;
 
 /** Reads the view history to price the balance, so it streams in after the page. */
-async function Earnings({ userId, requested, hasMethod }: { userId?: string; requested: number; hasMethod: boolean }) {
-  let available: number | null = userId ? null : 0;
-  const service = userId ? createServiceClient() : null;
-  if (userId && service) {
-    try {
-      available = (await loadOwed(service, userId)).total;
-    } catch (e) {
-      console.error("[dashboard] owed amount failed:", userId, e);
-    }
-  }
-  return (
-    <RequestPayoutCard
-      available={available}
-      requested={requested}
-      minimum={MIN_PAYOUT_USD}
-      hasMethod={hasMethod}
-    />
-  );
+async function Earnings({ requested }: { requested: number | null }) {
+  const [owed, destination] = await Promise.all([getOwed(), getPayoutDestination()]);
+  return <RequestPayoutCard available={owed?.total ?? null} requested={requested} destination={destination} />;
 }
 
 export default async function DashboardHome() {
   let userId: string | undefined;
-  let name = mockProfile.displayName;
+  let profile = mockProfile;
   if (isLive()) {
     const user = await getSessionUser();
     userId = user?.id;
@@ -53,19 +35,16 @@ export default async function DashboardHome() {
       const p = await getProfile(userId);
       // Admins land on the admin side (single authorized Google account).
       if (isAdminUser(user)) redirect("/admin");
-      if (p) name = p.displayName;
+      if (p) profile = p;
     }
   }
 
   // The per-user reads don't depend on campaigns: start them now so they
   // run alongside the campaigns → funded-brands chain instead of after it.
-  const userDataPromise: Promise<[PayoutCycle[], Clip[], PaymentMethodRow[]]> = userId
-    ? Promise.all([
-        getUserPayouts(userId),
-        getUserClips(userId),
-        getUserPaymentMethods(userId),
-      ])
-    : Promise.resolve([[], [], []]);
+  // Null means a read failed, which is shown as that and never as "none yet".
+  const userDataPromise: Promise<[PayoutCycle[] | null, Clip[] | null]> = userId
+    ? Promise.all([readUserPayouts(userId), readUserClips(userId)])
+    : Promise.resolve([[], []]);
   // Don't leave a rejection unhandled if the campaigns chain throws first.
   userDataPromise.catch(() => {});
 
@@ -75,182 +54,138 @@ export default async function DashboardHome() {
   const fundedBrands = await getFundedBrandIds(
     campaigns.map((c) => c.brandId).filter((b): b is string => Boolean(b))
   );
+  const [payouts, clips] = await userDataPromise;
 
-  const [payouts, clips, methods] = await userDataPromise;
+  const requested =
+    payouts &&
+    payouts.filter((p) => p.status === "awaiting_mark_paid").reduce((sum, p) => sum + p.estimatedAmount, 0);
+  const flaggedClips = clips?.filter((c) => c.trackingStatus === "flagged").length ?? 0;
+  const hasJoined = joinedActive.length > 0;
+  const noClipsYet = clips?.length === 0;
+  const isNew = noClipsYet && !hasJoined;
+  const discordReady = Boolean(profile.discordId && profile.discordInGuild);
+  const shownCampaigns = (hasJoined ? joinedActive : newCampaigns).slice(0, MAX_CAMPAIGNS);
 
-  const requested = payouts
-    .filter((p) => p.status === "awaiting_mark_paid")
-    .reduce((sum, p) => sum + p.estimatedAmount, 0);
+  let browseLabel = "See all campaigns";
+  if (hasJoined) browseLabel = newCampaigns.length > 0 ? `Browse ${newCampaigns.length} more` : "Browse campaigns";
 
-  const flaggedClips = clips.filter((c) => c.trackingStatus === "flagged").length;
-
-  const dateStr = new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-
-  const uploadHref =
-    joinedActive.length > 0 ? `/dashboard/campaigns/${joinedActive[0].slug}` : "/dashboard/campaigns";
-
-  const attention = [
-    flaggedClips > 0 && {
-      tone: "error" as const,
-      text: `${pluralize(flaggedClips, "clip is", "clips are")} flagged and not counted for pay. See the reason in your clips.`,
-      href: "/dashboard/clips",
-    },
-    methods.length === 0 && {
-      tone: "error" as const,
-      text: "You don't have a payout method yet. Add UPI, PayPal, or a crypto wallet so we can pay you.",
-      href: "/dashboard/payments",
-    },
-    newCampaigns.length > 0 && {
-      tone: "default" as const,
-      text: `${pluralize(newCampaigns.length, "active campaign you haven't joined", "active campaigns you haven't joined")}.`,
-      href: "/dashboard/campaigns",
-    },
-  ].filter(Boolean) as { tone: "warning" | "error" | "default"; text: string; href: string }[];
-
-  const toneDot: Record<string, string> = {
-    warning: "bg-status-warning",
-    error: "bg-status-error",
-    default: "bg-ink",
-  };
+  let subtitle: ReactNode = today();
+  if (isNew) subtitle = "Join a campaign to start earning";
+  else if (!discordReady) subtitle = <DiscordNeeded linked={Boolean(profile.discordId)} />;
 
   return (
     <>
-      <Greeting name={name} dateStr={dateStr} />
-      <div className="space-y-8 px-4 py-6 sm:px-8 sm:py-8">
-        {clips.length === 0 && (
-          <OnboardingBanner
-            hasJoinedCampaign={joinedActive.length > 0}
-            hasClips={clips.length > 0}
-            uploadHref={uploadHref}
-          />
+      <Greeting
+        name={profile.displayName}
+        isNew={isNew}
+        subtitle={subtitle}
+        action={
+          <UploadClipsButton campaigns={joinedActive.map((c) => ({ slug: c.slug, name: c.name }))} primary={discordReady} />
+        }
+      />
+      <div className="space-y-9 px-4 py-6 sm:px-8 sm:py-8">
+        {flaggedClips > 0 && (
+          <Link
+            href="/dashboard/clips"
+            prefetch={false}
+            className="block rounded-card border border-status-error/30 bg-status-error/10 px-4 py-3 text-sm text-ink transition-colors hover:bg-status-error/15"
+          >
+            {flaggedClips === 1 ? "1 clip is" : `${flaggedClips} clips are`} flagged and not counted for pay.{" "}
+            <span className="font-semibold underline underline-offset-2">See why</span>
+          </Link>
         )}
 
-        <section aria-labelledby="attention-heading">
-          <h2 id="attention-heading" className="display mb-3 text-lg">
-            Needs your attention
-          </h2>
-          {attention.length === 0 ? (
-            <p className="text-sm text-ink-faint">All clear — nothing needs you right now.</p>
-          ) : (
-            <ul className="space-y-2">
-              {attention.map((a) => (
-                <li key={a.href + a.text}>
-                  <Link
-                    href={a.href}
-                    className="flex items-center gap-3 rounded-card border border-line/10 bg-surface px-4 py-3 transition hover:bg-ink/5"
-                  >
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${toneDot[a.tone]}`} aria-hidden="true" />
-                    <span className="text-sm text-ink">{a.text}</span>
-                    <span className="ml-auto shrink-0 text-sm text-ink-faint" aria-hidden="true">
-                      →
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section aria-labelledby="payout-heading">
-          <h2 id="payout-heading" className="display mb-3 text-lg">
-            Your earnings
-          </h2>
-          <Suspense fallback={<p className="text-sm text-ink-faint">Working out your balance…</p>}>
-            <Earnings userId={userId} requested={requested} hasMethod={methods.length > 0} />
+        <section aria-labelledby="payout-heading" data-tour="earnings">
+          <SectionHead id="payout-heading" title="Earnings and payouts">
+            <p className="hidden text-sm text-ink-faint sm:block">Views checked daily. Paid within 24 hours of a request.</p>
+          </SectionHead>
+          <Suspense
+            fallback={
+              <div
+                aria-busy="true"
+                aria-label="Working out your balance"
+                className="h-[22rem] animate-pulse rounded-card bg-ink/5 motion-reduce:animate-none lg:h-[13.5rem]"
+              />
+            }
+          >
+            <Earnings requested={requested} />
           </Suspense>
         </section>
 
-        <section aria-labelledby="actions-heading">
-          <h2 id="actions-heading" className="display mb-3 text-lg">
-            Quick actions
-          </h2>
-          <div className="flex flex-wrap gap-3">
-            <Link href={uploadHref}>
-              <Button variant="primary">Upload clips</Button>
-            </Link>
-            <Link href="/dashboard/campaigns">
-              <Button variant="outline">Browse campaigns</Button>
-            </Link>
-          </div>
-        </section>
-
-        <section aria-labelledby="snapshot-heading">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 id="snapshot-heading" className="display text-lg">
-              Your active campaigns
-            </h2>
-            <Link href="/dashboard/campaigns" className="text-sm font-medium text-ink-soft hover:text-ink">
-              View all campaigns →
-            </Link>
-          </div>
-          {joinedActive.length === 0 ? (
-            <EmptyState
-              title="You're not in any campaigns yet"
-              body="Pick a campaign that fits your audience, then post your first clip."
-              action={
-                <Link href="/dashboard/campaigns">
-                  <Button variant="primary">Browse campaigns</Button>
-                </Link>
-              }
+        <section aria-labelledby="campaigns-heading" data-tour="campaigns">
+          <SectionHead id="campaigns-heading" title={hasJoined ? "Your active campaigns" : "Campaigns you can join"}>
+            <HeadLink href="/dashboard/campaigns">{browseLabel}</HeadLink>
+          </SectionHead>
+          {shownCampaigns.length > 0 ? (
+            <CampaignGrid
+              campaigns={shownCampaigns}
+              fundedBrandIds={[...fundedBrands]}
+              columns="md:grid-cols-2"
+              compact
             />
           ) : (
-            <CampaignGrid
-              campaigns={joinedActive.slice(0, 3)}
-              fundedBrandIds={[...fundedBrands]}
-              columns="md:grid-cols-2 xl:grid-cols-3"
-            />
+            <EmptyState title="No open campaigns right now" body="New campaigns show up here as soon as a brand starts one." />
           )}
         </section>
 
-        {/* Per-clip earnings pipeline — top clips by views */}
-        {clips.length > 0 && (
-          <section aria-labelledby="top-clips-heading">
-            <div className="mb-3 flex items-baseline justify-between">
-              <h2 id="top-clips-heading" className="display text-lg">
-                Your top clips
-              </h2>
-              <Link href="/dashboard/clips" className="text-sm font-medium text-ink-soft hover:text-ink">
-                View all clips →
-              </Link>
+        <section aria-labelledby="clips-heading" data-tour="clips">
+          <SectionHead id="clips-heading" title="Recent clips">
+            {!noClipsYet && <HeadLink href="/dashboard/clips">See all clips</HeadLink>}
+          </SectionHead>
+          {clips === null ? (
+            <ClipsUnavailable />
+          ) : noClipsYet ? (
+            <div className="rounded-card border border-dashed border-line/25 p-6 sm:p-7">
+              <p className="font-semibold text-ink">Your first clip will show here</p>
+              <p className="mt-1 text-sm text-ink-soft">
+                {hasJoined ? "Post a clip on your page" : "Join a campaign, post a clip on your page"}, then paste its link.
+              </p>
             </div>
-            <Card className="divide-y divide-line/10">
-              {[...clips]
-                .sort((a, b) => b.views - a.views)
-                .slice(0, 5)
-                .map((clip) => {
-                  const status = CLIP_STATUS[clip.trackingStatus];
-                  return (
-                    <div key={clip.id} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-card bg-ink/[0.06]">
-                        <PlatformDot platform={clip.platform} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-semibold text-ink">
-                            {clip.accountHandle || PLATFORM_LABELS[clip.platform]}
-                          </span>
-                          <Badge tone={status.tone}>{status.label}</Badge>
-                        </div>
-                        <div className="tnum mt-0.5 text-xs text-ink-faint">
-                          {formatCompact(clip.views)} views · {formatCompact(clip.likes)} likes
-                        </div>
-                      </div>
-                      <div className="tnum shrink-0 text-right">
-                        <div className="text-base font-bold text-ink">{formatMoney(clip.payout)}</div>
-                        <div className="text-xs sm:text-[11px] text-ink-faint">earned</div>
-                      </div>
-                    </div>
-                  );
-                })}
-            </Card>
-          </section>
-        )}
+          ) : (
+            <RecentClips
+              clips={clips.slice(0, MAX_CLIPS)}
+              campaignNames={new Map(campaigns.map((c) => [c.id, c.name]))}
+            />
+          )}
+        </section>
       </div>
+      {noClipsYet && <DashboardTour viewerId={userId ?? "demo"} needsDiscord={!discordReady} />}
     </>
+  );
+}
+
+function today(): string {
+  return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+
+function DiscordNeeded({ linked }: { linked: boolean }) {
+  return (
+    <span>
+      <span aria-hidden className="mr-2 inline-block h-2 w-2 rounded-full bg-status-warning" />
+      {linked ? "Join our Discord server first." : "Link Discord first."} You need it to upload clips.
+    </span>
+  );
+}
+
+function SectionHead({ id, title, children }: { id: string; title: string; children?: ReactNode }) {
+  return (
+    <div className="mb-3.5 flex items-baseline justify-between gap-4">
+      <h2 id={id} className="display text-xl">
+        {title}
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+function HeadLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      className="shrink-0 text-sm font-medium text-ink-soft underline-offset-4 hover:text-ink hover:underline"
+    >
+      {children}
+    </Link>
   );
 }

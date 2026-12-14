@@ -1,13 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Link2, Upload } from "lucide-react";
 import Header from "@/components/Header";
 import UploadClipDialog from "@/components/UploadClipDialog";
-import { ClipTable } from "@/components/ClipTable";
 import { Badge, Button, Card, NightCard, ProgressBar, Stat, inputCls } from "@/components/ui";
 import { joinCampaign, type EligibilityCheck } from "@/lib/eligibility";
-import { CAMPAIGN_STATUS_LABELS, type Bounty, type Campaign, type Clip, type PayoutCycle } from "@/lib/types";
+import { CAMPAIGN_STATUS_LABELS, type Bounty, type Campaign, type PayoutCycle } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
 import { formatPayoutMethods } from "@/lib/campaign-payout-methods";
 import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
@@ -34,18 +33,26 @@ function statusTone(status: Campaign["status"]) {
 }
 
 export default function CampaignDetail({
-  campaign, bounties, clips, cycles, eligibility,
+  campaign, bounties, clipCount, clipTable, cycles, eligibility, openUpload = false,
 }: {
-  campaign: Campaign; bounties: Bounty[]; clips: Clip[]; cycles: PayoutCycle[];
+  campaign: Campaign; bounties: Bounty[]; clipCount: number | null; clipTable: ReactNode; cycles: PayoutCycle[];
+  /** Opened by Upload clips on the dashboard (?upload=1). */
+  openUpload?: boolean;
   eligibility?: EligibilityCheck | null;
 }) {
-  const [showUpload, setShowUpload] = useState(false);
+  const [showUpload, setShowUpload] = useState(openUpload && !!campaign.isJoined && campaign.status === "active");
   const [bountyQuery, setBountyQuery] = useState("");
   const [cycleTab, setCycleTab] = useState<"pending" | "paid">("pending");
   const [joining, setJoining] = useState(false);
   const [joined, setJoined] = useState(!!campaign.isJoined);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  function closeUpload() {
+    setShowUpload(false);
+    // Drop ?upload=1 so a reload doesn't open the box again.
+    if (openUpload) window.history.replaceState(null, "", window.location.pathname);
+  }
 
   async function handleJoin() {
     setJoining(true);
@@ -254,7 +261,7 @@ export default function CampaignDetail({
           </div>
 
           {/* Side column: brand files + your money, kept in view while reading */}
-          <aside className="space-y-6 lg:sticky lg:top-28">
+          <aside className="space-y-6 lg:sticky lg:top-6">
             <CampaignResources campaign={campaign} locked={!joined} />
 
             <Card className="p-5">
@@ -297,14 +304,14 @@ export default function CampaignDetail({
         {/* Your clips */}
         <div>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="display text-lg">Your clips ({clips.length})</h3>
+            <h3 className="display text-lg">Your clips{clipCount !== null && ` (${clipCount})`}</h3>
             <Button variant="outline" onClick={() => setShowUpload(true)} disabled={!joined}>Upload new clip</Button>
           </div>
-          <ClipTable clips={clips} />
+          {clipTable}
         </div>
       </div>
 
-      {showUpload && <UploadClipDialog campaignId={campaign.id} campaignName={campaign.name} onClose={() => setShowUpload(false)} />}
+      {showUpload && <UploadClipDialog campaignId={campaign.id} campaignName={campaign.name} onClose={closeUpload} />}
     </>
   );
 }

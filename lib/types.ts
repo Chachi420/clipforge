@@ -130,7 +130,10 @@ export interface Clip {
   likes: number;
   comments: number;
   engagementPct: number;
+  /** Already requested or paid. 0 except for the clip's own clipper. */
   payout: number;
+  /** Requested, paid and owed together (withEarned); null when it couldn't be worked out. */
+  earned?: number | null;
   submittedAt: string;
   /** Why the clip was flagged or not approved, for its own clipper. */
   reviewNote?: string | null;

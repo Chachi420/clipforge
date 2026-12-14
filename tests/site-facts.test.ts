@@ -131,6 +131,16 @@ const FACTS: Fact[] = [
         : null,
   },
   {
+    name: "an approved clip reads Approved (Verified is for accounts)",
+    evidence: () => {
+      assert.match(read("lib/clip-status.ts"), /tracking: \{ label: "Approved"/);
+      const docs = read("lib/docs-articles.tsx");
+      assert.match(docs, /then <strong className=\{strong\}>Approved<\/strong>/);
+    },
+    contradicts: (line) =>
+      /Verified<\/strong>( once approved| — the clip)/.test(line) ? "calls an approved clip Verified" : null,
+  },
+  {
     name: "only YouTube views come from an official API (Instagram/TikTok are read from public posts)",
     evidence: () => {
       assert.match(read("app/api/cron/scan-clips/route.ts"), /YouTube is the only platform with a free, keyed stats API/);

@@ -182,7 +182,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   const requireOwnPage = (own: boolean, handle: string) => {
     if (followersOnly && !own) {
       throw new Error(
-        `This campaign has a follower minimum, so clips must come from a page you've verified. Verify ${handle} on the Accounts page first.`
+        `This campaign has a follower minimum, so clips must come from a page you've verified. Verify ${handle} first, under Your accounts on the Clips page.`
       );
     }
   };
