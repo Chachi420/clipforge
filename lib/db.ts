@@ -110,22 +110,38 @@ async function sb() {
 
 // ---------- campaigns ----------
 
-export async function getCampaigns(userId?: string): Promise<Campaign[]> {
-  if (!useSupabase) return mock.campaigns;
+/** Campaigns this clipper may see, newest first. `complete` is false when part
+ *  of the read failed, so the list or its "joined" marks can't be trusted. */
+async function loadCampaigns(userId?: string): Promise<{ campaigns: Campaign[]; complete: boolean }> {
+  if (!useSupabase) return { campaigns: mock.campaigns, complete: true };
   const supabase = await sb();
   // Pending (unapproved) briefs must not appear in the public explorer.
   const { data, error } = await supabase.from("campaigns").select("*").neq("status", "pending").order("created_at", { ascending: false });
   if (error) console.error("[db] getCampaigns failed:", error.message);
+  let complete = !error;
   let joined: Set<string> | undefined;
   if (userId) {
-    const { data: m } = await supabase.from("campaign_members").select("campaign_id").eq("user_id", userId);
+    const { data: m, error: joinedError } = await supabase.from("campaign_members").select("campaign_id").eq("user_id", userId);
+    if (joinedError) console.error("[db] joined campaigns failed:", userId, joinedError.message);
+    complete &&= !joinedError;
     joined = new Set((m ?? []).map((r: any) => r.campaign_id));
   }
   const campaigns = (data ?? []).map((r) => toCampaign(r, joined));
   // Skip the follower read unless some campaign this clipper hasn't joined uses the rule.
-  if (!userId || !campaigns.some((c) => c.visibilityMinFollowers && !c.isJoined)) return campaigns;
+  if (!userId || !campaigns.some((c) => c.visibilityMinFollowers && !c.isJoined)) return { campaigns, complete };
   const best = await bestVerifiedFollowers(supabase, userId);
-  return campaigns.filter((c) => !isHiddenFrom(c.visibilityMinFollowers, best, Boolean(c.isJoined)));
+  return { campaigns: campaigns.filter((c) => !isHiddenFrom(c.visibilityMinFollowers, best, Boolean(c.isJoined))), complete };
+}
+
+/** Null when the campaigns, or which ones this clipper joined, couldn't be read. */
+export async function readCampaigns(userId?: string): Promise<Campaign[] | null> {
+  const { campaigns, complete } = await loadCampaigns(userId);
+  return complete ? campaigns : null;
+}
+
+/** Whatever could be read, even after a failure. */
+export async function getCampaigns(userId?: string): Promise<Campaign[]> {
+  return (await loadCampaigns(userId)).campaigns;
 }
 
 /**
@@ -271,11 +287,13 @@ const CLIP_SELECT = `
   clip_metric_snapshots (views, likes, comments)
 `;
 
-export async function getUserClips(userId: string, campaignId?: string): Promise<Clip[]> {
+/** A clipper's clips, newest first; null when the read failed. */
+export async function readUserClips(userId: string, campaignId?: string): Promise<Clip[] | null> {
   if (!useSupabase)
     return campaignId ? mock.clips.filter((c) => c.campaignId === campaignId) : mock.clips;
   const supabase = await sb();
-  let q = supabase.from("clips").select(`${CLIP_SELECT}, review_note`).eq("user_id", userId)
+  // payout stays out of CLIP_SELECT: public profiles read that too.
+  let q = supabase.from("clips").select(`${CLIP_SELECT}, review_note, payout`).eq("user_id", userId)
     // Embedded to-many selects have no guaranteed order: pin the latest
     // snapshot explicitly so latestMetrics() reads [0] correctly.
     .order("scanned_at", { ascending: false, referencedTable: "clip_metric_snapshots" })
@@ -283,8 +301,16 @@ export async function getUserClips(userId: string, campaignId?: string): Promise
     .order("submitted_at", { ascending: false });
   if (campaignId) q = q.eq("campaign_id", campaignId);
   const { data, error } = await q;
-  if (error) console.error("[db] getUserClips failed:", userId, error.message);
+  if (error) {
+    console.error("[db] getUserClips failed:", userId, error.message);
+    return null;
+  }
   return (data ?? []).map((r: any) => ({ ...toClip(r), reviewNote: r.review_note ?? null }));
+}
+
+/** Same, with a failed read shown as no clips. */
+export async function getUserClips(userId: string, campaignId?: string): Promise<Clip[]> {
+  return (await readUserClips(userId, campaignId)) ?? [];
 }
 
 // ---------- public profiles ----------
@@ -353,7 +379,8 @@ export async function getPublicClips(userId: string): Promise<Clip[]> {
 
 // ---------- payouts ----------
 
-export async function getUserPayouts(userId: string): Promise<PayoutCycle[]> {
+/** A clipper's payouts, newest first; null when the read failed. */
+export async function readUserPayouts(userId: string): Promise<PayoutCycle[] | null> {
   if (!useSupabase) return mock.payoutCycles;
   const supabase = await sb();
   const { data, error } = await supabase
@@ -361,7 +388,10 @@ export async function getUserPayouts(userId: string): Promise<PayoutCycle[]> {
     .select("estimated_amount, status, payout_cycles!inner(id, cycle_number, period_start, period_end, snapshot_at, status, campaigns!inner(id, name))")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
-  if (error) console.error("[db] getUserPayouts failed:", userId, error.message);
+  if (error) {
+    console.error("[db] getUserPayouts failed:", userId, error.message);
+    return null;
+  }
   return (data ?? []).map((r: any) => {
     const c = r.payout_cycles;
     return {
@@ -380,6 +410,11 @@ export async function getUserPayouts(userId: string): Promise<PayoutCycle[]> {
   });
 }
 
+/** Same, with a failed read shown as no payouts. */
+export async function getUserPayouts(userId: string): Promise<PayoutCycle[]> {
+  return (await readUserPayouts(userId)) ?? [];
+}
+
 export async function getUserPaymentMethods(userId: string): Promise<PaymentMethodRow[]> {
   if (!useSupabase) return mock.paymentMethods;
   const supabase = await sb();
@@ -391,7 +426,8 @@ export async function getUserPaymentMethods(userId: string): Promise<PaymentMeth
   }));
 }
 
-function maskIdentifier(id: string): string {
+/** A payout address as the website shows it: enough to recognise, not to copy. */
+export function maskIdentifier(id: string): string {
   if (!id) return "";
   if (id.includes("@")) {
     const [u, d] = id.split("@");
@@ -402,9 +438,13 @@ function maskIdentifier(id: string): string {
 
 // ---------- social accounts ----------
 
-/** The clipper's connected accounts plus pages approved from their clips. */
-export async function getUserSocialAccounts(userId: string): Promise<SocialAccount[]> {
-  if (!useSupabase) return withApprovedPages(mock.socialAccounts, mock.clips.filter((c) => c.trackingStatus === "tracking"));
+/** The clipper's connected accounts plus pages approved from their clips. `complete` is
+ *  false when part of the read failed. */
+async function loadSocialAccounts(userId: string): Promise<{ accounts: SocialAccount[]; complete: boolean }> {
+  if (!useSupabase) {
+    const clips = mock.clips.filter((c) => c.trackingStatus === "tracking");
+    return { accounts: withApprovedPages(mock.socialAccounts, clips), complete: true };
+  }
   const supabase = await sb();
   const [{ data, error }, { data: approved, error: approvedError }] = await Promise.all([
     supabase.from("social_accounts").select("*").eq("user_id", userId).order("connected_at"),
@@ -426,10 +466,19 @@ export async function getUserSocialAccounts(userId: string): Promise<SocialAccou
     followerCount: r.follower_count ?? 0,
     verifiedAt: r.verified_at,
   }));
-  return withApprovedPages(
-    accounts,
-    (approved ?? []).map((r: any) => ({ platform: r.platform, accountHandle: r.account_handle ?? "" }))
-  );
+  const pages = (approved ?? []).map((r: any) => ({ platform: r.platform, accountHandle: r.account_handle ?? "" }));
+  return { accounts: withApprovedPages(accounts, pages), complete: !error && !approvedError };
+}
+
+/** Null when the accounts couldn't be read in full. */
+export async function readUserSocialAccounts(userId: string): Promise<SocialAccount[] | null> {
+  const { accounts, complete } = await loadSocialAccounts(userId);
+  return complete ? accounts : null;
+}
+
+/** Whatever could be read, even after a failure. */
+export async function getUserSocialAccounts(userId: string): Promise<SocialAccount[]> {
+  return (await loadSocialAccounts(userId)).accounts;
 }
 
 // ---------- teams ----------
@@ -486,7 +535,10 @@ export async function getFundedBrandIds(brandIds: string[]): Promise<Set<string>
       .from("brand_topups")
       .select("brand_id, amount")
       .in("brand_id", [...new Set(brandIds)]);
-    if (error) return funded;
+    if (error) {
+      console.error("[db] funded brands failed:", error.message);
+      return funded;
+    }
     const totals = new Map<string, number>();
     for (const t of data ?? []) {
       const id = (t as any).brand_id as string;

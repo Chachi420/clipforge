@@ -1,12 +1,13 @@
 "use client";
 import { safeHref } from "@/lib/safe-url";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Search } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState, PlatformDot, inputCls } from "./ui";
 import { PLATFORM_LABELS, type Clip, type Platform, type TrackingStatus } from "@/lib/types";
 import { CLIP_STATUS, reviewPromise, reviewReason } from "@/lib/clip-status";
-import { formatCompact, formatMoney } from "@/lib/format";
+import { formatCompact, formatMoneyExact } from "@/lib/format";
 import { deleteClip } from "@/lib/actions";
 import { call } from "@/lib/action-result";
 
@@ -17,7 +18,7 @@ const PLATFORMS: Platform[] = ["tiktok", "instagram", "youtube", "x"];
 
 const SORTS = [
   { v: "views", l: "Most views" },
-  { v: "payout", l: "Highest payout" },
+  { v: "payout", l: "Most earned" },
   { v: "newest", l: "Newest" },
 ] as const;
 type SortKey = (typeof SORTS)[number]["v"];
@@ -39,13 +40,22 @@ function chip(active: boolean) {
   }`;
 }
 
-export function ClipTable({ clips }: { clips: Clip[] }) {
+/** "—" when the balance couldn't be read, which is not the same as $0. */
+const earnedText = (c: Clip) => (c.earned == null ? "—" : formatMoneyExact(c.earned));
+
+export function ClipTable({ clips, initialOpenId = null }: { clips: Clip[]; initialOpenId?: string | null }) {
   const [query, setQuery] = useState("");
   const [platforms, setPlatforms] = useState<Platform[]>([]);
   const [statuses, setStatuses] = useState<TrackingStatus[]>([]);
   const [sort, setSort] = useState<SortKey>("views");
   const [page, setPage] = useState(0);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId);
+
+  function closeClip() {
+    setOpenId(null);
+    // Opened from a link: drop ?clip= so a reload doesn't open it again.
+    if (initialOpenId) window.history.replaceState(null, "", window.location.pathname);
+  }
 
   const filtered = useMemo(() => {
     let out = clips.filter((c) =>
@@ -55,7 +65,7 @@ export function ClipTable({ clips }: { clips: Clip[] }) {
     if (statuses.length) out = out.filter((c) => statuses.includes(c.trackingStatus));
     switch (sort) {
       case "views": out = [...out].sort((a, b) => b.views - a.views); break;
-      case "payout": out = [...out].sort((a, b) => b.payout - a.payout); break;
+      case "payout": out = [...out].sort((a, b) => (b.earned ?? 0) - (a.earned ?? 0)); break;
       case "newest": out = [...out].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)); break;
     }
     return out;
@@ -161,7 +171,7 @@ export function ClipTable({ clips }: { clips: Clip[] }) {
                     <th className="px-4 py-3 font-semibold">Account</th>
                     <th className="px-4 py-3 text-right font-semibold">Views</th>
                     <th className="px-4 py-3 text-right font-semibold">Likes</th>
-                    <th className="px-4 py-3 text-right font-semibold">Payout</th>
+                    <th className="px-4 py-3 text-right font-semibold">Earned</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -179,7 +189,7 @@ export function ClipTable({ clips }: { clips: Clip[] }) {
                       <td className="px-4 py-3 text-ink-soft">{c.accountHandle || NO_HANDLE}</td>
                       <td className="tnum px-4 py-3 text-right font-semibold text-ink">{formatCompact(c.views)}</td>
                       <td className="tnum px-4 py-3 text-right text-ink-soft">{formatCompact(c.likes)}</td>
-                      <td className="tnum px-4 py-3 text-right font-semibold text-ink">{formatMoney(c.payout)}</td>
+                      <td className="tnum px-4 py-3 text-right font-semibold text-ink">{earnedText(c)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -203,7 +213,7 @@ export function ClipTable({ clips }: { clips: Clip[] }) {
                     </div>
                     <div className="tnum mt-3 flex items-baseline justify-between">
                       <span className="text-sm text-ink-faint">{formatCompact(c.views)} views · {formatCompact(c.likes)} likes</span>
-                      <span className="text-base font-bold text-ink">{formatMoney(c.payout)}</span>
+                      <span className="text-base font-bold text-ink">{earnedText(c)}</span>
                     </div>
                   </button>
                 </li>
@@ -231,7 +241,7 @@ export function ClipTable({ clips }: { clips: Clip[] }) {
         )}
       </Card>
 
-      {open && <ClipDetailDialog clip={open} onClose={() => setOpenId(null)} />}
+      {open && <ClipDetailDialog clip={open} onClose={closeClip} />}
     </>
   );
 }
@@ -279,6 +289,11 @@ function ClipDetailDialog({ clip, onClose }: { clip: Clip; onClose: () => void }
           {clip.trackingStatus === "pending_review" && (
             <p className="mt-3 text-sm text-ink-soft">{reviewPromise(1)}</p>
           )}
+          {clip.trackingStatus === "tracking" && clip.earned === 0 && (
+            <p className="mt-3 text-sm text-ink-soft">
+              Nothing earned yet. Views are checked once a day, and some campaigns only pay once a clip passes their minimum views.
+            </p>
+          )}
           {reason && (
             <div
               className={`mt-3 rounded-card border px-3 py-2.5 text-sm ${
@@ -289,6 +304,9 @@ function ClipDetailDialog({ clip, onClose }: { clip: Clip; onClose: () => void }
             >
               <p className={`font-semibold ${clip.trackingStatus === "flagged" ? "text-status-error" : "text-ink"}`}>{reason.title}</p>
               <p className="mt-0.5 break-words text-ink-soft">{reason.body}</p>
+              <Link href="/dashboard/support" prefetch={false} className="mt-1.5 inline-block font-semibold text-ink underline underline-offset-2">
+                Ask support
+              </Link>
             </div>
           )}
           {deleteError && (

@@ -1,8 +1,9 @@
 "use client";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import CampaignCard from "./CampaignCard";
+import ScrollRow from "./ScrollRow";
 import CampaignOverlay, { OVERLAY_TRANSITION_NAME } from "./CampaignOverlay";
 import { cardEl } from "./campaign-meta";
 import type { Campaign } from "@/lib/types";
@@ -17,6 +18,8 @@ type Props = {
   columns?: string;
   /** Public page: the overlay's join button links here (Discord). See CampaignOverlay. */
   joinHref?: string;
+  /** Dashboard home: one sideways-scrolling row of equal cards; ignores `columns`. */
+  compact?: boolean;
 };
 
 type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
@@ -57,7 +60,7 @@ function urlWith(pathname: string, slug: string | null): string {
   return qs ? `${pathname}?${qs}` : pathname;
 }
 
-function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinHref, openSlug }: Props & { openSlug: string | null }) {
+function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinHref, compact, openSlug }: Props & { openSlug: string | null }) {
   const pathname = usePathname();
   // Set synchronously inside the transition so the snapshot has the panel;
   // Next applies pushState in a React transition, which would land too late.
@@ -67,16 +70,29 @@ function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinH
   // Joined from the overlay during this visit. Applied locally so the card and
   // the overlay switch at once: refreshing the route instead remounted the
   // page (and the overlay, dropping its "Joined" notice) behind the overlay.
-  // ponytail: other dashboard pages already in the router cache (staleTimes.dynamic
-  // = 60s in next.config; Back/Forward reuses them regardless) show the old state
-  // until their next server render. Fix with a refresh on close if it bites.
+  // Once the overlay is gone the route is refreshed (below), so the rest of the
+  // page and other cached dashboard pages stop showing "not joined".
   const [joinedIds, setJoinedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const markJoined = (id: string) => setJoinedIds((prev) => new Set(prev).add(id));
+  const router = useRouter();
+  const needsRefresh = useRef(false);
+  const markJoined = (id: string) => {
+    needsRefresh.current = true;
+    setJoinedIds((prev) => new Set(prev).add(id));
+  };
+  const refreshAfterJoin = useCallback(() => {
+    if (!needsRefresh.current) return;
+    needsRefresh.current = false;
+    router.refresh();
+  }, [router]);
+  // Left through "Open campaign" instead of closing the overlay.
+  useEffect(() => refreshAfterJoin, [refreshAfterJoin]);
   const list = joinedIds.size === 0 ? campaigns : campaigns.map((c) => (joinedIds.has(c.id) ? { ...c, isJoined: true } : c));
   useEffect(() => {
     closing.current = false;
     setShown(openSlug);
-  }, [openSlug]);
+    // After the URL has dropped ?campaign=, or the refresh would fetch the old one.
+    if (!openSlug) refreshAfterJoin();
+  }, [openSlug, refreshAfterJoin]);
   // Deep links to a slug that isn't in this list (pending, removed, typo) are ignored.
   const open = shown ? list.find((c) => c.slug === shown) ?? null : null;
 
@@ -94,6 +110,8 @@ function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinH
     if (!open || closing.current) return;
     closing.current = true;
     const slug = open.slug;
+    // Opened from a link, its card can be out of sight in the scrolling row.
+    cardEl(slug)?.scrollIntoView({ inline: "nearest", block: "nearest" });
     morph(cardEl(slug), false, () => setShown(null));
     // Opened from a card: step back so Back doesn't land on a dead entry.
     // Opened from a deep link: drop the param. State must be null (not the
@@ -103,13 +121,12 @@ function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinH
   }, [open, pathname]);
 
   const funded = new Set(fundedBrandIds);
+  const cards = list.map((c) => (
+    <CampaignCard key={c.id} campaign={c} funded={funded.has(c.brandId ?? "")} hideMoney={Boolean(joinHref)} compact={compact} onOpen={handleOpen} />
+  ));
   return (
     <>
-      <div className={`grid gap-4 ${columns}`}>
-        {list.map((c) => (
-          <CampaignCard key={c.id} campaign={c} funded={funded.has(c.brandId ?? "")} hideMoney={Boolean(joinHref)} onOpen={handleOpen} />
-        ))}
-      </div>
+      {compact ? <ScrollRow>{cards}</ScrollRow> : <div className={`grid gap-4 ${columns}`}>{cards}</div>}
       {open && <CampaignOverlay key={open.slug} campaign={open} onClose={handleClose} onJoined={markJoined} joinHref={joinHref} />}
     </>
   );

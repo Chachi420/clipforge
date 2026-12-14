@@ -1,19 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  AtSign,
   Bot,
+  ChevronDown,
   Clapperboard,
   CreditCard,
   Film,
+  Ellipsis,
   Home,
   LogOut,
-  MessageSquarePlus,
+  LifeBuoy,
   Settings,
-  Users,
 } from "lucide-react";
 import { signOutAction } from "@/lib/actions";
 import { safeHref } from "@/lib/safe-url";
@@ -25,9 +25,13 @@ const NAV = [
   { href: "/dashboard/payments", label: "Payments", icon: CreditCard },
   // Hidden for now; the /dashboard/teams page still exists.
   // { href: "/dashboard/teams", label: "Teams", icon: Users },
-  { href: "/dashboard/accounts", label: "Accounts", icon: AtSign },
+  { href: "/dashboard/support", label: "Support", icon: LifeBuoy },
+];
+
+// Rarely needed, so folded under "More" (with Sign out).
+const MORE = [
   { href: "/dashboard/agents", label: "AI agents", icon: Bot },
-  { href: "/dashboard/feedback", label: "Feedback", icon: MessageSquarePlus },
+  { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
 // Next prefetches every <Link> in the viewport, and each prefetch is a
@@ -44,10 +48,43 @@ export type SidebarProfile = {
 };
 
 const itemCls =
-  "relative flex min-h-[44px] items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors";
+  "flex min-h-[44px] items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors";
 
 function isActive(pathname: string, href: string) {
-  return href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+  if (href === "/dashboard") return pathname === href;
+  // Accounts has no nav item of its own: it is reached from Clips.
+  if (href === "/dashboard/clips" && pathname.startsWith("/dashboard/accounts")) return true;
+  return pathname.startsWith(href);
+}
+
+function NavItem({
+  href,
+  label,
+  icon: Icon,
+  pathname,
+  onNavigate,
+  tag,
+}: (typeof NAV)[number] & { pathname: string; onNavigate?: () => void; tag?: string }) {
+  const active = isActive(pathname, href);
+  return (
+    <li data-tour={href === "/dashboard/clips" ? "clips" : undefined}>
+      <Link
+        href={href}
+        prefetch={PREFETCHED.has(href) ? undefined : false}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className={`${itemCls} ${active ? "bg-ink/[0.07] text-ink" : "text-ink-soft hover:bg-ink/5 hover:text-ink"}`}
+      >
+        <Icon size={18} aria-hidden />
+        {label}
+        {tag && (
+          <span className="ml-auto rounded-full bg-status-warning/15 px-2.5 py-0.5 text-xs font-semibold text-status-warning">
+            {tag}
+          </span>
+        )}
+      </Link>
+    </li>
+  );
 }
 
 /**
@@ -56,9 +93,11 @@ function isActive(pathname: string, href: string) {
  */
 export function SidebarNav({
   profile,
+  needsPayoutMethod = false,
   onNavigate,
 }: {
   profile: SidebarProfile;
+  needsPayoutMethod?: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -68,6 +107,13 @@ export function SidebarNav({
   const avatarSrc = safeHref(profile.avatarUrl);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showAvatar = avatarSrc !== undefined && avatarSrc !== failedSrc;
+  // Opens on arriving at a page that lives inside it, so the current page is visible.
+  const inMore = MORE.some((m) => isActive(pathname, m.href));
+  const [moreOpen, setMoreOpen] = useState(inMore);
+  useEffect(() => {
+    if (inMore) setMoreOpen(true);
+  }, [inMore]);
+  const moreId = useId();
 
   return (
     <div className="flex h-full flex-col">
@@ -108,73 +154,51 @@ export function SidebarNav({
       <div className="mx-4 border-t border-line/10" aria-hidden />
 
       {/* Primary nav */}
-      <nav aria-label="Dashboard" className="flex-1 px-2 py-3">
+      <nav aria-label="Dashboard" className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
         <ul className="space-y-0.5">
-          {NAV.map(({ href, label, icon: Icon }) => {
-            const active = isActive(pathname, href);
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  prefetch={PREFETCHED.has(href) ? undefined : false}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  className={`${itemCls} ${
-                    active ? "text-ink" : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-                  }`}
-                >
-                  {active && (
-                    <span
-                      aria-hidden
-                      className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-ink"
-                    />
-                  )}
-                  <Icon size={18} aria-hidden />
-                  {label}
-                </Link>
-              </li>
-            );
-          })}
+          {NAV.map((item) => (
+            <NavItem
+              key={item.href}
+              {...item}
+              pathname={pathname}
+              onNavigate={onNavigate}
+              tag={needsPayoutMethod && item.href === "/dashboard/payments" ? "Set up" : undefined}
+            />
+          ))}
         </ul>
       </nav>
 
-      {/* Bottom: settings + sign out */}
       <div className="border-t border-line/10 px-2 py-3">
-        <ul className="space-y-0.5">
-          <li>
-            <Link
-              href="/dashboard/settings"
-              prefetch={false}
-              onClick={onNavigate}
-              aria-current={pathname === "/dashboard/settings" ? "page" : undefined}
-              className={`${itemCls} ${
-                pathname === "/dashboard/settings"
-                  ? "text-ink"
-                  : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-              }`}
-            >
-              {pathname === "/dashboard/settings" && (
-                <span
-                  aria-hidden
-                  className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-ink"
-                />
-              )}
-              <Settings size={18} aria-hidden />
-              Settings
-            </Link>
-          </li>
+        {/* Opens upwards, so "More" stays under the pointer: opening downwards put
+            "Sign out" there and a double click signed people out. */}
+        <ul id={moreId} hidden={!moreOpen} className="mb-0.5 space-y-0.5">
+          {MORE.map((item) => (
+            <NavItem key={item.href} {...item} pathname={pathname} onNavigate={onNavigate} />
+          ))}
           <li>
             <form action={signOutAction}>
-              <button
-                type="submit"
-                className={`${itemCls} w-full text-ink-soft hover:bg-ink/5 hover:text-ink`}
-              >
+              <button type="submit" className={`${itemCls} w-full text-ink-soft hover:bg-ink/5 hover:text-ink`}>
                 <LogOut size={18} aria-hidden />
                 Sign out
               </button>
             </form>
           </li>
         </ul>
+        <button
+          type="button"
+          onClick={() => setMoreOpen((o) => !o)}
+          aria-expanded={moreOpen}
+          aria-controls={moreId}
+          className={`${itemCls} w-full text-ink-soft hover:bg-ink/5 hover:text-ink`}
+        >
+          <Ellipsis size={18} aria-hidden />
+          More
+          <ChevronDown
+            size={16}
+            aria-hidden
+            className={`ml-auto transition-transform duration-200 motion-reduce:transition-none ${moreOpen ? "" : "rotate-180"}`}
+          />
+        </button>
       </div>
     </div>
   );

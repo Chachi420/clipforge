@@ -3,7 +3,7 @@ import type { TrackingStatus } from "./types";
 /** How a clip's status reads to its clipper, everywhere on the dashboard. */
 export const CLIP_STATUS: Record<TrackingStatus, { label: string; tone: "success" | "warning" | "error" | "default" }> = {
   pending_review: { label: "In review", tone: "warning" },
-  tracking: { label: "Verified", tone: "success" },
+  tracking: { label: "Approved", tone: "success" },
   flagged: { label: "Flagged", tone: "error" },
   not_tracking: { label: "Not approved", tone: "default" },
 };

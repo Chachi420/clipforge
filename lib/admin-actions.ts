@@ -7,7 +7,7 @@ import { approvalBlock, fillPageName, payoutBlock, type ClipPage } from "./clip-
 import { isPostTaken, POST_TAKEN_MESSAGE } from "@/lib/duplicate-post";
 import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
-import { FEEDBACK_STATUS_LABELS, type AdminFeedbackItem, type FeedbackStatus } from "./feedback";
+import { planUpdate, statusLabel, type AdminFeedbackItem, type FeedbackStatus } from "./feedback";
 import { announceCampaign, announceClipApproved } from "./discord/notify";
 import { adminDb } from "./admin-db";
 import { alreadyOwnedMessage, isUniqueViolation, verifiedByAnotherUser } from "./account-ownership";
@@ -1572,10 +1572,11 @@ async function updateCampaignTakeRate__impl(id: string, takeRate: number) {
   revalidatePath("/brand", "layout");
 }
 
-// ── Feedback ─────────────────────────────────────────────────
+// ── Support ──────────────────────────────────────────────────
 
-/** Platform feedback for triage, newest first. Returns [] before migration 027. */
-export async function getAdminFeedback(statusFilter?: string): Promise<AdminFeedbackItem[]> {
+/** Support requests for triage, newest first; null when they couldn't be read,
+ *  so a failure never looks like an empty inbox. */
+export async function getAdminFeedback(statusFilter?: string): Promise<AdminFeedbackItem[] | null> {
   await requireAdmin();
   const db = adminDb();
   let q = db
@@ -1585,12 +1586,19 @@ export async function getAdminFeedback(statusFilter?: string): Promise<AdminFeed
     .limit(300);
   if (statusFilter && statusFilter !== "all") q = q.eq("status", statusFilter);
   const { data, error } = await q;
-  if (error) return [];
+  if (error) {
+    console.error("[support] requests failed:", error.message);
+    return null;
+  }
   const rows = (data ?? []) as any[];
   const userIds = [...new Set(rows.map((r) => r.user_id).filter(Boolean))];
   const people: Record<string, { name: string; email: string }> = {};
   if (userIds.length > 0) {
-    const { data: profiles } = await db.from("profiles").select("id, display_name, email").in("id", userIds);
+    const { data: profiles, error: peopleError } = await db.from("profiles").select("id, display_name, email").in("id", userIds);
+    if (peopleError) {
+      console.error("[support] senders failed:", peopleError.message);
+      return null;
+    }
     for (const p of (profiles ?? []) as any[]) people[p.id] = { name: p.display_name ?? "—", email: p.email ?? "" };
   }
   return rows.map((r) => ({
@@ -1609,23 +1617,23 @@ export async function getAdminFeedback(statusFilter?: string): Promise<AdminFeed
   }));
 }
 
-/** Move feedback through new → planned → done / closed, with an optional
- *  note the user sees. Planned/done/closed notify the user. */
+/** Move or answer a support request. The rules are in planUpdate (lib/feedback.ts). */
 async function updateFeedback__impl(id: string, status: FeedbackStatus, note?: string) {
   await requireAdmin();
   if (!["new", "planned", "done", "closed"].includes(status)) throw new Error("Invalid status.");
   const db = adminDb();
   const { data: row, error: readError } = await db
     .from("platform_feedback")
-    .select("id, user_id, message, status")
+    .select("id, user_id, message, status, category")
     .eq("id", id)
     .maybeSingle();
   if (readError) throw new Error(readError.message);
-  if (!row) throw new Error("Feedback not found.");
-  const cleanNote = note?.trim().slice(0, 1000) || null;
+  if (!row) throw new Error("Support request not found.");
+  const { patch, notice } = planUpdate(row as any, status, note);
+  const label = statusLabel(status, (row as any).category);
   const { error } = await db
     .from("platform_feedback")
-    .update({ status, admin_note: cleanNote, reviewed_at: new Date().toISOString() })
+    .update({ ...patch, reviewed_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw new Error(error.message);
   const snippet = String((row as any).message ?? "").slice(0, 80);
@@ -1634,26 +1642,20 @@ async function updateFeedback__impl(id: string, status: FeedbackStatus, note?: s
     action: "feedback.status",
     targetType: "feedback",
     targetId: id,
-    summary: `Marked feedback “${snippet}${snippet.length >= 80 ? "…" : ""}” as ${FEEDBACK_STATUS_LABELS[status]}`,
-    metadata: { from: (row as any).status, to: status, note: cleanNote },
+    summary: `${status === (row as any).status ? "Replied to" : "Updated"} support request “${snippet}${snippet.length >= 80 ? "…" : ""}” (${label})`,
+    metadata: { from: (row as any).status, to: status, note: patch.admin_note ?? null },
   });
-  if ((row as any).user_id && status !== "new" && status !== (row as any).status) {
-    const title =
-      status === "planned"
-        ? "Your feedback is planned"
-        : status === "done"
-          ? "Your feedback shipped"
-          : "Update on your feedback";
-    await insertNotificationInternal(
-      (row as any).user_id,
-      "feedback_update",
-      title,
-      cleanNote ?? `“${snippet}${snippet.length >= 80 ? "…" : ""}” is now ${FEEDBACK_STATUS_LABELS[status].toLowerCase()}. Thanks for helping improve Wondeed.`
-    );
-  }
-  revalidatePath("/admin/feedback");
-  revalidatePath("/dashboard/feedback");
-  revalidatePath("/brand/feedback");
+  revalidatePath("/admin/support");
+  revalidatePath("/dashboard/support");
+  revalidatePath("/brand/support");
+  if (!notice || !(row as any).user_id) return;
+  const told = await insertNotificationInternal(
+    (row as any).user_id,
+    "feedback_update",
+    notice,
+    patch.admin_note ?? `“${snippet}${snippet.length >= 80 ? "…" : ""}” is now ${label.toLowerCase()}. Open Support to see it.`
+  );
+  if (!told) throw new Error("Saved, but the notification couldn't be sent. They'll see it on their Support page.");
 }
 
 // ── Client-facing wrappers ──────────────────────────────────

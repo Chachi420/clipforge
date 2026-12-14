@@ -1,15 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Bell, Menu } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
+import { DiscordLogo } from "./DiscordLogo";
 import { useDashboardMenu } from "./DashboardChrome";
+import { useDiscordLink, type DiscordState } from "./useDiscordLink";
+import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 import { getUnreadNotificationCount } from "@/app/dashboard/notifications/actions";
 
+const orbCls =
+  "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line/15 text-ink transition-colors hover:bg-ink/5";
+
 /**
- * Sticky page header: hamburger (mobile), page H1 + subtitle, then the
- * page-primary action slot, the notifications bell, and the theme toggle.
+ * Page header: title and subtitle, then Link Discord (until it's done), the
+ * page's own action, the notifications bell and the theme toggle.
+ *
+ * Below lg the title row sticks, so the menu button stays in reach, and the
+ * buttons get their own row under it: sharing one row squeezed the title to a
+ * letter. From lg both rows dissolve (lg:contents) into a single line. The
+ * action is one element placed by CSS, so its state is never doubled.
  */
 export default function Header({
   title,
@@ -17,51 +29,82 @@ export default function Header({
   action,
 }: {
   title: string;
-  subtitle?: string;
-  action?: React.ReactNode;
+  subtitle?: ReactNode;
+  action?: ReactNode;
 }) {
-  const { openMenu, menuButtonRef } = useDashboardMenu();
+  const { openMenu, menuButtonRef, discord } = useDashboardMenu();
+  const pathname = usePathname();
+  // Settings has the full Discord card.
+  const needsDiscord = !(discord.linked && discord.inGuild) && !pathname.startsWith("/dashboard/settings");
 
   return (
-    // Floating Liquid Glass bar (same material as the admin and marketing
-    // navs) instead of a solid paper strip, so it sits in the theme rather
-    // than reading as a separate black/white banner.
-    <header className="pointer-events-none sticky top-0 z-30 px-3 pt-3 sm:px-5">
-      {/* Phones: title row (menu · title · bell · theme) and the page action
-          on its own full-width row underneath — sharing one row squeezed the
-          title to a letter ("A.") and the button overlapped the subtitle.
-          sm+: a single row, action next to the bell. One action element,
-          reordered with CSS, so dialogs/state inside it are never doubled. */}
-      <div className="lg-bar pointer-events-auto flex min-h-[60px] flex-wrap items-center gap-x-2 gap-y-2 rounded-[1.75rem] px-3 py-2 sm:flex-nowrap sm:gap-3 sm:rounded-full sm:py-1.5 sm:pl-6 sm:pr-2">
+    <header className="contents lg:flex lg:flex-wrap lg:items-center lg:gap-3 lg:px-8 lg:pt-7">
+      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-line/10 bg-paper/90 px-4 py-2.5 backdrop-blur-md sm:px-8 lg:contents">
         <button
           ref={(el) => {
             menuButtonRef.current = el;
           }}
           onClick={openMenu}
           aria-label="Open menu"
-          className="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink hover:bg-ink/5 lg:hidden"
+          className={`${orbCls} lg:hidden`}
         >
           <Menu size={20} aria-hidden />
         </button>
 
-        <div className="min-w-0 flex-1">
-          <h1 className="display truncate text-xl text-ink">{title}</h1>
-          {subtitle && (
-            <p className="line-clamp-2 text-sm text-ink-faint sm:truncate">{subtitle}</p>
-          )}
+        <div className="min-w-0 flex-1 pl-1 lg:order-1 lg:pl-0">
+          <h1 className="display line-clamp-2 text-xl leading-tight text-ink lg:text-3xl">{title}</h1>
+          {subtitle && <div className="line-clamp-2 text-sm text-ink-faint lg:mt-1">{subtitle}</div>}
         </div>
 
-        {action && (
-          <div className="order-last w-full pb-1 sm:order-none sm:w-auto sm:shrink-0 sm:pb-0 [&>*]:w-full sm:[&>*]:w-auto">
-            {action}
-          </div>
-        )}
-
-        <NotificationBell />
-
-        <ThemeToggle />
+        <div className="flex shrink-0 gap-2 lg:order-3 lg:gap-3">
+          <NotificationBell />
+          <ThemeToggle className="!bg-transparent md:!h-11 md:!w-11" />
+        </div>
       </div>
+
+      {(needsDiscord || action) && (
+        <div
+          data-tour="upload"
+          className="flex flex-wrap items-start gap-3 px-4 pt-4 sm:px-8 lg:order-2 lg:flex-nowrap lg:justify-end lg:p-0 [&>*]:flex-1 [&>*]:whitespace-nowrap sm:[&>*]:flex-none"
+        >
+          {needsDiscord && <DiscordButton {...discord} />}
+          {action}
+        </div>
+      )}
     </header>
+  );
+}
+
+const discordCls =
+  "inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#5865f2] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#4752c4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60";
+
+/** Link Discord, or Join server for someone linked who isn't in it yet. */
+function DiscordButton({ linked }: DiscordState) {
+  const { busy, message, link, recheck } = useDiscordLink();
+  // After opening the invite the same button checks that they got in.
+  const [invited, setInvited] = useState(false);
+
+  return (
+    <div className="lg:max-w-xs">
+      {!linked ? (
+        <button type="button" onClick={link} disabled={busy !== null} className={discordCls}>
+          <DiscordLogo /> {busy === "link" ? "Opening Discord…" : "Link Discord"}
+        </button>
+      ) : !invited ? (
+        <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer" onClick={() => setInvited(true)} className={discordCls}>
+          <DiscordLogo /> Join server
+        </a>
+      ) : (
+        <button type="button" onClick={recheck} disabled={busy !== null} className={discordCls}>
+          <DiscordLogo /> {busy === "check" ? "Checking…" : "I've joined"}
+        </button>
+      )}
+      {message && (
+        <p role="alert" className="mt-2 whitespace-normal text-sm text-ink-soft">
+          {message}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -86,12 +129,12 @@ function NotificationBell() {
   return (
     <Link
       href="/dashboard/notifications"
-      aria-label={unread ? `${unread} unread notifications` : "Notifications"}
-      className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-ink/5"
+      aria-label={unread ? `${unread} unread notification${unread === 1 ? "" : "s"}` : "Notifications"}
+      className={orbCls}
     >
       <Bell size={18} aria-hidden />
       {unread != null && unread > 0 && (
-        <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-xs sm:text-[10px] font-bold leading-none text-paper">
+        <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-xs font-bold leading-none text-paper sm:text-[10px]">
           {unread > 99 ? "99+" : unread}
         </span>
       )}

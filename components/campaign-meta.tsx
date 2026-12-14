@@ -13,10 +13,10 @@ export function statusLabel(c: Campaign): string {
 }
 
 /** Reward line. Legacy pot rows never fall back to a $0 rate. */
-export function rewardText(c: Campaign): string {
+export function rewardText(c: Campaign, per = "/100K"): string {
   if (isEnded(c)) return "Closed";
   if (c.payoutMode === "pot") return c.potValue ? `$${formatCompact(c.potValue)} pot` : "TBA";
-  return `$${formatCompact(c.ratePer100k)}/100K`;
+  return `$${formatCompact(c.ratePer100k)}${per}`;
 }
 
 export function budgetText(c: Campaign): string {

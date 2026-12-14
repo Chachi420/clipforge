@@ -5,6 +5,15 @@ export function formatCompact(n: number): string {
   return `${n}`;
 }
 
+const dollars = (n: number, cents: 0 | 2) =>
+  `$${n.toLocaleString("en-US", { minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
+
+/** $10, $1,250, $25.40: cents in full or not at all. */
 export function formatMoney(n: number): string {
-  return `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  return dollars(n, Math.round(n * 100) % 100 === 0 ? 0 : 2);
+}
+
+/** $10.00, $0.00: for balances and columns of amounts. */
+export function formatMoneyExact(n: number): string {
+  return dollars(n, 2);
 }

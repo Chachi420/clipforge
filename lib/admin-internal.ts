@@ -6,16 +6,19 @@
 import { adminDb } from "./admin-db";
 import { notifyDiscordUser } from "./discord/notify";
 
+/** False when the notification couldn't be saved; the failure is logged. */
 export async function insertNotificationInternal(
   userId: string,
   type: string,
   title: string,
   body: string
-) {
+): Promise<boolean> {
   const db = adminDb();
-  await db.from("notifications").insert({ user_id: userId, type, title, body });
+  const { error } = await db.from("notifications").insert({ user_id: userId, type, title, body });
+  if (error) console.error("[notifications] insert failed:", type, error.message);
   // Mirror to the user's Discord DMs (background, best-effort).
   notifyDiscordUser(userId, type, title, body);
+  return !error;
 }
 
 export async function logAdminActionInternal(input: {
@@ -27,7 +30,7 @@ export async function logAdminActionInternal(input: {
   metadata?: Record<string, unknown>;
 }) {
   const db = adminDb();
-  await db.from("admin_audit_log").insert({
+  const { error } = await db.from("admin_audit_log").insert({
     actor: input.actor,
     action: input.action,
     target_type: input.targetType,
@@ -35,4 +38,5 @@ export async function logAdminActionInternal(input: {
     summary: input.summary,
     metadata: input.metadata ?? {},
   });
+  if (error) console.error("[audit] insert failed:", input.action, error.message);
 }

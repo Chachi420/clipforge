@@ -8,18 +8,21 @@ import { updateFeedback } from "@/lib/admin-actions";
 import { call } from "@/lib/action-result";
 import {
   FEEDBACK_CATEGORIES,
-  FEEDBACK_STATUS_LABELS,
+  statusLabel,
   type AdminFeedbackItem,
+  type FeedbackCategory,
   type FeedbackStatus,
 } from "@/lib/feedback";
 
 const STATUS_TONE = { new: "default", planned: "warning", done: "success", closed: "default" } as const;
-const NEXT: { status: FeedbackStatus; label: string }[] = [
-  { status: "planned", label: "Planned" },
-  { status: "done", label: "Shipped" },
-  { status: "closed", label: "Close" },
-  { status: "new", label: "Reopen" },
-];
+const STATUSES: FeedbackStatus[] = ["planned", "done", "closed", "new"];
+
+/** What the button that moves a request there says. */
+function moveLabel(status: FeedbackStatus, category: FeedbackCategory): string {
+  if (status === "new") return "Reopen";
+  if (status === "closed") return "Close";
+  return statusLabel(status, category);
+}
 
 export default function FeedbackTriage({ items }: { items: AdminFeedbackItem[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -32,6 +35,7 @@ export default function FeedbackTriage({ items }: { items: AdminFeedbackItem[] }
     setError(null);
     try {
       await call(updateFeedback(id, status, notes[id]));
+      setNotes((n) => ({ ...n, [id]: "" }));
       router.refresh();
     } catch (e: any) {
       setError(e.message ?? "Update failed.");
@@ -43,8 +47,8 @@ export default function FeedbackTriage({ items }: { items: AdminFeedbackItem[] }
   if (items.length === 0) {
     return (
       <EmptyState
-        title="No feedback here"
-        body="Feedback from the Dashboard and Brand Feedback pages shows up here. (If nothing ever appears, run migration 027.)"
+        title="No requests here"
+        body="Messages from the clipper and brand Support pages show up here."
       />
     );
   }
@@ -58,7 +62,8 @@ export default function FeedbackTriage({ items }: { items: AdminFeedbackItem[] }
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>{FEEDBACK_CATEGORIES.find((c) => c.value === f.category)?.label ?? f.category}</Badge>
-                <Badge tone={STATUS_TONE[f.status]}>{FEEDBACK_STATUS_LABELS[f.status]}</Badge>
+                <Badge tone={STATUS_TONE[f.status]}>{statusLabel(f.status, f.category)}</Badge>
+                {f.status === "new" && f.adminNote && <Badge tone="success">Replied</Badge>}
                 <span className="text-xs text-ink-faint">{f.createdAt}</span>
               </div>
               <p className="mt-1 text-sm text-ink-soft">
@@ -78,7 +83,7 @@ export default function FeedbackTriage({ items }: { items: AdminFeedbackItem[] }
           <p className="mt-3 whitespace-pre-wrap break-words text-sm text-ink">{f.message}</p>
           {f.adminNote && (
             <p className="mt-2 rounded-md bg-ink/[0.04] px-3 py-2 text-sm text-ink-soft">
-              <span className="font-semibold text-ink">Your note: </span>
+              <span className="font-semibold text-ink">Your last reply: </span>
               {f.adminNote}
             </p>
           )}
@@ -86,19 +91,28 @@ export default function FeedbackTriage({ items }: { items: AdminFeedbackItem[] }
             <input
               value={notes[f.id] ?? ""}
               onChange={(e) => setNotes((n) => ({ ...n, [f.id]: e.target.value }))}
-              placeholder="Optional note to the user (shown in their notification)"
+              aria-label={`Reply to ${f.userName}`}
+              placeholder="Write a reply (they get a notification)"
               className="min-w-0 flex-1 rounded-lg border border-line/15 bg-paper px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-ink/40"
             />
             <div className="flex flex-wrap gap-2">
-              {NEXT.filter((n) => n.status !== f.status).map((n) => (
+              <Button
+                onClick={() => move(f.id, f.status)}
+                disabled={busy === f.id || !notes[f.id]?.trim()}
+                variant="outline"
+                className="!px-3 !py-1.5 text-xs"
+              >
+                Send reply
+              </Button>
+              {STATUSES.filter((s) => s !== f.status).map((s) => (
                 <Button
-                  key={n.status}
-                  onClick={() => move(f.id, n.status)}
+                  key={s}
+                  onClick={() => move(f.id, s)}
                   disabled={busy === f.id}
-                  variant={n.status === "planned" || n.status === "done" ? "primary" : "outline"}
+                  variant={s === "planned" || s === "done" ? "primary" : "outline"}
                   className="!px-3 !py-1.5 text-xs"
                 >
-                  {busy === f.id ? "…" : n.label}
+                  {busy === f.id ? "…" : moveLabel(s, f.category)}
                 </Button>
               ))}
             </div>

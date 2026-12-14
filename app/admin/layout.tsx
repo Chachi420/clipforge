@@ -20,7 +20,7 @@ const NAV = [
   { href: "/admin/payouts", label: "Payouts" },
   { href: "/admin/requests", label: "Requests" },
   { href: "/admin/billing", label: "Billing" },
-  { href: "/admin/feedback", label: "Feedback" },
+  { href: "/admin/support", label: "Support" },
   { href: "/admin/audit", label: "Activity" },
   { href: "/admin/agents", label: "AI agents" },
 ];

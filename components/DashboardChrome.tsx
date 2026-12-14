@@ -11,12 +11,14 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { SidebarNav, type SidebarProfile } from "./Sidebar";
+import type { DiscordState } from "./useDiscordLink";
 
 type MenuState = {
   open: boolean;
   openMenu: () => void;
   closeMenu: () => void;
   menuButtonRef: { current: HTMLButtonElement | null };
+  discord: DiscordState;
 };
 
 const MenuContext = createContext<MenuState>({
@@ -24,9 +26,10 @@ const MenuContext = createContext<MenuState>({
   openMenu: () => {},
   closeMenu: () => {},
   menuButtonRef: { current: null },
+  discord: { linked: true, inGuild: true },
 });
 
-/** Access the dashboard drawer menu state (Header's hamburger uses this). */
+/** What every page's Header needs from the layout: the drawer menu and the Discord state. */
 export function useDashboardMenu() {
   return useContext(MenuContext);
 }
@@ -38,9 +41,13 @@ export function useDashboardMenu() {
  */
 export function DashboardShell({
   profile,
+  discord,
+  needsPayoutMethod,
   children,
 }: {
   profile: SidebarProfile;
+  discord: DiscordState;
+  needsPayoutMethod: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -100,11 +107,11 @@ export function DashboardShell({
   }, [open ]);
 
   return (
-    <MenuContext.Provider value={{ open, openMenu, closeMenu, menuButtonRef }}>
+    <MenuContext.Provider value={{ open, openMenu, closeMenu, menuButtonRef, discord }}>
       <div className="flex min-h-screen">
         <aside className="hidden w-60 shrink-0 border-r border-line/10 bg-paper lg:block">
           <div className="sticky top-0 h-screen">
-            <SidebarNav profile={profile} />
+            <SidebarNav profile={profile} needsPayoutMethod={needsPayoutMethod} />
           </div>
         </aside>
         <div className="min-w-0 flex-1">{children}</div>
@@ -139,7 +146,7 @@ export function DashboardShell({
               </button>
             </div>
             <div className="min-h-0 flex-1">
-              <SidebarNav profile={profile} onNavigate={closeMenu} />
+              <SidebarNav profile={profile} needsPayoutMethod={needsPayoutMethod} onNavigate={closeMenu} />
             </div>
           </div>
         </div>
