@@ -3,34 +3,24 @@ import { DashboardShell } from "@/components/DashboardChrome";
 import { getSessionUser } from "@/lib/auth";
 import { getDashboardProfile } from "@/lib/dashboard-profile";
 import { isLive } from "@/lib/db";
-import { getUserRole } from "@/lib/brand-db";
 import { getPayoutDestination } from "@/lib/clipper-money";
+import { getUnreadNotificationCount } from "./notifications/actions";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  // All three reads are cached: the home page reuses the results.
   const user = await getSessionUser();
   if (isLive() && !user) redirect("/login");
-  // Start these now, so they run alongside the role check.
-  const profilePromise = getDashboardProfile(user);
-  // If the role check redirects first, don't leave a rejection unhandled.
-  profilePromise.catch(() => {});
-  const destinationPromise = getPayoutDestination(); // never rejects
-  if (user) {
-    // One role per account: brand-role users belong on the brand side.
-    try {
-      const role = await Promise.race([
-        getUserRole(user.id),
-        new Promise<string>((_, reject) =>
-          setTimeout(() => reject(new Error("role timeout")), 5000)
-        ),
-      ]);
-      if (role === "brand") redirect("/brand");
-    } catch (e) {
-      if (e instanceof Error && e.message.includes("NEXT_REDIRECT")) throw e;
-      // Role check failed — let the page load; don't block on infra hiccups.
-    }
-  }
-  const [profile, destination] = await Promise.all([profilePromise, destinationPromise]);
+  // The profile and the payout method are cached: the home page reuses them.
+  const [profile, destination, count] = await Promise.all([
+    getDashboardProfile(user),
+    getPayoutDestination(),
+    getUnreadNotificationCount().catch((e) => {
+      console.error("[dashboard] bell:", e);
+      return null;
+    }),
+  ]);
+  // One role per account: brand users belong on the brand side. An unreadable
+  // role lets the page load rather than block on a hiccup.
+  if (user && profile.role === "brand") redirect("/brand");
   return (
     <DashboardShell
       profile={{
@@ -39,6 +29,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       }}
       discord={profile.discord}
       needsPayoutMethod={destination === "none"}
+      unread={{ count }}
     >
       {children}
     </DashboardShell>

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import WarmLink from "@/components/WarmLink";
 import { ChevronRight, Upload } from "lucide-react";
 import { Dialog } from "@/components/ui";
 
@@ -24,9 +24,9 @@ export default function UploadClipsButton({ campaigns, primary }: { campaigns: T
 
   if (campaigns.length < 2) {
     return (
-      <Link href={campaigns[0] ? uploadHref(campaigns[0]) : "/dashboard/campaigns"} prefetch={false} className={cls}>
+      <WarmLink href={campaigns[0] ? uploadHref(campaigns[0]) : "/dashboard/campaigns"} className={cls}>
         {label}
-      </Link>
+      </WarmLink>
     );
   }
   return (
@@ -39,15 +39,14 @@ export default function UploadClipsButton({ campaigns, primary }: { campaigns: T
           <ul className="divide-y divide-line/10 rounded-card border border-line/10">
             {campaigns.map((c, i) => (
               <li key={c.slug}>
-                <Link
+                <WarmLink
                   href={uploadHref(c)}
-                  prefetch={false}
                   autoFocus={i === 0}
                   className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-ink/[0.04]"
                 >
                   {c.name}
                   <ChevronRight size={16} aria-hidden className="shrink-0 text-ink-faint" />
-                </Link>
+                </WarmLink>
               </li>
             ))}
           </ul>

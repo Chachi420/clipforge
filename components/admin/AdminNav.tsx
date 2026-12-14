@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import WarmLink from "@/components/WarmLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useLiquidLens } from "@/components/glass/LiquidLens";
@@ -35,7 +35,7 @@ export default function AdminNav({ items }: { items: AdminNavItem[] }) {
     >
       <div ref={ref} {...handlers} className="relative flex w-max items-center">
         {items.map((n, i) => (
-          <Link
+          <WarmLink
             key={n.href}
             href={n.href}
             data-lens-item
@@ -44,7 +44,7 @@ export default function AdminNav({ items }: { items: AdminNavItem[] }) {
             className="lg-item shrink-0 rounded-full px-4 py-2.5 text-sm font-medium"
           >
             {n.label}
-          </Link>
+          </WarmLink>
         ))}
         {/* Seen through the lens: the same tabs, lit and magnified. */}
         <div {...activeLayerProps} className={`${activeLayerProps.className} flex items-center`}>

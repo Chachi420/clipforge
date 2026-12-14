@@ -4,11 +4,13 @@ import EarnedClipTable from "@/components/EarnedClipTable";
 import { Card, NightCard, Stat } from "@/components/ui";
 import { readUserClips, readUserSocialAccounts } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { getOwed } from "@/lib/clipper-money";
 import { formatCompact } from "@/lib/format";
 import type { Clip } from "@/lib/types";
 
 export default async function ClipsPage({ searchParams }: { searchParams: { clip?: string | string[] } }) {
   const user = await getSessionUser().catch(() => null);
+  void getOwed(); // The table prices its clips with this; start it now.
   const [clips, accounts] = await Promise.all([
     readUserClips(user?.id ?? ""),
     readUserSocialAccounts(user?.id ?? ""),

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import WarmLink from "@/components/WarmLink";
 import { EmptyState } from "@/components/ui";
 import { requireBrand } from "@/lib/brand-actions";
 import { getBrandCampaigns } from "@/lib/brand-db";
@@ -56,7 +56,7 @@ export default async function BrandCampaignsPage({
 
       <div className="flex flex-wrap items-center gap-2">
         {TABS.map((t) => (
-          <Link
+          <WarmLink
             key={t.key}
             href={t.key === "all" ? "/brand/campaigns" : `/brand/campaigns?status=${t.key}`}
             className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
@@ -66,7 +66,7 @@ export default async function BrandCampaignsPage({
             }`}
           >
             {t.label}
-          </Link>
+          </WarmLink>
         ))}
       </div>
 

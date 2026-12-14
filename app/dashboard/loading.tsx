@@ -1,6 +1,5 @@
 // Shown inside the dashboard shell (sidebar stays) while a page's server
-// data loads. Also caps link prefetches here, so hovering the nav no longer
-// renders every page in full.
+// data loads. Pages loaded ahead of the click (components/WarmLink.tsx) skip it.
 export default function DashboardLoading() {
   return (
     <div className="space-y-6 px-4 py-6 sm:px-8 sm:py-8" aria-busy="true" aria-label="Loading">

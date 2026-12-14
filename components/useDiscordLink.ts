@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { recheckDiscordMembership } from "@/lib/actions";
 import { call } from "@/lib/action-result";
+import { createClient } from "@/lib/supabase/client";
 
 /** What the layout knows about this clipper's Discord. Both are needed to post. */
 export type DiscordState = { linked: boolean; inGuild: boolean };
@@ -21,10 +22,8 @@ export function useDiscordLink() {
     setBusy("link");
     setMessage(null);
     try {
-      // Loaded on click: the button is on every dashboard page, and the
-      // Supabase browser client is only needed to start the Discord link.
-      const { createClient } = await import("@/lib/supabase/client");
-      const { error } = await createClient().auth.linkIdentity({
+      const supabase = await createClient();
+      const { error } = await supabase.auth.linkIdentity({
         provider: "discord",
         options: {
           redirectTo: `${window.location.origin}/auth/callback?via=discord&next=/dashboard/settings`,

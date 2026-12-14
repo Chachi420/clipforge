@@ -11,7 +11,8 @@ const nextConfig = {
     // scan-clips cron, and the user's own edits call revalidatePath (which
     // clears this cache immediately), so a minute of reuse is safe.
     // Pinned explicitly: Next 15 drops the dynamic default from 30 to 0.
-    staleTimes: { dynamic: 60, static: 300 },
+    // static also covers pages loaded ahead of a click (components/WarmLink.tsx).
+    staleTimes: { dynamic: 60, static: 60 },
   },
   // Old public URLs that other sites still link to.
   async redirects() {

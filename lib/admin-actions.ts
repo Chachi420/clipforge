@@ -1046,62 +1046,30 @@ export interface AdminClipper {
   pendingPayout: number;
 }
 
-/** `.in(column, ids)` puts every id in the URL; ~100 uuids is ~3.8 KB, safely
- *  under the gateway's URL limit (all 320+ clippers in one request got a 414). */
-const IN_FILTER_BATCH = 100;
-
-async function selectInBatches<T>(
-  ids: string[],
-  query: (batch: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
-): Promise<T[]> {
-  const batches: string[][] = [];
-  for (let i = 0; i < ids.length; i += IN_FILTER_BATCH) batches.push(ids.slice(i, i + IN_FILTER_BATCH));
-  const results = await Promise.all(batches.map(query));
-  const failed = results.find((r) => r.error);
-  if (failed?.error) throw new Error(failed.error.message);
-  return results.flatMap((r) => r.data ?? []);
-}
-
 export async function getAdminClippers(): Promise<AdminClipper[]> {
   await requireAdmin();
   const db = adminDb();
+  // One query: the database counts each clipper's clips and verified accounts.
   const { data: profiles, error } = await db
     .from("profiles")
-    .select("id, display_name, email, status, created_at")
+    .select(
+      "id, display_name, email, status, created_at, clips!clips_user_id_fkey(count), social_accounts(count), payouts(estimated_amount, final_amount, status)"
+    )
     .eq("role", "clipper")
+    .eq("social_accounts.verified", true)
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
-  const ids = (profiles ?? []).map((p: any) => p.id);
-  const [clips, accounts, payouts] = await Promise.all([
-    selectInBatches(ids, (batch) => db.from("clips").select("user_id").in("user_id", batch)),
-    selectInBatches(ids, (batch) =>
-      db.from("social_accounts").select("user_id").in("user_id", batch).eq("verified", true)
-    ),
-    selectInBatches(ids, (batch) =>
-      db.from("payouts").select("user_id, estimated_amount, final_amount, status").in("user_id", batch)
-    ),
-  ]);
-  const clipCount: Record<string, number> = {};
-  for (const c of clips as any[]) clipCount[c.user_id] = (clipCount[c.user_id] ?? 0) + 1;
-  const acctCount: Record<string, number> = {};
-  for (const a of accounts as any[]) acctCount[a.user_id] = (acctCount[a.user_id] ?? 0) + 1;
-  const earned: Record<string, number> = {};
-  const pending: Record<string, number> = {};
-  for (const p of payouts as any[]) {
-    const amt = Number(p.final_amount ?? p.estimated_amount ?? 0);
-    earned[p.user_id] = (earned[p.user_id] ?? 0) + amt;
-    if (p.status === "pending") pending[p.user_id] = (pending[p.user_id] ?? 0) + amt;
-  }
+  const total = (payouts: any[]) => payouts.reduce((sum, r) => sum + Number(r.final_amount ?? r.estimated_amount ?? 0), 0);
   return (profiles ?? []).map((p: any) => ({
     id: p.id,
     displayName: p.display_name ?? "—",
     email: p.email ?? "",
     status: p.status ?? "active",
     joinedAt: (p.created_at ?? "").slice(0, 10),
-    clipCount: clipCount[p.id] ?? 0,
-    verifiedAccounts: acctCount[p.id] ?? 0,
-    totalEarned: earned[p.id] ?? 0,
-    pendingPayout: pending[p.id] ?? 0,
+    clipCount: p.clips[0]?.count ?? 0,
+    verifiedAccounts: p.social_accounts[0]?.count ?? 0,
+    totalEarned: total(p.payouts),
+    pendingPayout: total(p.payouts.filter((r: any) => r.status === "pending")),
   }));
 }
 

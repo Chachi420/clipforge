@@ -1,4 +1,4 @@
-import Link from "next/link";
+import WarmLink from "@/components/WarmLink";
 import { BadgeCheck } from "lucide-react";
 import { Card, PlatformDot } from "@/components/ui";
 import { PLATFORM_LABELS, type SocialAccount } from "@/lib/types";
@@ -42,9 +42,9 @@ export default function ClipAccounts({ accounts }: { accounts: SocialAccount[] |
             ))}
           </ul>
         )}
-        <Link href="/dashboard/accounts" prefetch={false} className={linkCls}>
+        <WarmLink href="/dashboard/accounts" className={linkCls}>
           {accounts?.length === 0 ? "Add account" : "Manage accounts"}
-        </Link>
+        </WarmLink>
       </Card>
     </section>
   );

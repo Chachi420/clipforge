@@ -3,6 +3,7 @@ import CampaignDetail from "@/components/CampaignDetail";
 import EarnedClipTable from "@/components/EarnedClipTable";
 import { getBounties, getCampaign, isLive, readUserClips, readUserPayouts } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { getOwed } from "@/lib/clipper-money";
 
 // The upload action (lib/actions.ts uploadClips) runs on this route and can
 // wait up to 90 s per platform for Apify to read the posts' authors.
@@ -20,6 +21,7 @@ export default async function CampaignRoute({
     const user = await getSessionUser();
     userId = user?.id;
   }
+  void getOwed(); // The clip table prices its clips with this; start it now.
   const campaign = await getCampaign(params.slug, userId);
   if (!campaign) notFound();
   const [bounties, clips, payouts] = await Promise.all([

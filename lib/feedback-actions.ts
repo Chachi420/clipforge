@@ -8,6 +8,7 @@ import { attempt } from "./action-result";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
+import { getSessionUser } from "./auth";
 import { adminDb } from "./admin-db";
 import { insertNotificationInternal } from "./admin-internal";
 import { ADMIN_EMAIL } from "./admin";
@@ -98,12 +99,9 @@ async function submitFeedback__impl(input: {
  *  failed. Empty in demo mode — the page still renders the form. */
 export async function getMyFeedback(): Promise<FeedbackItem[] | null> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return [];
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return [];
-  const { data, error } = await supabase
+  const { data, error } = await createClient()
     .from("platform_feedback")
     .select("id, category, message, rating, status, admin_note, created_at")
     .eq("user_id", user.id)

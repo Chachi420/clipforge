@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import Link from "next/link";
+import WarmLink from "@/components/WarmLink";
 import { redirect } from "next/navigation";
 import Greeting from "./_components/Greeting";
 import CampaignGrid from "@/components/CampaignGrid";
@@ -14,7 +14,6 @@ import { getDashboardProfile } from "@/lib/dashboard-profile";
 import { getFundedBrandIds, readCampaigns, readUserClips, readUserPayouts } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { isAdminUser } from "@/lib/admin";
-import type { Clip, PayoutCycle } from "@/lib/types";
 
 const MAX_CAMPAIGNS = 12;
 const MAX_CLIPS = 5;
@@ -31,25 +30,23 @@ export default async function DashboardHome() {
   const userId = user?.id;
   // Admins land on the admin side (single authorized Google account).
   if (user && isAdminUser(user)) redirect("/admin");
-  const { displayName, discord } = await getDashboardProfile(user);
 
-  // The per-user reads don't depend on campaigns: start them now so they
-  // run alongside the campaigns → funded-brands chain instead of after it.
-  // Null means a read failed, which is shown as that and never as "none yet".
-  const userDataPromise: Promise<[PayoutCycle[] | null, Clip[] | null]> = userId
-    ? Promise.all([readUserPayouts(userId), readUserClips(userId)])
-    : Promise.resolve([[], []]);
-  // Don't leave a rejection unhandled if the campaigns chain throws first.
-  userDataPromise.catch(() => {});
-
-  const readable = await readCampaigns(userId);
+  // Everything at once. Pricing the balance is the slowest read, so it starts
+  // here too; the parts that show it wait for it on their own (Suspense).
+  void getOwed();
+  const [{ displayName, discord }, readable, payouts, clips] = await Promise.all([
+    getDashboardProfile(user),
+    // Null means a read failed, which is shown as that and never as "none yet".
+    readCampaigns(userId),
+    userId ? readUserPayouts(userId) : [],
+    userId ? readUserClips(userId) : [],
+  ]);
   const campaigns = readable ?? [];
   const joinedActive = campaigns.filter((c) => c.isJoined && c.status === "active");
   const newCampaigns = campaigns.filter((c) => !c.isJoined && c.status === "active");
   const fundedBrands = await getFundedBrandIds(
     campaigns.map((c) => c.brandId).filter((b): b is string => Boolean(b))
   );
-  const [payouts, clips] = await userDataPromise;
 
   const requested =
     payouts &&
@@ -82,14 +79,13 @@ export default async function DashboardHome() {
       />
       <div className="space-y-8 px-4 py-6 sm:px-8 sm:py-8">
         {flaggedClips > 0 && (
-          <Link
+          <WarmLink
             href="/dashboard/clips"
-            prefetch={false}
             className="block rounded-card border border-status-error/30 bg-status-error/10 px-4 py-3 text-sm text-ink transition-colors hover:bg-status-error/15"
           >
             {flaggedClips === 1 ? "1 clip is" : `${flaggedClips} clips are`} flagged and not counted for pay.{" "}
             <span className="font-semibold underline underline-offset-2">See why</span>
-          </Link>
+          </WarmLink>
         )}
 
         <section aria-labelledby="payout-heading" data-tour="earnings">
@@ -178,12 +174,11 @@ function SectionHead({ id, title, children }: { id: string; title: string; child
 
 function HeadLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link
+    <WarmLink
       href={href}
-      prefetch={false}
       className="shrink-0 text-sm font-medium text-ink-soft underline-offset-4 hover:text-ink hover:underline"
     >
       {children}
-    </Link>
+    </WarmLink>
   );
 }

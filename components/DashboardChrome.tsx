@@ -12,6 +12,7 @@ import {
 import { X } from "lucide-react";
 import { SidebarNav, type SidebarProfile } from "./Sidebar";
 import type { DiscordState } from "./useDiscordLink";
+import { useUnread, type Unread } from "./useUnread";
 
 type MenuState = {
   open: boolean;
@@ -19,6 +20,7 @@ type MenuState = {
   closeMenu: () => void;
   menuButtonRef: { current: HTMLButtonElement | null };
   discord: DiscordState;
+  unread: number | null;
 };
 
 const MenuContext = createContext<MenuState>({
@@ -27,9 +29,10 @@ const MenuContext = createContext<MenuState>({
   closeMenu: () => {},
   menuButtonRef: { current: null },
   discord: { linked: true, inGuild: true },
+  unread: 0,
 });
 
-/** What every page's Header needs from the layout: the drawer menu and the Discord state. */
+/** What every page's Header needs from the layout: the drawer menu, the Discord state and the bell's count. */
 export function useDashboardMenu() {
   return useContext(MenuContext);
 }
@@ -43,13 +46,16 @@ export function DashboardShell({
   profile,
   discord,
   needsPayoutMethod,
+  unread: unreadFromServer,
   children,
 }: {
   profile: SidebarProfile;
   discord: DiscordState;
   needsPayoutMethod: boolean;
+  unread: Unread;
   children: ReactNode;
 }) {
+  const unread = useUnread(unreadFromServer);
   const [open, setOpen] = useState(false);
   const [entered, setEntered] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -107,7 +113,7 @@ export function DashboardShell({
   }, [open ]);
 
   return (
-    <MenuContext.Provider value={{ open, openMenu, closeMenu, menuButtonRef, discord }}>
+    <MenuContext.Provider value={{ open, openMenu, closeMenu, menuButtonRef, discord, unread }}>
       <div className="flex min-h-screen">
         <aside className="hidden w-60 shrink-0 border-r border-line/10 bg-paper lg:block">
           <div className="sticky top-0 h-screen">

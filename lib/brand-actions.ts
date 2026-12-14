@@ -1,7 +1,9 @@
 "use server";
 
 
+import { cache } from "react";
 import { attempt } from "./action-result";
+import { getSessionUser } from "./auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
@@ -32,17 +34,17 @@ function checkPlatforms(platforms: Platform[]): Platform[] {
  * Every brand server action MUST go through this — never trust client input.
  */
 export async function requireBrand() {
+  return brandContext();
+}
+
+/** Cached per page render: the brand layout and the page both ask. Server
+ *  actions run outside a render, so they always check afresh. */
+const brandContext = cache(async () => {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     throw new Error("Demo mode: connect Supabase to enable brand actions.");
   }
   const supabase = createClient();
-  let user;
-  try {
-    const { data } = await supabase.auth.getUser();
-    user = data.user;
-  } catch {
-    user = null;
-  }
+  const user = await getSessionUser();
   if (!user) redirect("/brand/login");
 
   const role = await getUserRole(user.id);
@@ -91,7 +93,7 @@ export async function requireBrand() {
     };
   }
   return { supabase, userId: user.id, brandId: brand.id, brand };
-}
+});
 
 /** Verify a campaign belongs to the caller's brand; returns its id. */
 async function ownCampaign(supabase: any, brandId: string, campaignId: string) {

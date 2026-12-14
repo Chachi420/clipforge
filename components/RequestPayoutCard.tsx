@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import Link from "next/link";
+import WarmLink from "@/components/WarmLink";
 import { Check, Clock, RefreshCw, Wallet, type LucideIcon } from "lucide-react";
 import { Button, Card } from "@/components/ui";
 import { requestPayout } from "@/lib/payout-actions";
@@ -112,13 +112,12 @@ function NextStep({ available, requested, destination }: Props) {
   });
   const to = typeof destination === "object" ? `To ${destination.label}, ${destination.masked}` : "";
   const change = (
-    <Link
+    <WarmLink
       href="/dashboard/payments"
-      prefetch={false}
       className="inline-flex min-h-[44px] items-center px-2 text-sm font-medium text-ink-soft underline-offset-4 hover:text-ink hover:underline"
     >
       Change<span className="sr-only"> payout method</span>
-    </Link>
+    </WarmLink>
   );
 
   switch (step) {
@@ -153,13 +152,12 @@ function NextStep({ available, requested, destination }: Props) {
           }
         >
           <div className="flex flex-wrap gap-2.5">
-            <Link
+            <WarmLink
               href="/dashboard/payments?add=1"
-              prefetch={false}
               className="glass-btn inline-flex min-h-[44px] min-w-max flex-1 items-center justify-center whitespace-nowrap px-3.5 sm:px-4 py-2.5 text-sm font-semibold"
             >
               Add payout method
-            </Link>
+            </WarmLink>
             <DisabledRequest />
           </div>
         </Step>
