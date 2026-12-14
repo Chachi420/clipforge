@@ -8,7 +8,7 @@ import { submitFeedback } from "@/lib/feedback-actions";
 import { call } from "@/lib/action-result";
 import {
   FEEDBACK_CATEGORIES,
-  FEEDBACK_STATUS_LABELS,
+  statusLabel,
   type FeedbackCategory,
   type FeedbackItem,
 } from "@/lib/feedback";
@@ -118,26 +118,26 @@ export default function FeedbackPanel({ initial, audience }: { initial: Feedback
           </label>
 
           {isIdea && (
-          <div>
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-ink-faint">
-              How is Wondeed working for you? <span className="normal-case tracking-normal">(optional)</span>
-            </span>
-            <div className="flex items-center gap-1" role="radiogroup" aria-label="Rating">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={rating === n}
-                  aria-label={`${n} star${n === 1 ? "" : "s"}`}
-                  onClick={() => setRating(rating === n ? null : n)}
-                  className="flex h-10 w-10 items-center justify-center rounded-md transition-colors hover:bg-ink/5"
-                >
-                  <Star size={20} className={rating != null && n <= rating ? "fill-ink text-ink" : "text-ink-faint"} aria-hidden />
-                </button>
-              ))}
+            <div>
+              <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-ink-faint">
+                How is Wondeed working for you? <span className="normal-case tracking-normal">(optional)</span>
+              </span>
+              <div className="flex items-center gap-1" role="radiogroup" aria-label="Rating">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={rating === n}
+                    aria-label={`${n} star${n === 1 ? "" : "s"}`}
+                    onClick={() => setRating(rating === n ? null : n)}
+                    className="flex h-10 w-10 items-center justify-center rounded-md transition-colors hover:bg-ink/5"
+                  >
+                    <Star size={20} className={rating != null && n <= rating ? "fill-ink text-ink" : "text-ink-faint"} aria-hidden />
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
           )}
 
           {error && <p role="alert" className="rounded-md bg-status-error/10 px-4 py-2.5 text-sm text-status-error">{error}</p>}
@@ -168,7 +168,7 @@ export default function FeedbackPanel({ initial, audience }: { initial: Feedback
                   <span className="text-xs font-semibold uppercase tracking-wider text-ink-faint">
                     {cat?.label ?? "Support"} · {f.createdAt}
                   </span>
-                  <Badge tone={STATUS_TONE[f.status]}>{FEEDBACK_STATUS_LABELS[f.status]}</Badge>
+                  <Badge tone={STATUS_TONE[f.status]}>{statusLabel(f.status, f.category)}</Badge>
                 </div>
                 <p className="mt-2 line-clamp-4 whitespace-pre-wrap break-words text-sm text-ink">{f.message}</p>
                 {f.adminNote && (

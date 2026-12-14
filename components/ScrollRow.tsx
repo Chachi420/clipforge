@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const arrowCls =
@@ -15,16 +15,18 @@ const arrowCls =
  */
 export default function ScrollRow({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const count = Children.count(children);
   const [more, setMore] = useState({ left: false, right: false });
 
   useEffect(() => {
     const row = ref.current;
     if (!row) return;
-    const measure = () =>
-      setMore({
-        left: row.scrollLeft > 4,
-        right: row.scrollLeft + row.clientWidth < row.scrollWidth - 4,
-      });
+    const measure = () => {
+      const left = row.scrollLeft > 4;
+      const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 4;
+      // Same object back when nothing changed, so scrolling doesn't re-render.
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+    };
     measure();
     const resized = new ResizeObserver(measure);
     resized.observe(row);
@@ -33,7 +35,7 @@ export default function ScrollRow({ children }: { children: ReactNode }) {
       resized.disconnect();
       row.removeEventListener("scroll", measure);
     };
-  }, [children]);
+  }, [count]);
 
   const go = (direction: 1 | -1) => {
     const row = ref.current;
@@ -51,7 +53,7 @@ export default function ScrollRow({ children }: { children: ReactNode }) {
         onFocus={(e) => {
           if (e.target.matches(":focus-visible")) e.target.scrollIntoView({ inline: "nearest", block: "nearest" });
         }}
-        className="-mx-4 -my-3 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 py-3 [scrollbar-width:none] sm:-mx-8 sm:scroll-px-8 sm:px-8 [&::-webkit-scrollbar]:hidden"
+        className="-mx-4 -mb-10 -mt-3 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-10 pt-3 [scrollbar-width:none] sm:-mx-8 sm:scroll-px-8 sm:px-8 [&::-webkit-scrollbar]:hidden"
       >
         {children}
       </div>

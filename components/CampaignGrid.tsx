@@ -110,6 +110,8 @@ function Grid({ campaigns, fundedBrandIds = [], columns = DEFAULT_COLUMNS, joinH
     if (!open || closing.current) return;
     closing.current = true;
     const slug = open.slug;
+    // Opened from a link, its card can be out of sight in the scrolling row.
+    cardEl(slug)?.scrollIntoView({ inline: "nearest", block: "nearest" });
     morph(cardEl(slug), false, () => setShown(null));
     // Opened from a card: step back so Back doesn't land on a dead entry.
     // Opened from a deep link: drop the param. State must be null (not the

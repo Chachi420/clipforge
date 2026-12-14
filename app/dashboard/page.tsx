@@ -10,10 +10,10 @@ import RequestPayoutCard from "@/components/RequestPayoutCard";
 import UploadClipsButton from "@/components/UploadClipsButton";
 import { EmptyState } from "@/components/ui";
 import { getOwed, getPayoutDestination } from "@/lib/clipper-money";
-import { getCampaigns, getFundedBrandIds, getProfile, isLive, readUserClips, readUserPayouts } from "@/lib/db";
+import { getDashboardProfile } from "@/lib/dashboard-profile";
+import { getFundedBrandIds, readCampaigns, readUserClips, readUserPayouts } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { isAdminUser } from "@/lib/admin";
-import { profile as mockProfile } from "@/lib/mock";
 import type { Clip, PayoutCycle } from "@/lib/types";
 
 const MAX_CAMPAIGNS = 12;
@@ -26,18 +26,12 @@ async function Earnings({ requested }: { requested: number | null }) {
 }
 
 export default async function DashboardHome() {
-  let userId: string | undefined;
-  let profile = mockProfile;
-  if (isLive()) {
-    const user = await getSessionUser();
-    userId = user?.id;
-    if (userId) {
-      const p = await getProfile(userId);
-      // Admins land on the admin side (single authorized Google account).
-      if (isAdminUser(user)) redirect("/admin");
-      if (p) profile = p;
-    }
-  }
+  // Null in demo mode.
+  const user = await getSessionUser();
+  const userId = user?.id;
+  // Admins land on the admin side (single authorized Google account).
+  if (user && isAdminUser(user)) redirect("/admin");
+  const { displayName, discord } = await getDashboardProfile(user);
 
   // The per-user reads don't depend on campaigns: start them now so they
   // run alongside the campaigns → funded-brands chain instead of after it.
@@ -48,7 +42,8 @@ export default async function DashboardHome() {
   // Don't leave a rejection unhandled if the campaigns chain throws first.
   userDataPromise.catch(() => {});
 
-  const campaigns = await getCampaigns(userId);
+  const readable = await readCampaigns(userId);
+  const campaigns = readable ?? [];
   const joinedActive = campaigns.filter((c) => c.isJoined && c.status === "active");
   const newCampaigns = campaigns.filter((c) => !c.isJoined && c.status === "active");
   const fundedBrands = await getFundedBrandIds(
@@ -62,21 +57,23 @@ export default async function DashboardHome() {
   const flaggedClips = clips?.filter((c) => c.trackingStatus === "flagged").length ?? 0;
   const hasJoined = joinedActive.length > 0;
   const noClipsYet = clips?.length === 0;
-  const isNew = noClipsYet && !hasJoined;
-  const discordReady = Boolean(profile.discordId && profile.discordInGuild);
+  const isNew = noClipsYet && readable !== null && !hasJoined;
+  const discordReady = discord.linked && discord.inGuild;
   const shownCampaigns = (hasJoined ? joinedActive : newCampaigns).slice(0, MAX_CAMPAIGNS);
 
+  let campaignsTitle = hasJoined ? "Your active campaigns" : "Campaigns you can join";
+  if (!readable) campaignsTitle = "Campaigns";
   let browseLabel = "See all campaigns";
   if (hasJoined) browseLabel = newCampaigns.length > 0 ? `Browse ${newCampaigns.length} more` : "Browse campaigns";
 
   let subtitle: ReactNode = today();
-  if (!discordReady) subtitle = <DiscordNeeded linked={Boolean(profile.discordId)} />;
+  if (!discordReady) subtitle = <DiscordNeeded linked={discord.linked} />;
   else if (isNew) subtitle = "Join a campaign to start earning";
 
   return (
     <>
       <Greeting
-        name={profile.displayName}
+        name={displayName}
         isNew={isNew}
         subtitle={subtitle}
         action={
@@ -113,10 +110,12 @@ export default async function DashboardHome() {
         </section>
 
         <section aria-labelledby="campaigns-heading" data-tour="campaigns">
-          <SectionHead id="campaigns-heading" title={hasJoined ? "Your active campaigns" : "Campaigns you can join"}>
+          <SectionHead id="campaigns-heading" title={campaignsTitle}>
             <HeadLink href="/dashboard/campaigns">{browseLabel}</HeadLink>
           </SectionHead>
-          {shownCampaigns.length > 0 ? (
+          {!readable ? (
+            <p className="text-sm text-ink-soft">We couldn&apos;t load the campaigns. Refresh the page to try again.</p>
+          ) : shownCampaigns.length > 0 ? (
             <CampaignGrid
               campaigns={shownCampaigns}
               fundedBrandIds={[...fundedBrands]}
@@ -148,7 +147,7 @@ export default async function DashboardHome() {
           )}
         </section>
       </div>
-      {noClipsYet && <DashboardTour viewerId={userId ?? "demo"} needsDiscord={!discordReady} />}
+      {noClipsYet && readable && <DashboardTour viewerId={userId ?? "demo"} needsDiscord={!discordReady} />}
     </>
   );
 }

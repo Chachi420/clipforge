@@ -8,18 +8,21 @@ import { updateFeedback } from "@/lib/admin-actions";
 import { call } from "@/lib/action-result";
 import {
   FEEDBACK_CATEGORIES,
-  FEEDBACK_STATUS_LABELS,
+  statusLabel,
   type AdminFeedbackItem,
+  type FeedbackCategory,
   type FeedbackStatus,
 } from "@/lib/feedback";
 
 const STATUS_TONE = { new: "default", planned: "warning", done: "success", closed: "default" } as const;
-const NEXT: { status: FeedbackStatus; label: string }[] = [
-  { status: "planned", label: "In progress" },
-  { status: "done", label: "Resolve" },
-  { status: "closed", label: "Close" },
-  { status: "new", label: "Reopen" },
-];
+const STATUSES: FeedbackStatus[] = ["planned", "done", "closed", "new"];
+
+/** What the button that moves a request there says. */
+function moveLabel(status: FeedbackStatus, category: FeedbackCategory): string {
+  if (status === "new") return "Reopen";
+  if (status === "closed") return "Close";
+  return statusLabel(status, category);
+}
 
 export default function FeedbackTriage({ items }: { items: AdminFeedbackItem[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -59,7 +62,8 @@ export default function FeedbackTriage({ items }: { items: AdminFeedbackItem[] }
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>{FEEDBACK_CATEGORIES.find((c) => c.value === f.category)?.label ?? f.category}</Badge>
-                <Badge tone={STATUS_TONE[f.status]}>{FEEDBACK_STATUS_LABELS[f.status]}</Badge>
+                <Badge tone={STATUS_TONE[f.status]}>{statusLabel(f.status, f.category)}</Badge>
+                {f.status === "new" && f.adminNote && <Badge tone="success">Replied</Badge>}
                 <span className="text-xs text-ink-faint">{f.createdAt}</span>
               </div>
               <p className="mt-1 text-sm text-ink-soft">
@@ -100,15 +104,15 @@ export default function FeedbackTriage({ items }: { items: AdminFeedbackItem[] }
               >
                 Send reply
               </Button>
-              {NEXT.filter((n) => n.status !== f.status).map((n) => (
+              {STATUSES.filter((s) => s !== f.status).map((s) => (
                 <Button
-                  key={n.status}
-                  onClick={() => move(f.id, n.status)}
+                  key={s}
+                  onClick={() => move(f.id, s)}
                   disabled={busy === f.id}
-                  variant={n.status === "planned" || n.status === "done" ? "primary" : "outline"}
+                  variant={s === "planned" || s === "done" ? "primary" : "outline"}
                   className="!px-3 !py-1.5 text-xs"
                 >
-                  {busy === f.id ? "…" : n.label}
+                  {busy === f.id ? "…" : moveLabel(s, f.category)}
                 </Button>
               ))}
             </div>

@@ -13,12 +13,14 @@ function accountState(a: SocialAccount): string {
 
 /** The pages a clipper posts from, shown next to their clips. Adding and
  *  verifying stay on /dashboard/accounts. */
-export default function ClipAccounts({ accounts }: { accounts: SocialAccount[] }) {
+export default function ClipAccounts({ accounts }: { accounts: SocialAccount[] | null }) {
   return (
     <section aria-labelledby="accounts-heading">
       <h2 id="accounts-heading" className="display mb-4 text-lg">Your accounts</h2>
       <Card className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-        {accounts.length === 0 ? (
+        {!accounts ? (
+          <p className="text-sm text-ink-soft">We couldn&apos;t load your accounts. Refresh the page to try again.</p>
+        ) : accounts.length === 0 ? (
           <p className="text-sm text-ink-soft">
             No accounts added. You can submit clips without one; some campaigns ask for a verified account.
           </p>
@@ -41,7 +43,7 @@ export default function ClipAccounts({ accounts }: { accounts: SocialAccount[] }
           </ul>
         )}
         <Link href="/dashboard/accounts" prefetch={false} className={linkCls}>
-          {accounts.length === 0 ? "Add account" : "Manage accounts"}
+          {accounts?.length === 0 ? "Add account" : "Manage accounts"}
         </Link>
       </Card>
     </section>

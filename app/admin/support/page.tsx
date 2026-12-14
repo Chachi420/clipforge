@@ -36,7 +36,13 @@ export default async function AdminSupportPage({ searchParams }: { searchParams?
           </Link>
         ))}
       </div>
-      <FeedbackTriage items={items} />
+      {items ? (
+        <FeedbackTriage items={items} />
+      ) : (
+        <p role="alert" className="text-sm text-status-error">
+          We couldn&apos;t load support requests, so some may be waiting. Refresh the page to try again.
+        </p>
+      )}
     </div>
   );
 }

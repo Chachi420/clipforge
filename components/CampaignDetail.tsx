@@ -35,7 +35,7 @@ function statusTone(status: Campaign["status"]) {
 export default function CampaignDetail({
   campaign, bounties, clipCount, clipTable, cycles, eligibility, openUpload = false,
 }: {
-  campaign: Campaign; bounties: Bounty[]; clipCount: number | null; clipTable: ReactNode; cycles: PayoutCycle[];
+  campaign: Campaign; bounties: Bounty[]; clipCount: number | null; clipTable: ReactNode; cycles: PayoutCycle[] | null;
   /** Opened by Upload clips on the dashboard (?upload=1). */
   openUpload?: boolean;
   eligibility?: EligibilityCheck | null;
@@ -80,9 +80,9 @@ export default function CampaignDetail({
   const shownBounties = bounties.filter((b) =>
     b.name.toLowerCase().includes(bountyQuery.toLowerCase())
   );
-  const liveCycle = cycles.find((c) => c.status === "live");
-  const pendingCycles = cycles.filter((c) => c.status !== "live" && c.status !== "paid");
-  const paidCycles = cycles.filter((c) => c.status === "paid");
+  const liveCycle = cycles?.find((c) => c.status === "live");
+  const pendingCycles = (cycles ?? []).filter((c) => c.status !== "live" && c.status !== "paid");
+  const paidCycles = (cycles ?? []).filter((c) => c.status === "paid");
 
   return (
     <>
@@ -293,7 +293,11 @@ export default function CampaignDetail({
                 ))}
                 {(cycleTab === "pending" ? pendingCycles : paidCycles).length === 0 && (
                   <p className="py-4 text-center text-sm text-ink-faint">
-                    {cycleTab === "pending" ? "No pending cycles yet." : "No paid cycles yet."}
+                    {!cycles
+                      ? "We couldn't load your payouts. Refresh the page to try again."
+                      : cycleTab === "pending"
+                        ? "No pending cycles yet."
+                        : "No paid cycles yet."}
                   </p>
                 )}
               </div>

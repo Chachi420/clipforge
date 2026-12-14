@@ -1,24 +1,21 @@
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardChrome";
 import { getSessionUser } from "@/lib/auth";
-import { getProfile, isLive } from "@/lib/db";
+import { getDashboardProfile } from "@/lib/dashboard-profile";
+import { isLive } from "@/lib/db";
 import { getUserRole } from "@/lib/brand-db";
-import { profile as mockProfile } from "@/lib/mock";
-import { getPayoutDestination, type PayoutDestination } from "@/lib/clipper-money";
+import { getPayoutDestination } from "@/lib/clipper-money";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  let profile = mockProfile;
-  let destination: PayoutDestination = "unknown";
-  if (isLive()) {
-    // Cached: the page's own getSessionUser() call reuses this result.
-    const user = await getSessionUser();
-    if (!user) redirect("/login");
-    // Role check and profile load are independent: start both at once.
-    const profilePromise = getProfile(user.id);
-    // If the role check redirects first, don't leave a rejection unhandled.
-    profilePromise.catch(() => {});
-    // Never rejects; the home page reuses the result.
-    const destinationPromise = getPayoutDestination();
+  // All three reads are cached: the home page reuses the results.
+  const user = await getSessionUser();
+  if (isLive() && !user) redirect("/login");
+  // Start these now, so they run alongside the role check.
+  const profilePromise = getDashboardProfile(user);
+  // If the role check redirects first, don't leave a rejection unhandled.
+  profilePromise.catch(() => {});
+  const destinationPromise = getPayoutDestination(); // never rejects
+  if (user) {
     // One role per account: brand-role users belong on the brand side.
     try {
       const role = await Promise.race([
@@ -32,32 +29,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
       if (e instanceof Error && e.message.includes("NEXT_REDIRECT")) throw e;
       // Role check failed — let the page load; don't block on infra hiccups.
     }
-    const p = await profilePromise;
-    destination = await destinationPromise;
-    if (p) {
-      profile = p;
-    } else {
-      // Profile trigger hasn't run yet — synthesize from the auth user.
-      profile = {
-        ...mockProfile,
-        id: user.id,
-        email: user.email ?? "",
-        displayName:
-          (user.user_metadata?.full_name as string) ||
-          (user.user_metadata?.name as string) ||
-          (user.email ?? "Clipper").split("@")[0],
-        avatarUrl: (user.user_metadata?.avatar_url as string) ?? "",
-        clipsSubmitted: 0,
-      };
-    }
   }
+  const [profile, destination] = await Promise.all([profilePromise, destinationPromise]);
   return (
     <DashboardShell
       profile={{
         displayName: profile.displayName,
         avatarUrl: profile.avatarUrl,
       }}
-      discord={{ linked: Boolean(profile.discordId), inGuild: Boolean(profile.discordInGuild) }}
+      discord={profile.discord}
       needsPayoutMethod={destination === "none"}
     >
       {children}

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import CampaignDetail from "@/components/CampaignDetail";
 import EarnedClipTable from "@/components/EarnedClipTable";
-import { getBounties, getCampaign, getUserPayouts, isLive, readUserClips } from "@/lib/db";
+import { getBounties, getCampaign, isLive, readUserClips, readUserPayouts } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 
 // The upload action (lib/actions.ts uploadClips) runs on this route and can
@@ -25,9 +25,9 @@ export default async function CampaignRoute({
   const [bounties, clips, payouts] = await Promise.all([
     getBounties(campaign.id),
     userId ? readUserClips(userId, campaign.id) : [],
-    userId ? getUserPayouts(userId) : [],
+    userId ? readUserPayouts(userId) : [],
   ]);
-  const cycles = payouts.filter((p) => p.campaignId === campaign.id);
+  const cycles = payouts && payouts.filter((p) => p.campaignId === campaign.id);
   return (
     <CampaignDetail
       campaign={campaign}

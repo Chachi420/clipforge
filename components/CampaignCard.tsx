@@ -31,7 +31,7 @@ export default function CampaignCard({
   const cls = `group flex ${compact ? "w-[min(19.5rem,82vw)] shrink-0 snap-start" : "w-full"} flex-col overflow-hidden rounded-card border border-line/10 bg-surface text-left transition-[border-color,transform,box-shadow] duration-200 ease-out hover:border-ink/25 [@media(hover:hover)_and_(prefers-reduced-motion:no-preference)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-xl motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-[0.99] ${ended ? "opacity-75" : ""}`;
 
   const content = compact ? (
-    <CompactBody campaign={campaign} funded={funded} joined={joined} ended={ended} />
+    <CompactBody campaign={campaign} funded={funded} hideMoney={hideMoney} joined={joined} ended={ended} />
   ) : (
     <>
       <div className="relative aspect-[16/10] w-full overflow-hidden">
@@ -107,7 +107,9 @@ export default function CampaignCard({
   );
 }
 
-function CompactBody({ campaign, funded, joined, ended }: { campaign: Campaign; funded: boolean; joined: boolean; ended: boolean }) {
+type BodyProps = { campaign: Campaign; funded: boolean; hideMoney: boolean; joined: boolean; ended: boolean };
+
+function CompactBody({ campaign, funded, hideMoney, joined, ended }: BodyProps) {
   const live = campaign.status === "active" && !ended;
   return (
     <>
@@ -126,17 +128,19 @@ function CompactBody({ campaign, funded, joined, ended }: { campaign: Campaign; 
         <h3 className="line-clamp-1 text-base font-bold text-ink">{campaign.name}</h3>
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-line/10 px-4 py-3">
-        <dl className="flex gap-5 whitespace-nowrap">
-          <div>
-            <dt className="text-xs text-ink-faint">Reward rate</dt>
-            <dd className="tnum text-sm font-bold text-ink">{rewardText(campaign, " / 100K views")}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-ink-faint">Budget</dt>
-            <dd className="tnum text-sm font-bold text-ink">{budgetText(campaign)}</dd>
-          </div>
-        </dl>
-        <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-ink">
+        {!hideMoney && (
+          <dl className="flex gap-5 whitespace-nowrap">
+            <div>
+              <dt className="text-xs text-ink-faint">Reward rate</dt>
+              <dd className="tnum text-sm font-bold text-ink">{rewardText(campaign, " / 100K views")}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-faint">Budget</dt>
+              <dd className="tnum text-sm font-bold text-ink">{budgetText(campaign)}</dd>
+            </div>
+          </dl>
+        )}
+        <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-ink">
           {joined ? "Open" : "View"} <ArrowUpRight size={15} aria-hidden />
         </span>
       </div>

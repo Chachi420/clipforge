@@ -9,7 +9,7 @@ import type { Campaign } from "@/lib/types";
 
 const BANNER_KEY = "wondeed-campaigns-banner";
 
-export default function CampaignsExplorer({ initial }: { initial: Campaign[] }) {
+export default function CampaignsExplorer({ initial }: { initial: Campaign[] | null }) {
   const [showRules, setShowRules] = useState(false);
   const [showHow, setShowHow] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(true); // default hidden until storage check
@@ -33,7 +33,7 @@ export default function CampaignsExplorer({ initial }: { initial: Campaign[] }) 
 
   return (
     <>
-      <Header title="Campaigns" subtitle={`${initial.length} campaign${initial.length === 1 ? "" : "s"}`} />
+      <Header title="Campaigns" subtitle={initial ? `${initial.length} campaign${initial.length === 1 ? "" : "s"}` : undefined} />
       <div className="px-4 py-6 sm:px-8 sm:py-8">
         {/* Newcomer banner — dismissible, stays dismissed */}
         {!bannerDismissed && (
@@ -57,7 +57,9 @@ export default function CampaignsExplorer({ initial }: { initial: Campaign[] }) 
         )}
 
         {/* Campaign grid */}
-        {initial.length > 0 ? (
+        {!initial ? (
+          <p className="text-sm text-ink-soft">We couldn&apos;t load the campaigns. Refresh the page to try again.</p>
+        ) : initial.length > 0 ? (
           <CampaignGrid campaigns={initial} />
         ) : (
           <EmptyState

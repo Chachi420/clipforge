@@ -2,7 +2,7 @@ import Header from "@/components/Header";
 import ClipAccounts from "@/components/ClipAccounts";
 import EarnedClipTable from "@/components/EarnedClipTable";
 import { Card, NightCard, Stat } from "@/components/ui";
-import { getUserSocialAccounts, readUserClips } from "@/lib/db";
+import { readUserClips, readUserSocialAccounts } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { formatCompact } from "@/lib/format";
 import type { Clip } from "@/lib/types";
@@ -11,7 +11,7 @@ export default async function ClipsPage({ searchParams }: { searchParams: { clip
   const user = await getSessionUser().catch(() => null);
   const [clips, accounts] = await Promise.all([
     readUserClips(user?.id ?? ""),
-    getUserSocialAccounts(user?.id ?? ""),
+    readUserSocialAccounts(user?.id ?? ""),
   ]);
   const openClip = typeof searchParams.clip === "string" ? searchParams.clip : null;
   // A dash when the clips couldn't be read: zero would look like lost work.
