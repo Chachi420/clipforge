@@ -74,7 +74,7 @@ export function requirementLines(c: Campaign): string[] {
   return lines;
 }
 
-/** The card button for a slug (CampaignGrid morphs it, the overlay refocuses it). */
+/** The card (button, or link once joined) for a slug (CampaignGrid morphs it, the overlay refocuses it). */
 export function cardEl(slug: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-campaign-card="${CSS.escape(slug)}"]`);
 }
