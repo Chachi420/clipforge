@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { ArrowUpRight, BadgeCheck, Lock } from "lucide-react";
 import { ProgressBar } from "./ui";
 import type { Campaign } from "@/lib/types";
@@ -6,8 +7,9 @@ import CampaignCover from "./CampaignCover";
 import { PlatformChips, budgetText, coverChipCls, isEnded, rewardText, statusLabel } from "./campaign-meta";
 
 /**
- * Poster-style campaign card. The whole card is one button that opens the
- * campaign overlay (CampaignGrid owns the open state and the URL).
+ * Poster-style campaign card. The whole card is one control: a button that
+ * opens the campaign overlay (CampaignGrid owns the open state and the URL),
+ * or, once joined, a link straight to the campaign page.
  */
 export default function CampaignCard({
   campaign,
@@ -22,14 +24,11 @@ export default function CampaignCard({
   onOpen: (c: Campaign) => void;
 }) {
   const ended = isEnded(campaign);
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(campaign)}
-      aria-haspopup="dialog"
-      data-campaign-card={campaign.slug}
-      className={`group flex w-full flex-col overflow-hidden rounded-card border border-line/10 bg-surface text-left transition-[border-color,transform,box-shadow] duration-200 ease-out hover:border-ink/25 [@media(hover:hover)_and_(prefers-reduced-motion:no-preference)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-xl motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-[0.99] ${ended ? "opacity-75" : ""}`}
-    >
+  const joined = Boolean(campaign.isJoined) && !ended;
+  const cls = `group flex w-full flex-col overflow-hidden rounded-card border border-line/10 bg-surface text-left transition-[border-color,transform,box-shadow] duration-200 ease-out hover:border-ink/25 [@media(hover:hover)_and_(prefers-reduced-motion:no-preference)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-xl motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-[0.99] ${ended ? "opacity-75" : ""}`;
+
+  const content = (
+    <>
       <div className="relative aspect-[16/10] w-full overflow-hidden">
         <CampaignCover campaign={campaign} className="transition-transform duration-500 group-hover:scale-[1.03]" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-surface to-transparent" />
@@ -82,9 +81,23 @@ export default function CampaignCard({
 
         <div className="flex-1" />
         <span className="glass-btn-primary flex min-h-[48px] w-full items-center justify-center gap-2 text-sm">
-          {campaign.isJoined && !ended ? "Open campaign" : "View campaign"} <ArrowUpRight size={15} aria-hidden />
+          {joined ? "Open campaign" : "View campaign"} <ArrowUpRight size={15} aria-hidden />
         </span>
       </div>
+    </>
+  );
+
+  if (joined) {
+    // No prefetch: each one runs a server function per visible card (see Sidebar).
+    return (
+      <Link href={`/dashboard/campaigns/${campaign.slug}`} prefetch={false} data-campaign-card={campaign.slug} className={cls}>
+        {content}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" onClick={() => onOpen(campaign)} aria-haspopup="dialog" data-campaign-card={campaign.slug} className={cls}>
+      {content}
     </button>
   );
 }
