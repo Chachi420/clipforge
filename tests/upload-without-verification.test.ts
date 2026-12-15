@@ -48,6 +48,7 @@ let emailed: Row[];
 let author: string | null;
 let channelHandle: string | null;
 let campaign: Row;
+let campaignError: Row | null;
 
 function query(table: string) {
   const filters: ((r: Row) => boolean)[] = [];
@@ -63,7 +64,10 @@ function query(table: string) {
     ilike: (c: string, v: string) =>
       (filters.push((r) => r[c].toLowerCase() === v.replace(/\\(.)/g, "$1").toLowerCase()), q),
     insert: (rows: Row[]) => ((inserted = rows), q),
-    single: async () => ({ data: run()[0] ?? null, error: null }),
+    single: async () =>
+      table === "campaigns" && campaignError
+        ? { data: null, error: campaignError }
+        : { data: run()[0] ?? null, error: null },
     maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
     then: (ok: any) => Promise.resolve({ data: run(), error: null }).then(ok),
   };
@@ -115,6 +119,7 @@ beforeEach(() => {
   emailed = [];
   author = "Fan.Page";
   channelHandle = "@fanchannel";
+  campaignError = null;
   campaign = { id: "c1", status: "active", brand_id: "b1", platforms: null, name: "Launch", eligibility_type: "open" };
 });
 
@@ -125,6 +130,19 @@ describe("uploading without a verified account", () => {
     assert.equal(saved[0].account_handle, "@fan.page");
     assert.equal(saved[0].tracking_status, "pending_review");
     assert.equal(saved[0].media_verified, false);
+  });
+
+  it("doesn't call a failed campaign read a missing campaign", async () => {
+    campaignError = { code: "PGRST301", message: "No suitable key or wrong key type" };
+    const res = await upload(REEL);
+    assert.equal(res.ok, false);
+    assert.match(res.error, /couldn't load this campaign/);
+    assert.doesNotMatch(res.error, /suitable key/);
+  });
+
+  it("says a campaign that isn't there wasn't found", async () => {
+    campaignError = { code: "PGRST116", message: "0 rows" };
+    assert.equal((await upload(REEL)).error, "Campaign not found.");
   });
 
   it("fills in the YouTube channel's handle", async () => {
