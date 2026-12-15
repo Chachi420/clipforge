@@ -12,6 +12,7 @@ const STUBBED: Record<string, string[]> = {
   "@/lib/admin-email": ["notifyPayoutsReady"],
   "./payout-owed": ["loadOwed"],
   "./campaign-limits": ["enforceLimits"],
+  "./flow-log": ["tracked"],
 };
 registerHooks({
   resolve(spec: string, ctx: any, next: any) {
@@ -48,6 +49,8 @@ const answer = (data: unknown) => {
   notifyPayoutsReady: async (notice: any) => told.push(notice),
   loadOwed: async () => ({ total: 12, lines: [], clips: [] }),
   enforceLimits: async () => ({ errors: [] }),
+  /** Flow logging is not under test here: just run the action. */
+  tracked: async (_flow: string, run: () => unknown) => run(),
 };
 const { requestPayout } = await import("../lib/payout-actions.ts");
 const row = (address: string) => ({ id: "p1", address, payout_cycles: { id: "y1", campaigns: { name: "C" } } });
