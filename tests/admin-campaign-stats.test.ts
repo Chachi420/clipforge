@@ -4,7 +4,7 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY_STATS, estimateFromViews, toCampaignStats, type StatsRow } from "../lib/admin-campaign-stats.ts";
+import { BUDGET_WARN_AT, EMPTY_STATS, budgetHealth, estimateFromViews, toCampaignStats, type StatsRow } from "../lib/admin-campaign-stats.ts";
 
 const row = (over: Partial<StatsRow> = {}): StatsRow => ({
   campaign_id: "c1",
@@ -70,5 +70,21 @@ describe("admin campaign stats", () => {
     const s = toCampaignStats(row({ tracked_views: null, committed: null }), 0.2);
     assert.equal(s.trackedViews, 0);
     assert.equal(s.clipperPayout, 0);
+  });
+});
+
+describe("budget health", () => {
+  it("is ok with no cap, or a cap of zero", () => {
+    assert.equal(budgetHealth(5000, null), "ok");
+    assert.equal(budgetHealth(5000, undefined), "ok");
+    assert.equal(budgetHealth(5000, 0), "ok");
+  });
+
+  it("warns from the warn share of the cap, and is over at the cap", () => {
+    assert.equal(budgetHealth(1000 * BUDGET_WARN_AT - 0.01, 1000), "ok");
+    assert.equal(budgetHealth(1000 * BUDGET_WARN_AT, 1000), "warn");
+    assert.equal(budgetHealth(999.99, 1000), "warn");
+    assert.equal(budgetHealth(1000, 1000), "over");
+    assert.equal(budgetHealth(1500, 1000), "over");
   });
 });

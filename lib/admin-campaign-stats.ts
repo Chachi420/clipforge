@@ -76,14 +76,16 @@ export function estimateFromViews(
 
 export type BudgetHealth = "ok" | "warn" | "over";
 
+/** Share of the budget cap from which a campaign counts as nearly spent. */
+export const BUDGET_WARN_AT = 0.9;
+
 /**
  * How the campaign's cost compares with its budget cap, for the badge on the
- * campaign page. No cap means nothing to compare against.
+ * campaign page: "over" at or past the cap (when the daily limit check pauses
+ * it), "warn" from BUDGET_WARN_AT of it. No cap means nothing to compare.
  */
 export function budgetHealth(cost: number, cap: number | null | undefined): BudgetHealth {
-  // TODO(human): decide when a campaign counts as "warn" and "over" (see
-  // the request in chat). Until then everything reads "ok".
-  void cost;
-  void cap;
-  return "ok";
+  if (cap == null || !(cap > 0)) return "ok";
+  if (cost >= cap) return "over";
+  return cost >= cap * BUDGET_WARN_AT ? "warn" : "ok";
 }

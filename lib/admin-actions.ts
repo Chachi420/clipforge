@@ -16,9 +16,8 @@ import { revalidatePath } from "next/cache";
 import { getSessionUser } from "./auth";
 import { isAdminUser, ADMIN_EMAIL } from "./admin";
 import type { Bounty, Campaign, EligibilityType } from "./types";
-import { readInChunks } from "./payout-views";
-import { brandCost, roundCents } from "./payout-math";
-import { toCampaignStats, type CampaignAdminStats, type StatsRow } from "./admin-campaign-stats";
+import { toCampaignStats, type CampaignAdminStats } from "./admin-campaign-stats";
+import { campaignStatsRows, cleanTopupAmount, getBrandBalance, getBrandLedgers, latestViewsByClip } from "./admin-ledger";
 
 /** Actor label for panel actions — the gate guarantees this is the admin. */
 const PANEL_ACTOR = ADMIN_EMAIL;
@@ -263,63 +262,6 @@ export async function getPendingCampaigns(): Promise<PendingCampaign[]> {
 
 type AdminDb = ReturnType<typeof adminDb>;
 
-function rowsOrThrow<T>(what: string, res: { data: T[] | null; error: { message: string } | null }): T[] {
-  if (res.error) throw new Error(`${what} failed: ${res.error.message}`);
-  return res.data ?? [];
-}
-
-/** admin_campaign_stats (migration 038) for many campaigns, keyed by campaign id. */
-async function campaignStatsRows(db: AdminDb, ids: string[]): Promise<Map<string, StatsRow>> {
-  const out = new Map<string, StatsRow>();
-  const CHUNK = 500;
-  const calls: Promise<StatsRow[]>[] = [];
-  for (let i = 0; i < ids.length; i += CHUNK) {
-    calls.push(
-      (async () =>
-        rowsOrThrow<StatsRow>(
-          "campaign stats",
-          await db.rpc("admin_campaign_stats", { p_campaign_ids: ids.slice(i, i + CHUNK) })
-        ))()
-    );
-  }
-  for (const rows of await Promise.all(calls)) for (const r of rows) out.set(r.campaign_id, r);
-  return out;
-}
-
-export interface BrandLedger {
-  funded: number;
-  spent: number;
-  balance: number;
-}
-
-/** Wallet for many brands in a fixed number of queries, however many brands:
- *  funded = sum(brand_topups.amount); spent = what each campaign owes clippers
- *  plus its own fee (brandCost, the same rule as lib/brand-spend.ts). */
-async function getBrandLedgers(db: AdminDb, brandIds: string[]): Promise<Record<string, BrandLedger>> {
-  const out: Record<string, BrandLedger> = {};
-  for (const id of brandIds) out[id] = { funded: 0, spent: 0, balance: 0 };
-  if (brandIds.length === 0) return out;
-  const [topups, campaigns] = await Promise.all([
-    readInChunks<any>(brandIds, async (chunk, from, to) =>
-      rowsOrThrow("top-ups", await db.from("brand_topups").select("id, brand_id, amount").in("brand_id", chunk).order("id").range(from, to))
-    ),
-    readInChunks<any>(brandIds, async (chunk, from, to) =>
-      rowsOrThrow("brand campaigns", await db.from("campaigns").select("id, brand_id, platform_take_rate").in("brand_id", chunk).order("id").range(from, to))
-    ),
-  ]);
-  for (const t of topups) out[t.brand_id].funded += Number(t.amount ?? 0);
-  const stats = await campaignStatsRows(db, campaigns.map((c) => c.id));
-  for (const c of campaigns) {
-    out[c.brand_id].spent += brandCost(Number(stats.get(c.id)?.committed ?? 0), c.platform_take_rate);
-  }
-  for (const id of brandIds) out[id].balance = out[id].funded - out[id].spent;
-  return out;
-}
-
-async function getBrandBalance(db: AdminDb, brandId: string): Promise<BrandLedger> {
-  return (await getBrandLedgers(db, [brandId]))[brandId];
-}
-
 /** Approve a pending campaign brief → status='active'.
  *  Balance gate: a campaign can't go live if its brand has $0 available. */
 async function approveCampaign__impl(id: string) {
@@ -431,9 +373,7 @@ export interface BrandTopupRow {
   createdAt: string;
 }
 
-/** One top-up above this is almost certainly a typo (the brand form caps requests at $100,000). */
-const MAX_TOPUP_USD = 1_000_000;
-/** The same brand and amount inside this window is treated as a double submit. */
+/** The same brand, amount and reference inside this window is treated as a double submit. */
 const DUPLICATE_TOPUP_WINDOW_MS = 2 * 60 * 1000;
 
 /** Record a manual top-up for a brand (v1: admin records after receiving funds). */
@@ -444,11 +384,7 @@ async function recordTopup__impl(input: {
   reference?: string;
 }) {
   const user = await requireAdmin();
-  const amount = roundCents(Number(input.amount));
-  if (!(amount > 0)) throw new Error("Amount must be positive.");
-  if (amount > MAX_TOPUP_USD) {
-    throw new Error(`A single top-up can be at most $${MAX_TOPUP_USD.toLocaleString("en-US")}. Check for a typo, or record it in parts.`);
-  }
+  const amount = cleanTopupAmount(input.amount);
   const db = adminDb();
   const { data: brand } = await db.from("brands").select("id").eq("id", input.brandId).single();
   if (!brand) throw new Error("Brand not found.");
@@ -456,14 +392,17 @@ async function recordTopup__impl(input: {
   const since = new Date(Date.now() - DUPLICATE_TOPUP_WINDOW_MS).toISOString();
   const { data: recent, error: recentError } = await db
     .from("brand_topups")
-    .select("id")
+    .select("id, reference")
     .eq("brand_id", input.brandId)
     .eq("amount", amount)
     .gte("created_at", since)
-    .limit(1);
+    .limit(20);
   if (recentError) throw new Error(recentError.message);
-  if ((recent ?? []).length > 0) {
-    throw new Error("The same amount was just recorded for this brand. Check the list below before recording it again.");
+  const reference = input.reference?.trim() || null;
+  if ((recent ?? []).some((r: any) => (r.reference ?? null) === reference)) {
+    throw new Error(
+      "This amount was just recorded for this brand with the same reference. Check the list below. For a second payment of the same amount, give it its own reference."
+    );
   }
   const { error } = await db.from("brand_topups").insert({
     brand_id: input.brandId,
@@ -824,26 +763,6 @@ export interface AdminClip {
   views: number;
 }
 
-/** Latest view count per clip (clip_latest_views, migration 038: one indexed
- *  lookup per clip in the database, never a page of snapshots that can run
- *  past the 1,000-row read limit and leave older clips at 0). */
-async function latestViewsByClip(clipIds: string[]): Promise<Record<string, number>> {
-  if (clipIds.length === 0) return {};
-  const db = adminDb();
-  const CHUNK = 500;
-  type ViewRow = { clip_id: string; views: number | string };
-  const calls: Promise<ViewRow[]>[] = [];
-  for (let i = 0; i < clipIds.length; i += CHUNK) {
-    calls.push(
-      (async () =>
-        rowsOrThrow<ViewRow>("clip views", await db.rpc("clip_latest_views", { p_clip_ids: clipIds.slice(i, i + CHUNK) })))()
-    );
-  }
-  const out: Record<string, number> = {};
-  for (const rows of await Promise.all(calls)) for (const r of rows) out[r.clip_id] = Number(r.views ?? 0);
-  return out;
-}
-
 /** All clips, optionally filtered by tracking_status. Newest first. */
 export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]> {
   await requireAdmin();
@@ -858,7 +777,7 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
   if (statusFilter && statusFilter !== "all") q = q.eq("tracking_status", statusFilter);
   const { data, error } = await q;
   if (error) throw new Error(error.message);
-  const views = await latestViewsByClip((data ?? []).map((r: any) => r.id));
+  const views = await latestViewsByClip(adminDb(), (data ?? []).map((r: any) => r.id));
   return (data ?? []).map((r: any) => ({
     id: r.id,
     postUrl: r.post_url,
@@ -1169,7 +1088,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
       .eq("user_id", id)
       .order("created_at", { ascending: false }),
   ]);
-  const views = await latestViewsByClip((clips.data ?? []).map((r: any) => r.id));
+  const views = await latestViewsByClip(adminDb(), (clips.data ?? []).map((r: any) => r.id));
   const totalEarned = ((payouts.data ?? []) as any[]).reduce(
     (s, p) => s + Number(p.final_amount ?? p.estimated_amount ?? 0),
     0
@@ -1519,7 +1438,12 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
       return null;
     }),
     // Informational here; approveCampaign re-checks the balance.
-    campaign.brandId ? getBrandBalance(db, campaign.brandId).catch(() => null) : null,
+    campaign.brandId
+      ? getBrandBalance(db, campaign.brandId).catch((e) => {
+          console.error("[admin] brand balance failed:", e instanceof Error ? e.message : e);
+          return null;
+        })
+      : null,
     db.from("campaign_unpaid").select("updated_at").eq("campaign_id", campaign.id).maybeSingle(),
   ]);
   const brandName = ((brandRes?.data as any)?.name as string | undefined) ?? "—";
