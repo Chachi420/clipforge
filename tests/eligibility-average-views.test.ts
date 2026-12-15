@@ -1,4 +1,4 @@
-/** A campaign's average-views rule, through the real joinCampaign action. */
+/** Join rules through the real joinCampaign action: average views, and failed reads. */
 import * as nodeModule from "node:module";
 import { it } from "node:test";
 import assert from "node:assert/strict";
@@ -25,21 +25,23 @@ registerHooks({
 });
 
 let clipStatus = "pending_review";
+let broken = "";
+let rule: object = { eligibility_type: "engagement", min_avg_views: 10_000 };
+const failed = { data: null, error: { message: "down" } };
 function query(table: string) {
   const eq: [string, any][] = [];
-  let ids: string[] = [];
   const run = () => {
-    if (table === "campaigns") return [{ id: "c1", status: "active", days_left: 5, eligibility_type: "engagement", min_avg_views: 10_000 }];
-    if (table === "clips") return [{ id: "viral", user_id: "u1", tracking_status: clipStatus }].filter((r: any) => eq.every(([c, v]) => r[c] === v));
-    if (table === "clip_metric_snapshots") return ids.map((id) => ({ clip_id: id, views: 5_000_000 }));
+    if (table === "campaigns") return [{ id: "c1", status: "active", days_left: 5, ...rule }];
+    if (table === "clips") return [{ id: "viral", user_id: "u1", tracking_status: clipStatus, clip_metric_snapshots: [{ views: 5_000_000 }] }].filter((r: any) => eq.every(([c, v]) => r[c] === v));
     return [];
   };
   const q: any = {
     select: () => q, order: () => q, update: () => q, upsert: () => q,
     eq: (c: string, v: any) => (eq.push([c, v]), q),
-    in: (_c: string, v: string[]) => ((ids = v), q),
-    single: async () => ({ data: run()[0] ?? null, error: null }),
-    then: (ok: any) => Promise.resolve({ data: run(), error: null }).then(ok),
+    in: () => q, limit: () => q,
+    single: async () => (table === broken ? failed : { data: run()[0] ?? null, error: null }),
+    maybeSingle: async () => (table === broken ? failed : { data: run()[0] ?? null, error: null }),
+    then: (ok: any) => Promise.resolve(table === broken ? failed : { data: run(), error: null }).then(ok),
   };
   return q;
 }
@@ -58,3 +60,20 @@ it("an approved clip does", async () => {
   clipStatus = "tracking";
   assert.equal(((await joinCampaign("c1")) as any).ok, true);
 });
+
+// "You don't qualify" must never be the answer to a read that failed.
+for (const [table, terms] of [
+  ["campaigns", {}],
+  ["clips", { eligibility_type: "engagement", min_avg_views: 1 }],
+  ["social_accounts", { eligibility_type: "followers", min_followers: 5_000 }],
+  ["social_accounts", { eligibility_type: "open", visibility_min_followers: 5_000 }],
+  ["campaign_invites", { eligibility_type: "invite_only" }],
+] as const) {
+  it(`says it couldn't check when ${table} can't be read (${Object.keys(terms).at(-1) ?? "campaign"})`, async () => {
+    broken = table;
+    rule = terms;
+    const res = (await joinCampaign("c1")) as any;
+    assert.equal(res.ok, false);
+    assert.match(res.error, /couldn't check this campaign/);
+  });
+}

@@ -36,25 +36,33 @@ export interface Owed {
   total: number;
   lines: { campaignId: string; amount: number; views: number; clips: number }[];
   clips: { id: string; campaignId: string; expected: number | null; paid_views: number; payout: number }[];
+  /** Campaigns still under their total-views minimum: the views that count so
+   *  far, and what they will add to the balance. Never part of `total`. */
+  held: { campaignId: string; views: number; need: number; amount: number }[];
+  /** Clip id → the views its pay is worked out from. A stopped campaign's clips
+   *  keep being scanned, so a clip can show more views than count. */
+  counted: Record<string, number>;
 }
 
 export function computeRequest(clips: OwedClip[], terms: Map<string, CampaignTerms>): Owed {
-  const owed: Owed = { total: 0, lines: [], clips: [] };
+  const owed: Owed = { total: 0, lines: [], clips: [], held: [], counted: Object.fromEntries(clips.map((c) => [c.id, c.now])) };
   for (const [campaignId, t] of terms) {
     const posts = clips.filter((c) => c.campaignId === campaignId && c.now >= t.minViewsPerPost);
-    if (posts.reduce((sum, c) => sum + c.now, 0) < t.minViewsTotal) continue;
+    const counted = posts.reduce((sum, c) => sum + c.now, 0);
+    const short = counted < t.minViewsTotal;
     const line = { campaignId, amount: 0, views: 0, clips: 0 };
     for (const c of posts) {
       const gained = Math.max(0, c.now - c.prev);
       const rate = (c.bountyId ? t.bountyRates.get(c.bountyId) : undefined) ?? t.rate;
       const payout = roundCents((gained / 100_000) * rate * (1 - t.takeRate) * (c.earnsBonus ? t.multiplier : 1));
       if (payout <= 0) continue;
-      owed.clips.push({ id: c.id, campaignId, expected: c.paidViews, paid_views: c.now, payout });
+      if (!short) owed.clips.push({ id: c.id, campaignId, expected: c.paidViews, paid_views: c.now, payout });
       line.amount = roundCents(line.amount + payout);
       line.views += gained;
       line.clips += 1;
     }
-    if (line.clips === 0) continue;
+    if (short) owed.held.push({ campaignId, views: counted, need: t.minViewsTotal, amount: line.amount });
+    if (short || line.clips === 0) continue;
     owed.lines.push(line);
     owed.total = roundCents(owed.total + line.amount);
   }

@@ -1,54 +1,72 @@
 "use client";
+
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
 import { ArrowLeft, Check, Link2, Upload } from "lucide-react";
 import Header from "@/components/Header";
-import LocalTime from "@/components/LocalTime";
 import UploadClipDialog from "@/components/UploadClipDialog";
-import { Badge, Button, Card, ProgressBar, Stat, inputCls } from "@/components/ui";
-import { joinCampaign, type EligibilityCheck } from "@/lib/eligibility";
-import { CAMPAIGN_STATUS_LABELS, type Bounty, type Campaign, type Payout } from "@/lib/types";
-import { formatCompact, formatMoney, formatMoneyExact } from "@/lib/format";
-import { formatPayoutMethods } from "@/lib/campaign-payout-methods";
-import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
-import CampaignResources from "@/components/CampaignResources";
+import { useCopy } from "@/components/CopyButton";
+import { Button } from "@/components/ui";
+import WarmLink from "@/components/WarmLink";
 import { call } from "@/lib/action-result";
-import { PAYOUT_STATUS_LABEL } from "@/lib/payout-history";
+import type { CampaignPhase } from "@/lib/campaign-brief";
+import type { EligibilityCheck } from "@/lib/campaign-eligibility";
+import { joinCampaign } from "@/lib/eligibility";
+import { formatShort, formatTight } from "@/lib/format";
 
-/** "Need 5K followers — your biggest verified account has 2.1K…" */
-function missingMessage(e: EligibilityCheck): string {
-  const m = e.missing;
-  if (!m) return e.reason ?? "You don't meet this campaign's requirements.";
-  const tight = (n: number) => formatCompact(n).replace(/\.0([KMB])$/, "$1");
-  const subject =
-    m.metric === "followers"
-      ? "your biggest verified account has"
-      : "your approved clips average";
-  const fix = m.metric === "followers" ? "Verify more accounts or grow your audience to join." : "Get more clips approved to raise it.";
-  return `Need ${tight(m.need)} ${m.metric} — ${subject} ${tight(m.have)}. ${fix}`;
+const DOT: Record<CampaignPhase, string> = {
+  active: "bg-status-success",
+  paused: "bg-status-warning",
+  ended: "bg-ink-faint",
+};
+
+function statusText(phase: CampaignPhase, joined: boolean, blocked: boolean): string {
+  if (phase === "ended") return "Ended. No new clips";
+  if (phase === "active") return joined ? "Active, you’re in" : blocked ? "You can’t join yet" : "Active, open to join";
+  return joined ? "Paused, you’re in" : "Paused";
 }
 
-function statusTone(status: Campaign["status"]) {
-  if (status === "active") return "success";
-  if (status === "paused" || status === "pending") return "warning";
-  return "default";
+const needsFollowers = (check: EligibilityCheck | null) => check?.missing?.metric === "followers";
+
+/** "You need 5K followers to join. Your biggest verified account has 2.1K." */
+function Blocked({ check }: { check: EligibilityCheck }) {
+  const { missing, reason } = check;
+  const followers = needsFollowers(check);
+  return (
+    <p role="status" className="rounded-card border border-status-warning/25 bg-status-warning/10 px-4 py-3 text-sm text-ink">
+      {missing
+        ? `You need ${formatTight(missing.need)} ${followers ? "followers" : "average views"} to join. ${
+            followers ? "Your biggest verified account has" : "Your approved clips average"
+          } ${formatShort(missing.have)}.`
+        : (reason ?? "You don’t meet this campaign’s requirements.")}
+    </p>
+  );
 }
 
+/**
+ * The campaign page's frame: title, status, and the one button that matters
+ * (Join or what Join still needs, then Upload clips), always in reach. The server renders everything
+ * else, so a visitor who hasn't joined is never sent what is locked.
+ */
 export default function CampaignDetail({
-  campaign, bounties, clipCount, clipTable, payouts, eligibility, openUpload = false,
+  campaign,
+  eligibility,
+  openUpload,
+  children,
 }: {
-  campaign: Campaign; bounties: Bounty[]; clipCount: number | null; clipTable: ReactNode; payouts: Pick<Payout, "id" | "status" | "requestedAt" | "amount">[] | null;
+  campaign: { id: string; name: string; phase: CampaignPhase; joined: boolean };
+  /** Null when they joined, can't join now, or it couldn't be checked: Join then gives the answer. */
+  eligibility: EligibilityCheck | null;
   /** Opened by Upload clips on the dashboard (?upload=1). */
-  openUpload?: boolean;
-  eligibility?: EligibilityCheck | null;
+  openUpload: boolean;
+  children: ReactNode;
 }) {
-  const [showUpload, setShowUpload] = useState(openUpload && !!campaign.isJoined && campaign.status === "active");
-  const [bountyQuery, setBountyQuery] = useState("");
-  const [payoutTab, setPayoutTab] = useState<"pending" | "paid">("pending");
+  const { id, name, phase, joined } = campaign;
+  const open = phase === "active";
+  const blocked = eligibility?.eligible === false;
+  const [showUpload, setShowUpload] = useState(openUpload && joined && open);
   const [joining, setJoining] = useState(false);
-  const [joined, setJoined] = useState(!!campaign.isJoined);
   const [joinError, setJoinError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { state: copied, copy } = useCopy();
 
   function closeUpload() {
     setShowUpload(false);
@@ -60,8 +78,8 @@ export default function CampaignDetail({
     setJoining(true);
     setJoinError(null);
     try {
-      await call(joinCampaign(campaign.id));
-      setJoined(true);
+      // The answer carries the joined page with it (revalidatePath).
+      await call(joinCampaign(id));
     } catch (e: any) {
       setJoinError(e.message ?? "Could not join campaign.");
     } finally {
@@ -69,218 +87,82 @@ export default function CampaignDetail({
     }
   }
 
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-    } catch {
-      /* clipboard unavailable — still show feedback */
-    }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2000);
-  }
-
-  const shownBounties = bounties.filter((b) =>
-    b.name.toLowerCase().includes(bountyQuery.toLowerCase())
+  // One per place it shows: in the header on computers, pinned to the bottom on phones.
+  const mainButton = (className = "") =>
+    joined ? (
+      <Button className={`inline-flex items-center justify-center gap-2 ${className}`} onClick={() => setShowUpload(true)} disabled={!open}>
+        <Upload size={15} aria-hidden /> Upload clips
+      </Button>
+    ) : open && needsFollowers(eligibility) ? (
+      <WarmLink href="/dashboard/accounts" className={`glass-btn-primary inline-flex min-h-[44px] items-center justify-center px-5 py-2.5 text-sm font-semibold ${className}`}>
+        Verify an account
+      </WarmLink>
+    ) : open ? (
+      <Button className={className} onClick={handleJoin} disabled={joining || blocked}>
+        {joining ? "Joining…" : "Join campaign"}
+      </Button>
+    ) : null;
+  const copyButton = (
+    <Button variant="outline" className="inline-flex items-center justify-center gap-2" onClick={() => copy(window.location.origin + window.location.pathname)}>
+      {copied === "copied" ? <Check size={15} aria-hidden /> : <Link2 size={15} aria-hidden />}
+      <span aria-live="polite">{copied === "idle" ? "Copy link" : copied === "copied" ? "Copied" : "Couldn’t copy"}</span>
+    </Button>
   );
-  const shownPayouts = (payouts ?? []).filter((p) => p.status === payoutTab);
+
+  // Beside the button that failed: under the pinned header, or in the phone bar.
+  const joinFailed = joinError && (
+    <p role="alert" className="rounded-card border border-status-error/25 bg-status-error/10 px-4 py-3 text-sm text-status-error">
+      {joinError}
+    </p>
+  );
 
   return (
     <>
       <Header
-        title={campaign.name}
-        subtitle="Campaign details"
+        pinned
+        title={name}
+        subtitle={
+          <span>
+            <span aria-hidden className={`mr-2 inline-block h-2 w-2 rounded-full ${DOT[blocked && !joined ? "paused" : phase]}`} />
+            {statusText(phase, joined, blocked)}
+          </span>
+        }
         action={
-          <Button variant="primary" onClick={() => setShowUpload(true)} disabled={!joined}>
-            <Upload size={15} /> Upload clips
-          </Button>
+          <>
+            {copyButton}
+            {mainButton()}
+          </>
         }
       />
-      <div className="space-y-6 px-4 py-6 sm:px-8 sm:py-8">
-        {/* Top row: back link, badges, secondary actions */}
-        <div className="flex flex-wrap items-center gap-3">
-          <Link href="/dashboard/campaigns" className="flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink">
-            <ArrowLeft size={16} /> Campaigns
-          </Link>
-          <Badge tone={statusTone(campaign.status)}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
-          <Badge>{formatPayoutMethods(campaign.payoutMethods)}</Badge>
-          <Badge>{campaign.daysLeft} days left</Badge>
-          <div className="flex-1" />
-          <Button variant="outline" onClick={copyLink}>
-            {copied ? <Check size={15} /> : <Link2 size={15} />} {copied ? "Copied" : "Copy link"}
-          </Button>
-          {!joined && campaign.status === "active" && (
-            <Button
-              variant="outline"
-              onClick={handleJoin}
-              disabled={joining || (eligibility != null && !eligibility.eligible)}
-            >
-              {joining ? "Joining…" : "Join campaign"}
-            </Button>
-          )}
-          {joined && (
-            <span className="flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-sm font-semibold text-paper">
-              <Check size={15} aria-hidden /> You&apos;re in
-            </span>
-          )}
+      <div className="space-y-4 px-4 pb-6 pt-2 sm:px-8 lg:space-y-5 lg:pb-8">
+        <div className="flex items-center justify-between gap-3">
+          <WarmLink href="/dashboard/campaigns" className="inline-flex min-h-[44px] items-center gap-1.5 text-sm text-ink-soft hover:text-ink">
+            <ArrowLeft size={16} aria-hidden /> Campaigns
+          </WarmLink>
+          <span className="lg:hidden">{copyButton}</span>
         </div>
-        {eligibility && !eligibility.eligible && !joined && (
-          <p role="alert" className="rounded-card border border-status-warning/25 bg-status-warning/10 px-4 py-3 text-sm text-ink">
-            {missingMessage(eligibility)}{" "}
-            <Link href="/dashboard/accounts" className="font-semibold underline underline-offset-2 hover:text-ink">
-              Verify accounts
-            </Link>
+        {blocked && !joined && <Blocked check={eligibility} />}
+        {joinFailed && <div className="sticky top-28 z-20 hidden rounded-card bg-paper lg:block">{joinFailed}</div>}
+        {phase === "paused" && (
+          <p role="status" className="rounded-card border border-status-warning/25 bg-status-warning/10 px-4 py-3 text-sm text-ink-soft">
+            <strong className="text-ink">Paused. Not taking clips right now.</strong>
+            {joined && " Your clips stay here, but views since it stopped don’t count unless the brand restarts it."}
           </p>
         )}
-        {joinError && (
-          <p role="alert" className="rounded-card border border-status-error/25 bg-status-error/10 px-4 py-3 text-sm text-status-error">
-            {joinError}
+        {phase === "ended" && joined && (
+          <p role="status" className="rounded-card border border-line/15 px-4 py-3 text-sm text-ink-soft">
+            This campaign has ended. Your clips and payouts stay here.
           </p>
         )}
-        {!joined && campaign.status === "active" && (!eligibility || eligibility.eligible) && (
-          <div className="rounded-card border border-line/10 bg-surface p-4 text-sm text-ink-soft">
-            Join this campaign to start submitting clips and earning.
-          </div>
-        )}
-
-        {/* Key numbers — one compact strip instead of a tall card */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Card className="p-4">
-            <Stat label="Rate per 100K" value={formatMoney(campaign.ratePer100k)} sub="per 100K verified views" />
-          </Card>
-          <Card className="p-4">
-            <Stat
-              label="Budget"
-              value={campaign.budgetCap != null ? formatMoney(campaign.budgetCap) : "Open"}
-              sub={campaign.budgetCap != null ? "campaign budget cap" : "no cap set"}
-            />
-          </Card>
-          <Card className="p-4">
-            <Stat
-              label="Min views"
-              value={formatCompact(campaign.minViewsPerPost)}
-              sub={campaign.minViewsTotal > 0 ? `per post · ${formatCompact(campaign.minViewsTotal)} total` : "per post"}
-            />
-          </Card>
-          <Card className="p-4">
-            <Stat label="Started" value={campaign.startDate} sub={`${campaign.daysLeft} days left`} />
-          </Card>
-        </div>
-
-        <div className="grid items-start gap-6 lg:grid-cols-3">
-          {/* Main column: the brief, then bounties */}
-          <div className="min-w-0 space-y-6 lg:col-span-2">
-            <section>
-              <h3 className="display mb-3 text-lg">Campaign brief</h3>
-              {joined ? (
-                <CampaignBriefDisplay campaign={campaign} showResources={false} />
-              ) : (
-                <Card className="space-y-3 p-6">
-                  <p className="text-sm text-ink-soft">
-                    The full brief — content guidelines, do&apos;s and don&apos;ts, and payout terms — unlocks when you join.
-                  </p>
-                  <div className="space-y-2" aria-hidden>
-                    <div className="h-3 w-full rounded bg-ink/5" />
-                    <div className="h-3 w-11/12 rounded bg-ink/5" />
-                    <div className="h-3 w-4/5 rounded bg-ink/5" />
-                  </div>
-                  {campaign.status === "active" && (
-                    <Button variant="outline" onClick={handleJoin} disabled={joining || (eligibility != null && !eligibility.eligible)}>
-                      {joining ? "Joining…" : "Join to reveal the brief"}
-                    </Button>
-                  )}
-                </Card>
-              )}
-            </section>
-
-            {/* Bounties — only when the campaign has any */}
-            {bounties.length > 0 && (
-              <Card className="p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold text-ink">Campaign bounties</h3>
-                    <p className="text-sm text-ink-faint">Special incentive rates with qualification requirements.</p>
-                  </div>
-                  {bounties.length > 3 && (
-                    <input value={bountyQuery} onChange={(e) => setBountyQuery(e.target.value)}
-                      placeholder="Search bounties…" aria-label="Search bounties" className={`${inputCls} max-w-xs`} />
-                  )}
-                </div>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {shownBounties.map((b) => (
-                    <div key={b.id} className="rounded-card border border-line/10 p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-ink">{b.name}</span>
-                        <Badge tone={b.isActive ? "success" : "default"}>{b.isActive ? "Active" : "Ended"}</Badge>
-                      </div>
-                      <div className="tnum mt-1 text-sm font-semibold text-ink">${b.ratePer100k}/100K</div>
-                      {b.requirements && <div className="mt-2 text-xs text-ink-faint">Requires: {b.requirements}</div>}
-                      <div className="tnum mt-3 text-xs text-ink-faint">
-                        {formatCompact(b.clipCount)} clips · {formatCompact(b.totalViews)} views
-                      </div>
-                      {b.budgetCap && (
-                        <div className="mt-2">
-                          <ProgressBar pct={b.budgetUsedPct} />
-                          <div className="tnum mt-1 text-xs sm:text-[11px] text-ink-faint">{b.budgetUsedPct}% of budget used</div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                {shownBounties.length === 0 && <p className="py-8 text-center text-sm text-ink-faint">No bounties match.</p>}
-              </Card>
-            )}
-          </div>
-
-          {/* Side column: brand files + your money, kept in view while reading */}
-          <aside className="space-y-6 lg:sticky lg:top-6">
-            <CampaignResources campaign={campaign} locked={!joined} />
-
-            <Card className="p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-bold text-ink">Your payouts</h3>
-                <div className="flex gap-1.5" role="group" aria-label="Filter payouts by status">
-                  {(["pending", "paid"] as const).map((t) => (
-                    <button key={t} type="button" onClick={() => setPayoutTab(t)} aria-pressed={payoutTab === t}
-                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-micro ${payoutTab === t ? "bg-ink text-paper" : "bg-ink/5 text-ink-soft hover:bg-ink/10"}`}>
-                      {PAYOUT_STATUS_LABEL[t]} <span className="tnum">{(payouts ?? []).filter((p) => p.status === t).length}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-2">
-                {shownPayouts.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-line/10 p-3">
-                    <span className="text-sm text-ink-soft">
-                      Requested <LocalTime iso={p.requestedAt} to="day" />
-                    </span>
-                    <span className="tnum font-bold text-ink">{formatMoneyExact(p.amount)}</span>
-                  </div>
-                ))}
-                {shownPayouts.length === 0 && (
-                  <p className="py-4 text-center text-sm text-ink-faint">
-                    {!payouts
-                      ? "We couldn't load your payouts. Refresh the page to try again."
-                      : payoutTab === "pending"
-                        ? "No payouts being checked."
-                        : "No paid payouts yet."}
-                  </p>
-                )}
-              </div>
-            </Card>
-          </aside>
-        </div>
-
-        {/* Your clips */}
-        <div>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="display text-lg">Your clips{clipCount !== null && ` (${clipCount})`}</h3>
-            <Button variant="outline" onClick={() => setShowUpload(true)} disabled={!joined}>Upload new clip</Button>
-          </div>
-          {clipTable}
-        </div>
+        {children}
       </div>
-
-      {showUpload && <UploadClipDialog campaignId={campaign.id} campaignName={campaign.name} onClose={closeUpload} />}
+      {open && (
+        <div className="sticky bottom-0 z-20 space-y-3 border-t border-line/10 bg-paper px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-8 lg:hidden">
+          {joinFailed}
+          {mainButton("w-full")}
+        </div>
+      )}
+      {showUpload && <UploadClipDialog campaignId={id} campaignName={name} onClose={closeUpload} />}
     </>
   );
 }
