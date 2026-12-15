@@ -30,17 +30,15 @@ let rule: object = { eligibility_type: "engagement", min_avg_views: 10_000 };
 const failed = { data: null, error: { message: "down" } };
 function query(table: string) {
   const eq: [string, any][] = [];
-  let ids: string[] = [];
   const run = () => {
     if (table === "campaigns") return [{ id: "c1", status: "active", days_left: 5, ...rule }];
-    if (table === "clips") return [{ id: "viral", user_id: "u1", tracking_status: clipStatus }].filter((r: any) => eq.every(([c, v]) => r[c] === v));
-    if (table === "clip_metric_snapshots") return ids.map((id) => ({ clip_id: id, views: 5_000_000 }));
+    if (table === "clips") return [{ id: "viral", user_id: "u1", tracking_status: clipStatus, clip_metric_snapshots: [{ views: 5_000_000 }] }].filter((r: any) => eq.every(([c, v]) => r[c] === v));
     return [];
   };
   const q: any = {
     select: () => q, order: () => q, update: () => q, upsert: () => q,
     eq: (c: string, v: any) => (eq.push([c, v]), q),
-    in: (_c: string, v: string[]) => ((ids = v), q),
+    in: () => q, limit: () => q,
     single: async () => (table === broken ? failed : { data: run()[0] ?? null, error: null }),
     maybeSingle: async () => (table === broken ? failed : { data: run()[0] ?? null, error: null }),
     then: (ok: any) => Promise.resolve(table === broken ? failed : { data: run(), error: null }).then(ok),
@@ -67,7 +65,6 @@ it("an approved clip does", async () => {
 for (const [table, terms] of [
   ["campaigns", {}],
   ["clips", { eligibility_type: "engagement", min_avg_views: 1 }],
-  ["clip_metric_snapshots", { eligibility_type: "engagement", min_avg_views: 1 }],
   ["social_accounts", { eligibility_type: "followers", min_followers: 5_000 }],
   ["social_accounts", { eligibility_type: "open", visibility_min_followers: 5_000 }],
   ["campaign_invites", { eligibility_type: "invite_only" }],

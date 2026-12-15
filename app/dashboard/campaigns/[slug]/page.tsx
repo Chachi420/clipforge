@@ -32,10 +32,10 @@ export default async function CampaignRoute({
   searchParams: { upload?: string | string[] };
 }) {
   const userId = isLive() ? (await getSessionUser())?.id : undefined;
-  void getOwed(); // The clips and payouts are priced with this; start it now.
   const campaign = await getCampaign(params.slug, userId);
   if (!campaign) notFound();
   const joined = Boolean(campaign.isJoined);
+  if (joined) void getOwed(); // The clips and payouts are priced with this; start it now.
   // Demo mode has no user; its reads answer with sample rows.
   const [bounties, clips, payouts, eligibility] = await Promise.all([
     readBounties(campaign.id),

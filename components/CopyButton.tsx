@@ -7,8 +7,13 @@ import { Check, Copy } from "lucide-react";
 export function useCopy() {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   async function copy(text: string) {
-    const ok = await navigator.clipboard.writeText(text).then(() => true, () => false);
-    setState(ok ? "copied" : "failed");
+    try {
+      // Missing altogether on a page that isn't served over https.
+      await navigator.clipboard.writeText(text);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
     window.setTimeout(() => setState("idle"), 2000);
   }
   return { state, copy };

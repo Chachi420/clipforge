@@ -96,30 +96,19 @@ export async function checkEligibility(
 
   if (type === "engagement") {
     const need = Number((campaign as any).min_avg_views ?? 0);
-    // Average of latest view snapshots across the clipper's approved clips.
-    // Only approved ones: anyone can submit someone else's viral post.
+    // Average of the latest view count of each approved clip. Only approved
+    // ones: anyone can submit someone else's viral post. The count comes with
+    // its clip, one each: reading every snapshot stops at the API's row limit.
     const { data: clips, error: clipsError } = await db
       .from("clips")
-      .select("id")
+      .select("id, clip_metric_snapshots (views)")
       .eq("user_id", userId)
-      .eq("tracking_status", "tracking");
+      .eq("tracking_status", "tracking")
+      .order("scanned_at", { ascending: false, referencedTable: "clip_metric_snapshots" })
+      .limit(1, { referencedTable: "clip_metric_snapshots" });
     if (clipsError) return unreadable("clips", clipsError);
-    const clipIds = (clips ?? []).map((c: any) => c.id);
-    let avgViews = 0;
-    if (clipIds.length > 0) {
-      const { data: snaps, error: snapsError } = await db
-        .from("clip_metric_snapshots")
-        .select("clip_id, views, scanned_at")
-        .in("clip_id", clipIds)
-        .order("scanned_at", { ascending: false });
-      if (snapsError) return unreadable("views", snapsError);
-      const latest: Record<string, number> = {};
-      for (const s of (snaps ?? []) as any[]) {
-        if (latest[s.clip_id] == null) latest[s.clip_id] = Number(s.views ?? 0);
-      }
-      const vals = Object.values(latest);
-      avgViews = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
-    }
+    const views = ((clips ?? []) as any[]).flatMap((c) => c.clip_metric_snapshots.map((s: any) => Number(s.views ?? 0)));
+    const avgViews = views.length ? Math.round(views.reduce((sum, v) => sum + v, 0) / views.length) : 0;
     if (avgViews >= need) return { eligible: true };
     return {
       eligible: false,

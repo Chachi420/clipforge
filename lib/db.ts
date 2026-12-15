@@ -6,7 +6,7 @@ import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
 import { inPayoutOrder } from "./payout-methods";
 import { withApprovedPages } from "./approved-accounts";
-import { bestVerifiedFollowers, isHiddenFrom, readBestFollowers } from "./campaign-visibility";
+import { isHiddenFrom, readBestFollowers } from "./campaign-visibility";
 import * as mock from "./mock";
 import type {
   AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, Payout,
@@ -128,8 +128,11 @@ async function loadCampaigns(userId?: string): Promise<{ campaigns: Campaign[]; 
   const campaigns = (data ?? []).map((r) => toCampaign(r, joined));
   // Skip the follower read unless some campaign this clipper hasn't joined uses the rule.
   if (!userId || !campaigns.some((c) => c.visibilityMinFollowers && !c.isJoined)) return { campaigns, complete };
-  const best = await bestVerifiedFollowers(supabase, userId);
-  return { campaigns: campaigns.filter((c) => !isHiddenFrom(c.visibilityMinFollowers, best, Boolean(c.isJoined))), complete };
+  const best = await readBestFollowers(supabase, userId);
+  return {
+    campaigns: campaigns.filter((c) => !isHiddenFrom(c.visibilityMinFollowers, best ?? 0, Boolean(c.isJoined))),
+    complete: complete && best !== null,
+  };
 }
 
 /** Null when the campaigns, or which ones this clipper joined, couldn't be read. */
@@ -165,7 +168,7 @@ export async function getPublicCampaigns(): Promise<Campaign[]> {
 }
 
 /** One campaign, null when there is none a clipper may see. Throws when it, or
- *  whether they joined, couldn't be read: "not found" or "not joined" would be
+ *  whether they joined or may see it, couldn't be read: "not found" or "not joined" would be
  *  a wrong answer, so the error page with Try again shows instead. */
 export async function getCampaign(slug: string, userId?: string, includePending = false): Promise<Campaign | null> {
   if (!useSupabase)

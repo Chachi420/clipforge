@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import Header from "@/components/Header";
 import CampaignGrid from "@/components/CampaignGrid";
@@ -8,6 +9,7 @@ import { BANNER_COOKIE, CAMPAIGN_RULES, HOW_IT_WORKS } from "@/lib/content";
 import type { Campaign } from "@/lib/types";
 
 export default function CampaignsExplorer({ initial, showBanner }: { initial: Campaign[] | null; showBanner: boolean }) {
+  const router = useRouter();
   const [showRules, setShowRules] = useState(false);
   const [showHow, setShowHow] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(!showBanner);
@@ -16,6 +18,7 @@ export default function CampaignsExplorer({ initial, showBanner }: { initial: Ca
     setBannerDismissed(true);
     // A cookie, so the server knows before it draws the page and nothing jumps.
     document.cookie = `${BANNER_COOKIE}=1; path=/dashboard; max-age=31536000; samesite=lax`;
+    router.refresh(); // Pages kept for a quick Back would still show it.
   }
 
   return (
