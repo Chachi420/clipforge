@@ -94,7 +94,13 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     .select("*")
     .eq("id", campaignId)
     .single();
-  if (campaignError || !campaign) throw new Error("Campaign not found.");
+  // PGRST116 = no such row. Anything else is a failed read, such as a rejected
+  // bot token (SUPABASE_JWT_SECRET, lib/actor.ts): don't blame the campaign.
+  if (campaignError && campaignError.code !== "PGRST116") {
+    console.error("[upload] campaign read failed:", campaignId, campaignError.code, campaignError.message);
+    throw new Error("We couldn't load this campaign right now. Please try again.");
+  }
+  if (!campaign) throw new Error("Campaign not found.");
   if ((campaign as any).status !== "active") {
     throw new Error("This campaign is not accepting clips right now.");
   }
