@@ -7,6 +7,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { notifyPayoutsReady } from "@/lib/admin-email";
 import { formatMoney } from "@/lib/format";
 import { attempt } from "./action-result";
+import { tracked } from "./flow-log";
 import { loadOwed } from "./payout-owed";
 import { loadPayoutMethods } from "./payout-methods";
 import { MIN_PAYOUT_USD } from "./payout-math";
@@ -118,5 +119,5 @@ async function tellAdmin(
 }
 
 export async function requestPayout() {
-  return attempt(() => requestPayout__impl());
+  return tracked("payout_request", () => attempt(() => requestPayout__impl()));
 }

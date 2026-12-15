@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { later, recordCron } from "@/lib/flow-log";
 import { enforceLimits } from "@/lib/campaign-limits";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const maxDuration = 300;
  *
  * Auth: fails closed, `Authorization: Bearer <CRON_SECRET>` only.
  */
-export async function GET(request: NextRequest) {
+async function run(request: NextRequest): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     return NextResponse.json({ error: "Cron is not configured (CRON_SECRET missing)" }, { status: 503 });
@@ -35,4 +36,14 @@ export async function GET(request: NextRequest) {
     console.error("enforce-limits:", e);
     return NextResponse.json({ error: "limit check failed" }, { status: 500 });
   }
+}
+
+/** Every run is recorded, so a job that stops running shows up too. */
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const startedAt = Date.now();
+  const res = await run(request);
+  if (res.status !== 401) {
+    later(recordCron("cron_limits", res, startedAt));
+  }
+  return res;
 }

@@ -12,6 +12,7 @@ import { discord } from "@/lib/discord/config";
 import { verifyDiscordRequest } from "@/lib/discord/verify";
 import { planInteraction, type Interaction } from "@/lib/discord/interactions";
 import { editOriginal } from "@/lib/discord/rest";
+import { recordFlow } from "@/lib/flow-log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +43,9 @@ export async function POST(request: Request) {
     const task = (async () => {
       const payload = await work();
       await editOriginal(interaction.token, payload);
-    })().catch((e) => console.error("[discord] follow-up failed:", (e as Error).message));
+    })().catch((e) =>
+      recordFlow({ flow: "discord_bot", error: (e as Error).message, detail: interaction.data?.name ?? "button" })
+    );
     try {
       waitUntil(task);
     } catch {

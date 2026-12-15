@@ -46,7 +46,7 @@ function wrappedNames(): Set<string> {
   const names = new Set<string>();
   for (const m of ACTION_MODULES) {
     const src = fs.readFileSync(path.join(ROOT, m), "utf8");
-    for (const match of src.matchAll(/export async function (\w+)\([^)]*\)\s*\{\s*return attempt\(/g)) names.add(match[1]);
+    for (const match of src.matchAll(/export async function (\w+)\([^)]*\)\s*\{\s*return (?:tracked\("\w+", \(\) => )?attempt\(/g)) names.add(match[1]);
   }
   return names;
 }

@@ -1,0 +1,48 @@
+# Asks wondeed.com/api/health twice an hour. Opens one issue when something is
+# broken (GitHub emails the assignee) and closes it when everything works again.
+# Needs no secrets. GitHub can start scheduled runs late when it is busy.
+name: Monitor
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions:
+  issues: write
+concurrency: monitor
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HEALTH_URL: https://wondeed.com/api/health
+      ASSIGNEE: harshit2123
+    steps:
+      - name: Check, then open or close the incident
+        run: |
+          set -uo pipefail
+          # Two tries a minute and a half apart, so one slow answer isn't an incident.
+          failing=""
+          for try in 1 2; do
+            body=$(curl -sS --max-time 30 "$HEALTH_URL" || true)
+            if [ "$(jq -r '.ok' <<<"$body" 2>/dev/null)" = "true" ]; then failing=""; break; fi
+            failing=$(jq -r '.checks[] | select(.ok | not) | "- " + .name + (if .note then ": " + .note else "" end)' <<<"$body" 2>/dev/null) || true
+            [ -n "$failing" ] || failing="- site: /api/health did not answer"
+            [ "$try" = 2 ] || sleep 90
+          done
+
+          gh label create incident --color B60205 --description "Opened by the Monitor workflow" --force
+          open=$(gh issue list --label incident --state open --json number -q '.[0].number // empty')
+
+          if [ -z "$failing" ]; then
+            echo "All checks pass"
+            [ -z "$open" ] || gh issue close "$open" --comment "All checks pass again."
+            exit 0
+          fi
+          printf 'Failing:\n%s\n' "$failing"
+          if [ -z "$open" ]; then
+            printf 'These checks on wondeed.com are failing:\n\n%s\n\nReasons and affected clippers: https://wondeed.com/admin/system (admins only).\nThis issue closes by itself when the checks pass.\n' "$failing" |
+              gh issue create --title "Incident: something clippers depend on is failing" --label incident --assignee "$ASSIGNEE" --body-file -
+          fi
+          # The open issue is the alert: failing the run too would email every half hour.

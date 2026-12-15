@@ -2,6 +2,7 @@
 
 
 import { attempt } from "./action-result";
+import { tracked } from "./flow-log";
 import { detectPlatform } from "./clip-platform";
 import { classifyFreshness, freshnessRejection, parsePostedAt } from "./clip-freshness";
 import { mediaKey } from "./media-key";
@@ -565,7 +566,7 @@ async function deleteAccountAction__impl() {
 // message survives production builds. Callers: `await call(action(...))`.
 
 export async function uploadClips(...args: Parameters<typeof uploadClips__impl>) {
-  return attempt(() => uploadClips__impl(...args));
+  return tracked("upload", () => attempt(() => uploadClips__impl(...args)));
 }
 
 export async function addPaymentMethod(...args: Parameters<typeof addPaymentMethod__impl>) {
@@ -581,11 +582,13 @@ export async function setDefaultPaymentMethod(...args: Parameters<typeof setDefa
 }
 
 export async function connectSocialAccount(...args: Parameters<typeof connectSocialAccount__impl>) {
-  return attempt(() => connectSocialAccount__impl(...args));
+  return tracked("connect_account", () => attempt(() => connectSocialAccount__impl(...args)));
 }
 
 export async function verifySocialAccount(...args: Parameters<typeof verifySocialAccount__impl>) {
-  return attempt(() => verifySocialAccount__impl(...args));
+  return tracked("verify_account", () => attempt(() => verifySocialAccount__impl(...args)), (r) =>
+    r.ok ? null : r.waiting ? undefined : r.reason
+  );
 }
 
 export async function removeSocialAccount(...args: Parameters<typeof removeSocialAccount__impl>) {

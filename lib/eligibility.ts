@@ -2,6 +2,7 @@
 
 
 import { attempt } from "./action-result";
+import { tracked } from "./flow-log";
 import { requireBrand } from "./brand-actions";
 import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
@@ -347,7 +348,7 @@ export async function revokeInvite(...args: Parameters<typeof revokeInvite__impl
 }
 
 export async function joinCampaign(...args: Parameters<typeof joinCampaign__impl>) {
-  return attempt(() => joinCampaign__impl(...args));
+  return tracked("join", () => attempt(() => joinCampaign__impl(...args)));
 }
 
 /**
@@ -356,5 +357,5 @@ export async function joinCampaign(...args: Parameters<typeof joinCampaign__impl
  * campaign joined locally (see the note there on cached dashboard pages).
  */
 export async function joinCampaignInPlace(...args: Parameters<typeof addMember>) {
-  return attempt(() => addMember(...args));
+  return tracked("join", () => attempt(() => addMember(...args)));
 }

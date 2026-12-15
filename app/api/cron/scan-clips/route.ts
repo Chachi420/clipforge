@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { later, pruneEvents, recordCron } from "@/lib/flow-log";
 import { extractYouTubeVideoId, fetchVideoStats } from "@/lib/youtube";
 import { fetchPostStats, type ScrapedPlatform } from "@/lib/apify";
 import { applyBackfill, type BackfillRow } from "@/lib/clip-freshness";
@@ -21,7 +22,7 @@ interface ScanResult {
   errors: string[];
 }
 
-export async function GET(request: NextRequest) {
+async function run(request: NextRequest): Promise<NextResponse> {
   // Fail closed: without CRON_SECRET there is no way to authenticate the
   // caller, so refuse to run. Vercel Cron sends
   // `Authorization: Bearer <CRON_SECRET>` automatically when the env var is
@@ -232,4 +233,15 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json(result);
+}
+
+/** Every run is recorded, so a job that stops running shows up too. */
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const startedAt = Date.now();
+  const res = await run(request);
+  if (res.status !== 401) {
+    later(recordCron("cron_scan", res, startedAt));
+    later(pruneEvents());
+  }
+  return res;
 }

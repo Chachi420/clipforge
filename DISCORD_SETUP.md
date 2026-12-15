@@ -33,6 +33,9 @@ can post clips** (checked in the app and in the database).
 4. **Supabase.**
    - Auth → Providers → **Discord**: turn it on and paste the Client ID (= Application ID) and Client Secret.
    - Auth → Settings: turn on **Manual linking**. Google users need it to link Discord.
+   - **Resetting the Client Secret later?** Paste the new one here straight away. Supabase is the only
+     place that uses it, and until it matches, every Discord sign-in and link fails with
+     "Unable to exchange external code" (found 13 Dec 2026).
    - SQL editor: run `supabase/migrations/023_discord.sql`.
    - Project Settings → JWT Keys: copy the **legacy JWT secret** (`SUPABASE_JWT_SECRET`). The bot uses it to act as the linked user with normal permissions.
 5. **Run the server setup script** from the project folder. Put the three
