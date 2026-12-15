@@ -52,7 +52,7 @@ describe("computeRequest", () => {
 
   it("owes nothing once everything is paid, even if views dropped since", () => {
     const out = computeRequest([clip("1", { now: 90_000, prev: 100_000, paidViews: 100_000 })], new Map([["A", terms()]]));
-    assert.deepEqual(out, { total: 0, lines: [], clips: [] });
+    assert.deepEqual(out, { total: 0, lines: [], clips: [], held: [], counted: { "1": 90_000 } });
   });
 
   it("leaves a clip under the per-post minimum unpaid, to be paid once it qualifies", () => {
@@ -77,5 +77,19 @@ describe("computeRequest", () => {
 
   it("skips clips of a campaign that cannot be priced", () => {
     assert.deepEqual(computeRequest([clip("1", { campaignId: "gone" })], new Map()).clips, []);
+  });
+
+  it("keeps what a campaign under its total minimum has built up, outside the balance", () => {
+    const out = computeRequest(
+      [clip("1", { now: 48_200 }), clip("2", { now: 12_600 }), clip("small", { now: 860 })],
+      new Map([["A", terms({ minViewsPerPost: 1_000, minViewsTotal: 100_000 })]])
+    );
+    assert.deepEqual(out.held, [{ campaignId: "A", views: 60_800, need: 100_000, amount: 19.45 }]);
+    assert.deepEqual([out.total, out.lines, out.clips], [0, [], []]);
+  });
+
+  it("holds nothing back once the total is reached", () => {
+    const out = computeRequest([clip("1")], new Map([["A", terms({ minViewsTotal: 100_000 })]]));
+    assert.deepEqual([out.held, out.total], [[], 32]);
   });
 });

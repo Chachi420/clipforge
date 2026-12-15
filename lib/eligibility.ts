@@ -7,8 +7,8 @@ import { requireBrand } from "./brand-actions";
 import { createClient } from "./supabase/server";
 import { createServiceClient } from "./supabase/service";
 import { revalidatePath } from "next/cache";
-import type { CampaignInvite, RateTier, EligibilityType } from "./types";
-import { bestVerifiedFollowers, isHiddenFrom } from "./campaign-visibility";
+import type { CampaignInvite, RateTier } from "./types";
+import { checkEligibility } from "./campaign-eligibility";
 
 /** Rate tiers for a brand-owned campaign. Exported so the edit form can preload them. */
 export async function getCampaignRateTiers(campaignId: string): Promise<RateTier[]> {
@@ -136,122 +136,6 @@ async function revokeInvite__impl(inviteId: string): Promise<void> {
 /* Clipper-side eligibility: check + join                               */
 /* ------------------------------------------------------------------ */
 
-/** Result of an eligibility check for joining a campaign. */
-export interface EligibilityCheck {
-  eligible: boolean;
-  /** Human-readable reason when not eligible. */
-  reason?: string;
-  /** Quantified gap, for "what's missing" UI. */
-  missing?: { need: number; have: number; metric: string };
-}
-
-/**
- * Check whether a clipper meets a campaign's join requirements.
- *
- * Deliberately NOT exported: every export of a "use server" file is a
- * public endpoint, and this takes the userId from the caller — anyone could
- * probe any user's eligibility. Internal callers pass the session user.
- * For server-component gating, move it to a non-"use server" module.
- */
-async function checkEligibility(
-  campaignId: string,
-  userId: string
-): Promise<EligibilityCheck> {
-  const supabase = createClient();
-
-  const { data: campaign } = await supabase
-    .from("campaigns")
-    // "*" rather than a column list: visibility_min_followers (036) may not exist yet.
-    .select("*")
-    .eq("id", campaignId)
-    .single();
-  if (!campaign) return { eligible: false, reason: "Campaign not found." };
-  // Every join path (dashboard, overlay, Discord /join) goes through here.
-  if (Number((campaign as any).days_left ?? 0) <= 0) {
-    return { eligible: false, reason: "This campaign has ended." };
-  }
-  if ((campaign as any).status !== "active" && (campaign as any).status !== "private") {
-    return { eligible: false, reason: "This campaign isn't accepting new clippers right now." };
-  }
-
-  // Private campaigns are invite-only whatever their eligibility type says.
-  const type = ((campaign as any).status === "private"
-    ? "invite_only"
-    : ((campaign as any).eligibility_type ?? "open")) as EligibilityType;
-
-  // Verified accounts are the source of truth for follower counts. Read once,
-  // only when the follower rule or a followers-type check needs it.
-  const visibilityMin = ((campaign as any).visibility_min_followers ?? null) as number | null;
-  const bestFollowers =
-    visibilityMin || type === "followers" ? await bestVerifiedFollowers(supabase, userId) : 0;
-
-  // A campaign hidden from this clipper by the follower rule can't be joined by link either.
-  if (visibilityMin && isHiddenFrom(visibilityMin, bestFollowers, false)) {
-    return {
-      eligible: false,
-      reason: `This campaign is only open to clippers with ${visibilityMin.toLocaleString()}+ followers on a verified account.`,
-    };
-  }
-
-  if (type === "open") return { eligible: true };
-
-  if (type === "invite_only") {
-    const { data: invite } = await supabase
-      .from("campaign_invites")
-      .select("id")
-      .eq("campaign_id", campaignId)
-      .eq("clipper_id", userId)
-      .in("status", ["pending", "accepted"])
-      .maybeSingle();
-    if (invite) return { eligible: true };
-    return { eligible: false, reason: "This campaign is invite-only. Ask the brand for an invite." };
-  }
-
-  if (type === "followers") {
-    const need = Number((campaign as any).min_followers ?? 0);
-    if (bestFollowers >= need) return { eligible: true };
-    return {
-      eligible: false,
-      reason: `This campaign requires ${need.toLocaleString()}+ followers on a verified account.`,
-      missing: { need, have: bestFollowers, metric: "followers" },
-    };
-  }
-
-  if (type === "engagement") {
-    const need = Number((campaign as any).min_avg_views ?? 0);
-    // Average of latest view snapshots across the clipper's approved clips.
-    // Only approved ones: anyone can submit someone else's viral post.
-    const { data: clips } = await supabase
-      .from("clips")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("tracking_status", "tracking");
-    const clipIds = (clips ?? []).map((c: any) => c.id);
-    let avgViews = 0;
-    if (clipIds.length > 0) {
-      const { data: snaps } = await supabase
-        .from("clip_metric_snapshots")
-        .select("clip_id, views, scanned_at")
-        .in("clip_id", clipIds)
-        .order("scanned_at", { ascending: false });
-      const latest: Record<string, number> = {};
-      for (const s of (snaps ?? []) as any[]) {
-        if (latest[s.clip_id] == null) latest[s.clip_id] = Number(s.views ?? 0);
-      }
-      const vals = Object.values(latest);
-      avgViews = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
-    }
-    if (avgViews >= need) return { eligible: true };
-    return {
-      eligible: false,
-      reason: `This campaign requires ${need.toLocaleString()}+ average views per clip.`,
-      missing: { need, have: avgViews, metric: "avg views" },
-    };
-  }
-
-  return { eligible: true };
-}
-
 /**
  * Add the signed-in clipper to a campaign. Enforces eligibility — throws a
  * human-readable error when the clipper doesn't qualify. Safe to call
@@ -262,7 +146,7 @@ async function addMember(campaignId: string): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Please sign in to join this campaign.");
 
-  const check = await checkEligibility(campaignId, user.id);
+  const check = await checkEligibility(supabase, campaignId, user.id);
   if (!check.eligible) {
     throw new Error(check.reason ?? "You don't meet this campaign's requirements.");
   }
@@ -298,8 +182,8 @@ async function joinCampaign__impl(campaignId: string): Promise<void> {
  * best verified follower count vs the brand's rate tiers.
  * Returns 1.0 when no tiers are configured.
  *
- * Not exported for the same reason as checkEligibility (caller-supplied
- * userId on a public server action). Currently unused.
+ * Not exported: every export here is a public endpoint, and the userId comes
+ * from the caller. Currently unused.
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function getRateMultiplier(

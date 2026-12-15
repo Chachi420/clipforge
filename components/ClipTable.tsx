@@ -1,6 +1,7 @@
 "use client";
 import { safeHref } from "@/lib/safe-url";
 import { useMemo, useState } from "react";
+import LocalTime from "@/components/LocalTime";
 import WarmLink from "@/components/WarmLink";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Search } from "lucide-react";
@@ -43,11 +44,16 @@ function chip(active: boolean) {
 /** "—" when the balance couldn't be read, which is not the same as $0. */
 const earnedText = (c: Clip) => (c.earned == null ? "—" : formatMoneyExact(c.earned));
 
-export function ClipTable({ clips, initialOpenId = null }: { clips: Clip[]; initialOpenId?: string | null }) {
+/** With fewer clips than this, search and filters are only in the way. */
+const FILTERS_FROM = 6;
+
+/** `notes` (clip id → what to know about its pay) is for a single campaign's
+ *  page: newest first, rows that explain themselves, and filters only once they help. */
+export function ClipTable({ clips, initialOpenId = null, notes }: { clips: Clip[]; initialOpenId?: string | null; notes?: Record<string, string> }) {
   const [query, setQuery] = useState("");
   const [platforms, setPlatforms] = useState<Platform[]>([]);
   const [statuses, setStatuses] = useState<TrackingStatus[]>([]);
-  const [sort, setSort] = useState<SortKey>("views");
+  const [sort, setSort] = useState<SortKey>(notes ? "newest" : "views");
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
 
@@ -95,7 +101,7 @@ export function ClipTable({ clips, initialOpenId = null }: { clips: Clip[]; init
     <>
       <Card className="p-4">
         {/* Controls */}
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
+        <div className={notes && clips.length < FILTERS_FROM ? "hidden" : "flex flex-wrap items-end gap-x-6 gap-y-4"}>
           <div className="relative">
             <label htmlFor="clip-search" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ink-faint">
               Account
@@ -161,6 +167,7 @@ export function ClipTable({ clips, initialOpenId = null }: { clips: Clip[]; init
           </div>
         ) : (
           <>
+            {notes ? <CampaignClipRows clips={pageClips} notes={notes} onOpen={setOpenId} /> : <>
             {/* Desktop table */}
             <div className="mt-4 hidden overflow-x-auto md:block">
               <table className="w-full min-w-[640px] text-left text-sm">
@@ -219,6 +226,7 @@ export function ClipTable({ clips, initialOpenId = null }: { clips: Clip[]; init
                 </li>
               ))}
             </ul>
+            </>}
 
             {/* Pagination */}
             {totalPages > 1 && (
@@ -242,6 +250,64 @@ export function ClipTable({ clips, initialOpenId = null }: { clips: Clip[]; init
       </Card>
 
       {open && <ClipDetailDialog clip={open} onClose={closeClip} />}
+    </>
+  );
+}
+
+function CampaignClipRows({ clips, notes, onOpen }: { clips: Clip[]; notes: Record<string, string>; onOpen: (id: string) => void }) {
+  const name = (c: Clip) => c.accountHandle || NO_HANDLE;
+  const views = (c: Clip) => (c.trackingStatus === "pending_review" ? "Not counted yet" : formatCompact(c.views));
+  const when = (c: Clip) => <>{PLATFORM_LABELS[c.platform]}, <LocalTime iso={c.submittedAt} to="day" /></>;
+  return (
+    <>
+      <table className="hidden w-full text-left text-sm md:table">
+        <thead>
+          <tr className="border-b border-line/10 text-ink-faint">
+            <th scope="col" className="pb-2.5 font-medium">Clip</th>
+            <th scope="col" className="pb-2.5 font-medium">Status</th>
+            <th scope="col" className="pb-2.5 text-right font-medium">Views</th>
+            <th scope="col" className="pb-2.5 text-right font-medium">Likes</th>
+            <th scope="col" className="pb-2.5 text-right font-medium">Earned</th>
+          </tr>
+        </thead>
+        <tbody>
+          {clips.map((c) => (
+            <tr key={c.id} onClick={() => onOpen(c.id)}
+              className="cursor-pointer border-b border-line/10 transition-colors duration-micro last:border-0 hover:bg-ink/[0.03]">
+              <th scope="row" className="py-3 pr-4 font-normal">
+                <button type="button" onClick={() => onOpen(c.id)} className="block text-base font-semibold text-ink underline-offset-4 hover:underline">
+                  {name(c)}
+                </button>
+                <span className="break-words text-ink-faint">{when(c)}{notes[c.id] && `. ${notes[c.id]}`}</span>
+              </th>
+              <td className="py-3 pr-4"><StatusBadge status={c.trackingStatus} /></td>
+              <td className="tnum py-3 text-right text-ink">{views(c)}</td>
+              <td className="tnum py-3 pl-4 text-right text-ink-soft">{c.trackingStatus === "pending_review" ? "—" : formatCompact(c.likes)}</td>
+              <td className="tnum py-3 pl-4 text-right text-base font-semibold text-ink">{earnedText(c)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <ul className="divide-y divide-line/10 md:hidden">
+        {clips.map((c) => (
+          <li key={c.id}>
+            <button type="button" onClick={() => onOpen(c.id)} className="block w-full space-y-1.5 py-3.5 text-left text-sm text-ink-soft">
+              <span className="flex items-baseline justify-between gap-3 text-base font-semibold text-ink">
+                <span className="min-w-0 truncate">{name(c)}</span>
+                <span className="tnum">{earnedText(c)}</span>
+              </span>
+              <span className="flex items-center justify-between gap-3">
+                <span>{when(c)}</span>
+                <StatusBadge status={c.trackingStatus} />
+              </span>
+              <span className="tnum block">
+                {c.trackingStatus === "pending_review" ? "Not counted yet" : `${formatCompact(c.views)} views, ${formatCompact(c.likes)} likes`}
+              </span>
+              {notes[c.id] && <span className="block break-words">{notes[c.id]}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

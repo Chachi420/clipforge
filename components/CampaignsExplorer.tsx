@@ -1,34 +1,24 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import Header from "@/components/Header";
 import CampaignGrid from "@/components/CampaignGrid";
 import { Button, Dialog, EmptyState } from "@/components/ui";
-import { CAMPAIGN_RULES, HOW_IT_WORKS } from "@/lib/content";
+import { BANNER_COOKIE, CAMPAIGN_RULES, HOW_IT_WORKS } from "@/lib/content";
 import type { Campaign } from "@/lib/types";
 
-const BANNER_KEY = "wondeed-campaigns-banner";
-
-export default function CampaignsExplorer({ initial }: { initial: Campaign[] | null }) {
+export default function CampaignsExplorer({ initial, showBanner }: { initial: Campaign[] | null; showBanner: boolean }) {
+  const router = useRouter();
   const [showRules, setShowRules] = useState(false);
   const [showHow, setShowHow] = useState(false);
-  const [bannerDismissed, setBannerDismissed] = useState(true); // default hidden until storage check
-
-  useEffect(() => {
-    try {
-      setBannerDismissed(localStorage.getItem(BANNER_KEY) === "1");
-    } catch {
-      setBannerDismissed(false);
-    }
-  }, []);
+  const [bannerDismissed, setBannerDismissed] = useState(!showBanner);
 
   function dismissBanner() {
     setBannerDismissed(true);
-    try {
-      localStorage.setItem(BANNER_KEY, "1");
-    } catch {
-      /* storage unavailable — banner returns next visit */
-    }
+    // A cookie, so the server knows before it draws the page and nothing jumps.
+    document.cookie = `${BANNER_COOKIE}=1; path=/dashboard; max-age=31536000; samesite=lax`;
+    router.refresh(); // Pages kept for a quick Back would still show it.
   }
 
   return (

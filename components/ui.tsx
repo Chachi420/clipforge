@@ -87,9 +87,10 @@ export function Stat({ label, value, sub, dark = false }: { label: string; value
   );
 }
 
-export function ProgressBar({ pct }: { pct: number }) {
+/** `label` says what is being measured, for screen readers. */
+export function ProgressBar({ pct, label }: { pct: number; label?: string }) {
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10" role="progressbar" aria-valuenow={Math.round(Math.min(100, pct))} aria-valuemin={0} aria-valuemax={100}>
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10" role="progressbar" aria-label={label} aria-valuenow={Math.round(Math.min(100, pct))} aria-valuemin={0} aria-valuemax={100}>
       <div className="h-full rounded-full bg-ink" style={{ width: `${Math.min(100, pct)}%` }} />
     </div>
   );

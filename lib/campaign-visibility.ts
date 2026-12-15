@@ -24,13 +24,12 @@ export function cleanVisibilityMinFollowers(input: unknown): number | null {
   return input;
 }
 
-/** Highest follower count across the clipper's verified accounts (0 if none).
- *  Same source as the join checks: counts are only set when an account is verified.
- *  A failed read logs and counts as 0, so gated campaigns stay hidden (fail closed). */
-export async function bestVerifiedFollowers(
+/** Highest follower count across the clipper's verified accounts (0 if none);
+ *  null when the read failed (logged). Counts are only set when an account is verified. */
+export async function readBestFollowers(
   db: { from: (table: string) => any },
   userId: string
-): Promise<number> {
+): Promise<number | null> {
   const { data, error } = await db
     .from("social_accounts")
     .select("follower_count")
@@ -38,9 +37,14 @@ export async function bestVerifiedFollowers(
     .eq("verified", true);
   if (error) {
     console.error("[visibility] follower count failed:", userId, error.message);
-    return 0;
+    return null;
   }
   return Math.max(0, ...((data ?? []) as { follower_count: number | null }[]).map((a) => Number(a.follower_count ?? 0)));
+}
+
+/** Same, with a failed read as 0, so gated campaigns stay hidden (fail closed). */
+export async function bestVerifiedFollowers(db: { from: (table: string) => any }, userId: string): Promise<number> {
+  return (await readBestFollowers(db, userId)) ?? 0;
 }
 
 /** Drops the campaigns this clipper may not see, for callers that only have
