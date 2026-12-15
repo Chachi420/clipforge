@@ -116,7 +116,7 @@ export function LockedBrief({ campaign }: { campaign: Campaign }) {
                 Joining is free, and you can read everything before you post.
               </>
             )}
-            {phase !== "ended" && phase !== "active" && "It isn’t taking new clippers right now."}
+            {phase === "paused" && "It isn’t taking new clippers right now."}
           </p>
         </div>
       </section>

@@ -40,7 +40,6 @@ describe("briefRows", () => {
     assert.equal(row({ eligibilityType: "followers", minFollowers: 5000 }, "Who can join")?.value, "5,000+ followers on a verified account");
     assert.equal(row({ eligibilityType: "engagement", minAvgViews: 10_000 }, "Who can join")?.value, "10,000+ average views per clip");
     assert.equal(row({ eligibilityType: "invite_only" }, "Who can join")?.value, "Invited clippers only");
-    assert.equal(row({ status: "private" }, "Who can join")?.value, "Invited clippers only");
     assert.equal(row({ visibilityMinFollowers: 2000 }, "Who can join")?.value, "2,000+ followers on a verified account");
   });
 });
@@ -50,7 +49,7 @@ describe("phaseOf", () => {
     assert.equal(phaseOf({ status: "paused", daysLeft: 0 }), "ended");
     assert.equal(phaseOf({ status: "paused", daysLeft: 9 }), "paused");
     assert.equal(phaseOf({ status: "active", daysLeft: 9 }), "active");
-    assert.equal(phaseOf({ status: "private", daysLeft: 9 }), "private");
+    assert.equal(phaseOf({ status: "private", daysLeft: 9 }), "paused");
   });
 });
 

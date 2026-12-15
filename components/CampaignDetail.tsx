@@ -16,16 +16,13 @@ import { formatShort, formatTight } from "@/lib/format";
 const DOT: Record<CampaignPhase, string> = {
   active: "bg-status-success",
   paused: "bg-status-warning",
-  private: "bg-status-warning",
-  pending: "bg-status-warning",
   ended: "bg-ink-faint",
 };
 
 function statusText(phase: CampaignPhase, joined: boolean, blocked: boolean): string {
   if (phase === "ended") return "Ended. No new clips";
   if (phase === "active") return joined ? "Active, you’re in" : blocked ? "You can’t join yet" : "Active, open to join";
-  const word = phase === "paused" ? "Paused" : "Private";
-  return joined ? `${word}, you’re in` : word;
+  return joined ? "Paused, you’re in" : "Paused";
 }
 
 const needsFollowers = (check: EligibilityCheck | null) => check?.missing?.metric === "followers";
@@ -146,9 +143,9 @@ export default function CampaignDetail({
         </div>
         {blocked && !joined && <Blocked check={eligibility} />}
         {joinFailed && <div className="sticky top-28 z-20 hidden rounded-card bg-paper lg:block">{joinFailed}</div>}
-        {!open && phase !== "ended" && (
+        {phase === "paused" && (
           <p role="status" className="rounded-card border border-status-warning/25 bg-status-warning/10 px-4 py-3 text-sm text-ink-soft">
-            <strong className="text-ink">{phase === "paused" ? "Paused" : "Private"}. Not taking clips right now.</strong>
+            <strong className="text-ink">Paused. Not taking clips right now.</strong>
             {joined && " Your clips stay here, but views since it stopped don’t count unless the brand restarts it."}
           </p>
         )}

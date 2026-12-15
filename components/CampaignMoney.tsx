@@ -29,7 +29,7 @@ function Progress({ held, phase, earned }: { held: Owed["held"][number]; phase: 
         {phase === "active" &&
           `${earned > 0 ? "New views are paid" : "You get paid"} once your clips reach ${need} views in total. About ${formatMoneyExact(held.amount)} so far, added to your balance then.`}
         {phase === "ended" && `This campaign pays from ${need} views in total, and it ended before you reached that.`}
-        {phase !== "active" && phase !== "ended" && `The campaign stopped before you reached ${need} views in total. This can only pay if the brand restarts it.`}
+        {phase === "paused" && `The campaign stopped before you reached ${need} views in total. This can only pay if the brand restarts it.`}
       </p>
     </>
   );

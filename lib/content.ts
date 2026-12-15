@@ -24,3 +24,6 @@ export const CAMPAIGN_RULES = [
   "Keep posts public until payment is received — clients check post status after.",
   "Staff decisions are final.",
 ];
+
+/** Set once a clipper closes the "New to campaigns?" banner. */
+export const BANNER_COOKIE = "wondeed-campaigns-banner";

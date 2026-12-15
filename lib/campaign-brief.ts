@@ -14,11 +14,13 @@ export interface BriefRow {
   copy?: string;
 }
 
-export type CampaignPhase = "active" | "paused" | "private" | "pending" | "ended";
+export type CampaignPhase = "active" | "paused" | "ended";
 
-/** The daily scan pauses a campaign when its days run out, so 0 days = ended. */
+/** The daily scan pauses a campaign when its days run out, so 0 days = ended.
+ *  Every other status but active takes no clips and counts no views: paused. */
 export function phaseOf(c: Pick<Campaign, "status" | "daysLeft">): CampaignPhase {
-  return c.daysLeft <= 0 ? "ended" : c.status;
+  if (c.daysLeft <= 0) return "ended";
+  return c.status === "active" ? "active" : "paused";
 }
 
 const SHAPES: Record<string, string> = { "9:16": "vertical 9:16", "1:1": "square 1:1", "16:9": "wide 16:9" };
@@ -33,7 +35,7 @@ function lengthText({ minDurationSec: min, maxDurationSec: max }: Campaign): str
 }
 
 function whoCanJoin(c: Campaign): string {
-  if (c.status === "private" || c.eligibilityType === "invite_only") return "Invited clippers only";
+  if (c.eligibilityType === "invite_only") return "Invited clippers only";
   const followers = Math.max(c.visibilityMinFollowers ?? 0, c.eligibilityType === "followers" ? (c.minFollowers ?? 0) : 0);
   const needs = [
     followers && `${count(followers)}+ followers on a verified account`,
