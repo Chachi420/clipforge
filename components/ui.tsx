@@ -1,6 +1,7 @@
 "use client";
 import { ReactNode, useEffect } from "react";
 import { X } from "lucide-react";
+import WarmLink from "@/components/WarmLink";
 
 /**
  * Core primitives — monochrome per brief §6.
@@ -101,6 +102,29 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
       <p className="mt-2 max-w-sm text-sm text-ink-faint">{body}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
+  );
+}
+
+/** A page section's heading, with at most one quiet link or button beside it. */
+export function SectionHead({ id, title, children }: { id: string; title: string; children?: ReactNode }) {
+  return (
+    <div className="mb-3.5 flex items-baseline justify-between gap-4">
+      <h2 id={id} className="display text-xl">
+        {title}
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+export function HeadLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <WarmLink
+      href={href}
+      className="-my-3 inline-flex min-h-[44px] shrink-0 items-center text-sm font-medium text-ink-soft underline-offset-4 hover:text-ink hover:underline"
+    >
+      {children}
+    </WarmLink>
   );
 }
 

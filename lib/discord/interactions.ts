@@ -30,7 +30,9 @@ import {
   Style,
 } from "./ui";
 import { CONNECTABLE_PLATFORMS, PAYOUT_METHOD_LABELS, PLATFORM_LABELS, type Platform, type PayoutMethod } from "../types";
-import { canRequestPayout, MIN_PAYOUT_USD } from "../payout-math";
+import { MIN_PAYOUT_USD, payoutStep } from "../payout-math";
+import { summarizePayouts } from "../payout-history";
+import { maskIdentifier } from "../payout-methods";
 import { payoutHint } from "./payout-hint";
 import { call } from "../action-result";
 import { cleanHandle, ilikeExact } from "../handle";
@@ -429,42 +431,40 @@ async function availableToRequest(uid: string): Promise<number | null> {
 }
 
 async function cmdEarnings(uid: string) {
-  const { getUserPayouts, getUserPaymentMethods } = await db();
+  const { readUserPayouts, readPayoutMethods } = await db();
   const [payouts, methods, available] = await Promise.all([
-    getUserPayouts(uid),
-    getUserPaymentMethods(uid),
+    readUserPayouts(uid),
+    readPayoutMethods(uid),
     availableToRequest(uid),
   ]);
-  const total = (status: string) =>
-    payouts.filter((p) => p.status === status).reduce((s, p) => s + p.estimatedAmount, 0);
-  const state = { available, requested: total("awaiting_mark_paid"), hasMethod: methods.length > 0 };
+  const summary = payouts && summarizePayouts(payouts, Date.now());
+  const state = { available, requested: summary?.requested ?? null, hasMethod: methods && methods.length > 0 };
   const hint = payoutHint(state);
-  const lines = payouts
-    .slice(0, 8)
-    .map(
-      (p) =>
-        `${p.status === "paid" ? "✅" : p.status === "live" ? "📈" : "⏳"} ${cut(p.campaignName, 40)} · cycle ${p.cycleNumber} · **${money(
-          p.estimatedAmount
-        )}**`
-    );
+  const goesTo = methods?.[0];
+  const amount = (value: number | null) => (value === null ? "—" : money(value));
+  const lines = (payouts ?? []).slice(0, 8).map((p) => {
+    const day = `<t:${Math.floor(Date.parse(p.requestedAt) / 1000)}:d>`;
+    return `${p.status === "paid" ? "✅" : "⏳"} ${cut(p.campaignName, 40)} · ${day} · **${money(p.amount)}**`;
+  });
   return {
     embeds: [
       embed({
         title: "Your earnings",
         fields: [
-          { name: "Available to request", value: available === null ? "—" : money(available), inline: true },
-          { name: "Requested, not yet paid", value: money(state.requested), inline: true },
-          { name: "Paid out", value: money(total("paid")), inline: true },
+          { name: "Available to request", value: amount(available), inline: true },
+          { name: "Requested, not yet paid", value: amount(state.requested), inline: true },
+          { name: "Paid out", value: amount(summary?.paid ?? null), inline: true },
+          ...(goesTo ? [{ name: "Payouts go to", value: `${PAYOUT_METHOD_LABELS[goesTo.type]}, ${maskIdentifier(goesTo.address)}` }] : []),
           ...(hint ? [{ name: "Next step", value: hint }] : []),
         ],
-        description: lines.length ? lines.join("\n") : "No payout requests yet.",
+        description: !payouts ? "We couldn't load your payouts." : lines.length ? lines.join("\n") : "No payout requests yet.",
         color: COLOR.ok,
         footer: `Minimum request ${money(MIN_PAYOUT_USD)}. Views are checked once a day.`,
       }),
     ],
     components: [
       row(
-        ...(canRequestPayout(state) ? [button(`Request payout ${money(available!)}`, "payreq", Style.success)] : []),
+        ...(payoutStep(state) === "ready" ? [button(`Request payout ${money(available!)}`, `payreq:${goesTo?.id}`, Style.success)] : []),
         linkButton("Payments", site("/dashboard/payments"))
       ),
     ],
@@ -527,13 +527,20 @@ async function findAccountId(platform: string, handle: string): Promise<string |
 }
 
 async function cmdPayouts(uid: string) {
-  const { getUserPaymentMethods } = await db();
-  const methods = await getUserPaymentMethods(uid);
+  const { readPayoutMethods } = await db();
+  const methods = await readPayoutMethods(uid);
+  if (!methods) return note("We couldn't load your payout methods. Please try again in a minute.");
   if (methods.length === 0) return note("No payout methods yet. Add one with `/payout-method add`.");
-  const lines = methods.map((m) => `${m.isDefault ? "⭐" : "•"} ${m.label} · ${m.masked}`);
-  const opts = methods.map((m) => ({ label: `${m.label} · ${m.masked}`, value: m.id }));
+  const named = methods.map((m) => ({ id: m.id, name: `${PAYOUT_METHOD_LABELS[m.type] ?? m.type} · ${maskIdentifier(m.address)}` }));
+  const opts = named.map((m) => ({ label: cut(m.name, 100), value: m.id }));
   return {
-    embeds: [embed({ title: "Payout methods", description: lines.join("\n"), footer: "⭐ = default" })],
+    embeds: [
+      embed({
+        title: "Payout methods",
+        description: named.map((m, i) => `${i === 0 ? "⭐" : "•"} ${m.name}`).join("\n"),
+        footer: "⭐ = payouts go here",
+      }),
+    ],
     components: [select("pay:default", "Make default…", opts), select("pay:remove", "Remove…", opts)],
     flags: EPHEMERAL,
   };
@@ -542,7 +549,7 @@ async function cmdPayouts(uid: string) {
 async function cmdAddPayout(type: PayoutMethod, identifier: string) {
   const { addPaymentMethod } = await actions();
   await call(addPaymentMethod(type, identifier));
-  return note(`✅ ${PAYOUT_METHOD_LABELS[type] ?? type} added. See all with \`/payout-method list\`.`);
+  return note(`✅ ${PAYOUT_METHOD_LABELS[type] ?? type} added. Payouts go to the ⭐ method in \`/payout-method list\`; you can change it there.`);
 }
 
 async function cmdNotifications(uid: string) {
@@ -860,10 +867,10 @@ async function runComponent(i: Interaction, du: DiscordUser, cid: string) {
       ]);
     });
   }
-  if (cid === "payreq") {
+  if (parts[0] === "payreq") {
     return asLinked(du, async () => {
       const { requestPayout } = await import("../payout-actions");
-      const { amount } = await call(requestPayout());
+      const { amount } = await call(requestPayout(parts[1]));
       return note(`✅ You requested **${money(amount)}**. Our team reviews it and sends the money within 24 hours.`);
     });
   }

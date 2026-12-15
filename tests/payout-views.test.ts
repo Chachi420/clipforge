@@ -1,11 +1,10 @@
 /**
  * Per-clip period views for the payout close (lib/payout-views.ts).
  *
- * The seam is loadPeriodViews(): it is handed a snapshot reader and the
+ * The seam is loadPeriodViews(): it is handed a view reader and the
  * clips being paid, and returns each clip's latest and baseline view count.
- * The fake reader below behaves like the real table API: rows come back
- * newest first, a read returns at most 1000 rows, and a read with a very
- * long id list fails. Expected values are hand-worked, not recomputed.
+ * The SQL function's own rules (ties, cutoff) live in migration 039.
+ * Expected values are hand-worked, not recomputed.
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -14,37 +13,23 @@ import {
   readInChunks,
   readAllById,
   SNAPSHOT_PAGE_SIZE,
-  ID_CHUNK,
-  type SnapshotRow,
-  type SnapshotPageReader,
+  type ViewBoundsReader,
 } from "../lib/payout-views.ts";
 
-const ROW_CAP = 1000;
-const MAX_IDS_PER_READ = 150;
+interface Reading { clip_id: string; scanned_at: string; views: number }
 
-function fakeReader(table: SnapshotRow[]): SnapshotPageReader & { calls: number } {
-  const read = (async (clipIds: string[], from: number, to: number) => {
-    read.calls += 1;
-    if (clipIds.length > MAX_IDS_PER_READ) throw new Error("id list too long");
-    const wanted = new Set(clipIds);
-    const rows = table
-      .filter((r) => wanted.has(r.clip_id))
-      .sort((a, b) =>
-        a.scanned_at === b.scanned_at
-          ? b.id.localeCompare(a.id)
-          : b.scanned_at.localeCompare(a.scanned_at)
-      );
-    return rows.slice(from, Math.min(to + 1, from + ROW_CAP));
-  }) as SnapshotPageReader & { calls: number };
-  read.calls = 0;
-  return read;
+/** Answers like clip_view_bounds (migration 039). */
+function fakeReader(table: Reading[]): ViewBoundsReader {
+  return async (clipIds, asOf) =>
+    clipIds.flatMap((clip_id) => {
+      const seen = table
+        .filter((r) => r.clip_id === clip_id && r.views > 0 && (!asOf || r.scanned_at <= asOf))
+        .sort((x, y) => x.scanned_at.localeCompare(y.scanned_at));
+      return seen.length ? [{ clip_id, earliest: seen[0].views, latest: seen[seen.length - 1].views }] : [];
+    });
 }
 
-let seq = 0;
-function snap(clip_id: string, scanned_at: string, views: number): SnapshotRow {
-  seq += 1;
-  return { id: `s${String(seq).padStart(8, "0")}`, clip_id, scanned_at, views };
-}
+const snap = (clip_id: string, scanned_at: string, views: number): Reading => ({ clip_id, scanned_at, views });
 
 const legacy = (id: string, paidViews: number | null = null) => ({
   id,
@@ -104,60 +89,19 @@ describe("loadPeriodViews: where a clip starts counting", () => {
   });
 });
 
-describe("loadPeriodViews: reads past the row cap", () => {
-  it("finds the baseline when it sits beyond the first 1000 rows", async () => {
-    // 1,500 snapshots, one per minute, views = minute index * 10. The start
-    // point is the OLDEST positive reading (minute 1; minute 0 reads 0),
-    // which a single capped newest-first read never reaches.
-    const start = Date.parse("2026-10-31T10:00:00.000Z");
-    const table: SnapshotRow[] = [];
-    for (let i = 0; i < 1500; i++) {
-      table.push(snap("a", new Date(start + i * 60_000).toISOString(), i * 10));
-    }
-    const out = await loadPeriodViews(fakeReader(table), [legacy("a")]);
-    assert.deepEqual(out.get("a"), { now: 14990, prev: 10 });
+describe("loadPeriodViews: many clips", () => {
+  it("asks for at most one answer page of clips at a time and covers them all", async () => {
+    const clips = Array.from({ length: SNAPSHOT_PAGE_SIZE + 1 }, (_, i) => legacy(`c${i}`));
+    const table = clips.map((c, i) => snap(c.id, "2026-11-14T10:00:00.000Z", 100 + i));
+    const asked: number[] = [];
+    const out = await loadPeriodViews((ids, asOf) => (asked.push(ids.length), fakeReader(table)(ids, asOf)), clips);
+    assert.deepEqual(asked, [SNAPSHOT_PAGE_SIZE, 1]);
+    assert.equal(out.get(`c${SNAPSHOT_PAGE_SIZE}`)?.now, 100 + SNAPSHOT_PAGE_SIZE);
   });
 
-  it("legacy earliest-snapshot baseline survives more than 1000 later rows", async () => {
-    const start = Date.parse("2026-11-14T00:00:00.000Z");
-    const table: SnapshotRow[] = [];
-    for (let i = 0; i < 1200; i++) {
-      table.push(snap("a", new Date(start + i * 60_000).toISOString(), 5000 + i));
-    }
-    const out = await loadPeriodViews(fakeReader(table), [legacy("a")]);
-    assert.deepEqual(out.get("a"), { now: 6199, prev: 5000 });
-  });
-
-  it("does not skip or repeat rows that share a timestamp across a page boundary", async () => {
-    // 1,000 identical timestamps for clip "a" fill page one exactly; clip
-    // "b"'s only row ties with them. It is created first, so its id is the
-    // lowest and it sorts last: page two.
-    const same = "2026-11-10T00:00:00.000Z";
-    const table: SnapshotRow[] = [snap("b", same, 777)];
-    for (let i = 0; i < SNAPSHOT_PAGE_SIZE; i++) table.push(snap("a", same, i));
-    const out = await loadPeriodViews(
-      fakeReader(table),
-      [
-        legacy("a"),
-        legacy("b"),
-      ]
-    );
-    assert.equal(out.get("b")?.now, 777);
-  });
-});
-
-describe("loadPeriodViews: id list chunking", () => {
-  it("never sends more than ID_CHUNK ids per read and still covers every clip", async () => {
-    const clips = Array.from({ length: 250 }, (_, i) => ({ id: `c${i}`, postedAt: null, freshnessEnforced: false, submittedAt: "2026-11-14T10:00:00.000Z", paidViews: null }));
-    const table = clips.flatMap((c, i) => [
-      snap(c.id, "2026-11-14T10:00:00.000Z", 100 + i),
-      snap(c.id, "2026-11-28T00:00:00.000Z", 200 + i),
-    ]);
-    const out = await loadPeriodViews(fakeReader(table), clips);
-    assert.equal(out.size, 250);
-    assert.deepEqual(out.get("c0"), { now: 200, prev: 100 });
-    assert.deepEqual(out.get("c249"), { now: 449, prev: 349 });
-    assert.ok(ID_CHUNK <= MAX_IDS_PER_READ);
+  it("passes on the cutoff of an ended campaign", async () => {
+    const out = await loadPeriodViews(fakeReader(upload), [legacy("a")], "2026-11-20T00:00:00.000Z");
+    assert.deepEqual(out.get("a"), { now: 5000, prev: 5000 });
   });
 });
 
@@ -179,7 +123,7 @@ describe("loadPeriodViews: replay", () => {
   });
 
   it("surfaces a reader failure instead of returning partial views", async () => {
-    const failing: SnapshotPageReader = async () => {
+    const failing: ViewBoundsReader = async () => {
       throw new Error("snapshots fetch failed: boom");
     };
     await assert.rejects(

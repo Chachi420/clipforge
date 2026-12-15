@@ -6,12 +6,13 @@ import CampaignGrid from "@/components/CampaignGrid";
 import DashboardTour from "@/components/DashboardTour";
 import { ClipsUnavailable } from "@/components/EarnedClipTable";
 import RecentClips from "@/components/RecentClips";
-import RequestPayoutCard from "@/components/RequestPayoutCard";
+import RequestPayoutCard, { PayoutCardLoading } from "@/components/RequestPayoutCard";
 import UploadClipsButton from "@/components/UploadClipsButton";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, HeadLink, SectionHead } from "@/components/ui";
 import { getOwed, getPayoutDestination } from "@/lib/clipper-money";
 import { getDashboardProfile } from "@/lib/dashboard-profile";
-import { getFundedBrandIds, readCampaigns, readUserClips, readUserPayouts } from "@/lib/db";
+import { countFlaggedClips, getFundedBrandIds, readCampaigns, readUserClips, readUserPayouts } from "@/lib/db";
+import { summarizePayouts, type PayoutSummary } from "@/lib/payout-history";
 import { getSessionUser } from "@/lib/auth";
 import { isAdminUser } from "@/lib/admin";
 
@@ -19,9 +20,9 @@ const MAX_CAMPAIGNS = 12;
 const MAX_CLIPS = 5;
 
 /** Reads the view history to price the balance, so it streams in after the page. */
-async function Earnings({ requested }: { requested: number | null }) {
+async function Earnings({ summary }: { summary: PayoutSummary | null }) {
   const [owed, destination] = await Promise.all([getOwed(), getPayoutDestination()]);
-  return <RequestPayoutCard available={owed?.total ?? null} requested={requested} destination={destination} />;
+  return <RequestPayoutCard available={owed?.total ?? null} requested={summary?.requested ?? null} open={summary?.open ?? null} destination={destination} />;
 }
 
 export default async function DashboardHome() {
@@ -34,24 +35,21 @@ export default async function DashboardHome() {
   // Everything at once. Pricing the balance is the slowest read, so it starts
   // here too; the parts that show it wait for it on their own (Suspense).
   void getOwed();
-  const [{ displayName, discord }, readable, payouts, clips] = await Promise.all([
+  const campaignsRead = readCampaigns(userId);
+  const [{ displayName, discord }, readable, fundedBrands, payouts, clips, flaggedClips] = await Promise.all([
     getDashboardProfile(user),
     // Null means a read failed, which is shown as that and never as "none yet".
-    readCampaigns(userId),
+    campaignsRead,
+    campaignsRead.then((list) => getFundedBrandIds((list ?? []).flatMap((c) => c.brandId ?? []))),
     userId ? readUserPayouts(userId) : [],
-    userId ? readUserClips(userId) : [],
+    userId ? readUserClips(userId, { limit: MAX_CLIPS }) : [],
+    userId ? countFlaggedClips(userId) : 0,
   ]);
   const campaigns = readable ?? [];
   const joinedActive = campaigns.filter((c) => c.isJoined && c.status === "active");
   const newCampaigns = campaigns.filter((c) => !c.isJoined && c.status === "active");
-  const fundedBrands = await getFundedBrandIds(
-    campaigns.map((c) => c.brandId).filter((b): b is string => Boolean(b))
-  );
 
-  const requested =
-    payouts &&
-    payouts.filter((p) => p.status === "awaiting_mark_paid").reduce((sum, p) => sum + p.estimatedAmount, 0);
-  const flaggedClips = clips?.filter((c) => c.trackingStatus === "flagged").length ?? 0;
+  const summary = payouts && summarizePayouts(payouts, Date.now());
   const hasJoined = joinedActive.length > 0;
   const noClipsYet = clips?.length === 0;
   const isNew = noClipsYet && readable !== null && !hasJoined;
@@ -92,16 +90,8 @@ export default async function DashboardHome() {
           <SectionHead id="payout-heading" title="Earnings and payouts">
             <p className="hidden text-sm text-ink-faint sm:block">Views checked daily. Paid within 24 hours of a request.</p>
           </SectionHead>
-          <Suspense
-            fallback={
-              <div
-                aria-busy="true"
-                aria-label="Working out your balance"
-                className="h-[23.5rem] animate-pulse rounded-card bg-ink/5 motion-reduce:animate-none sm:h-[17rem] lg:h-[12.4rem]"
-              />
-            }
-          >
-            <Earnings requested={requested} />
+          <Suspense fallback={<PayoutCardLoading />}>
+            <Earnings summary={summary} />
           </Suspense>
         </section>
 
@@ -137,7 +127,7 @@ export default async function DashboardHome() {
             </div>
           ) : (
             <RecentClips
-              clips={clips.slice(0, MAX_CLIPS)}
+              clips={clips}
               campaignNames={new Map(campaigns.map((c) => [c.id, c.name]))}
             />
           )}
@@ -158,27 +148,5 @@ function DiscordNeeded({ linked }: { linked: boolean }) {
       <span aria-hidden className="mr-2 inline-block h-2 w-2 rounded-full bg-status-warning" />
       {linked ? "Join our Discord server first." : "Link Discord first."} You need it to upload clips.
     </span>
-  );
-}
-
-function SectionHead({ id, title, children }: { id: string; title: string; children?: ReactNode }) {
-  return (
-    <div className="mb-3.5 flex items-baseline justify-between gap-4">
-      <h2 id={id} className="display text-xl">
-        {title}
-      </h2>
-      {children}
-    </div>
-  );
-}
-
-function HeadLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <WarmLink
-      href={href}
-      className="shrink-0 text-sm font-medium text-ink-soft underline-offset-4 hover:text-ink hover:underline"
-    >
-      {children}
-    </WarmLink>
   );
 }

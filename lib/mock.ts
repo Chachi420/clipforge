@@ -1,8 +1,8 @@
 // Demo dataset. Same shape as the Supabase tables; used until
 // NEXT_PUBLIC_SUPABASE_URL is configured (see lib/db.ts).
 import type {
-  Bounty, Campaign, Clip, ClipperProfile, PaymentMethodRow,
-  PayoutCycle, SocialAccount, Team,
+  Bounty, Campaign, Clip, ClipperProfile, 
+  Payout, SavedPayoutMethod, SocialAccount, Team,
 } from "./types";
 
 export const profile: ClipperProfile = {
@@ -138,16 +138,14 @@ export const clips: Clip[] = clipSeeds.map(([id, campaignId, platform, handle, s
   submittedAt: `2026-09-${10 + i}T12:00:00Z`,
 }));
 
-export const payoutCycles: PayoutCycle[] = [
-  { id: "pc_live", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 15, periodStart: "2026-09-02", periodEnd: "2026-10-01", snapshotAt: null, status: "live", estimatedAmount: 96.4, totalViews: 321800, totalClips: 64 },
-  { id: "pc_14", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 14, periodStart: "2026-08-04", periodEnd: "2026-09-01", snapshotAt: "2026-09-01", status: "awaiting_mark_paid", estimatedAmount: 180, totalViews: 877500, totalClips: 212 },
-  { id: "pc_2", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 2, periodStart: "2026-07-03", periodEnd: "2026-08-06", snapshotAt: "2026-08-06", status: "awaiting_mark_paid", estimatedAmount: 283, totalViews: 1410000, totalClips: 388 },
-  { id: "pc_1", campaignId: "c_kick", campaignName: "Kick Clipping", cycleNumber: 1, periodStart: "2026-06-05", periodEnd: "2026-07-06", snapshotAt: "2026-07-06", status: "paid", estimatedAmount: 112, totalViews: 402000, totalClips: 156 },
+export const payouts: Payout[] = [
+  { id: "p3", campaignId: "c_kick", campaignName: "Kick Clipping", status: "pending", requestedAt: "2026-12-14T09:30:00+00:00", amount: 18, views: 87750, clips: 12, method: "paypal", address: "demo@example.com" },
+  { id: "p1", campaignId: "c_kick", campaignName: "Kick Clipping", status: "paid", requestedAt: "2026-12-06T09:30:00+00:00", amount: 112, views: 402000, clips: 56, method: "paypal", address: "demo@example.com" },
 ];
 
-export const paymentMethods: PaymentMethodRow[] = [
-  { id: "pm1", type: "paypal", label: "PayPal", masked: "de***@example.com", isDefault: true },
-  { id: "pm2", type: "usdt_eth", label: "USDT (ETH)", masked: "0xa0d9…dA4d", isDefault: false },
+export const savedPayoutMethods: SavedPayoutMethod[] = [
+  { id: "pm1", type: "paypal", address: "demo@example.com" },
+  { id: "pm2", type: "usdt_eth", address: "0xa0d9000000000000000000000000000000000dA4" },
 ];
 
 export const socialAccounts: SocialAccount[] = [

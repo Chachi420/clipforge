@@ -13,7 +13,7 @@ const STUBBED: Record<string, string[]> = {
   "./link": ["refreshGuildMembership", "syncMemberRoles", "userIdForDiscord"],
   "./rest": ["sendChannelMessage", "sendDM"],
   "../supabase/service": ["createServiceClient"],
-  "../db": ["getUserPayouts", "getUserPaymentMethods"],
+  "../db": ["readUserPayouts", "readPayoutMethods"],
   "../actions": ["connectSocialAccount"],
   "../admin-actions": ["getPendingPayouts", "markPayoutPaid", "rejectPayoutRequest"],
   "../payout-actions": ["requestPayout"],

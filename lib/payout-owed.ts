@@ -8,8 +8,8 @@ import {
   loadPeriodViews,
   readAllById,
   readInChunks,
-  type SnapshotPageReader,
-  type SnapshotRow,
+  type ViewBounds,
+  type ViewBoundsReader,
 } from "./payout-views.ts";
 import { computeRequest, type CampaignTerms, type Owed, type OwedClip } from "./payout-request.ts";
 import { roundCents, takeRateOf } from "./payout-math.ts";
@@ -23,7 +23,7 @@ function check<T>(what: string, res: { data: T | null; error: { message: string 
   return (res.data ?? []) as T;
 }
 
-type Db = { from: (table: string) => any };
+type Db = { from: (table: string) => any; rpc: (name: string, args: object) => any };
 
 const NOTHING: Owed = { total: 0, lines: [], clips: [] };
 
@@ -61,17 +61,8 @@ async function priceClips(db: Db, column: "user_id" | "campaign_id", value: stri
     rowsFor(userIds, "social_accounts", "id, user_id, platform, handle, follower_count, verified", "user_id"),
   ]);
 
-  const readSnapshots: SnapshotPageReader = async (clipIds, from, to) =>
-    check<SnapshotRow[]>(
-      "snapshots",
-      await db
-        .from("clip_metric_snapshots")
-        .select("id, clip_id, views, scanned_at")
-        .in("clip_id", clipIds)
-        .order("scanned_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, to)
-    );
+  const readBounds: ViewBoundsReader = async (clipIds, asOf) =>
+    check<ViewBounds[]>("snapshots", await db.rpc("clip_view_bounds", { p_clips: clipIds, p_as_of: asOf }));
 
   // Follower bonuses are for pages the clipper proved they own. Clips approved
   // with no page name are from before one was required, when every clip had to
@@ -96,7 +87,7 @@ async function priceClips(db: Db, column: "user_id" | "campaign_id", value: stri
     const own = clips.filter((c) => c.campaign_id === campaign.id);
     const paidViews = (c: any): number | null => (c.paid_views === null ? null : Number(c.paid_views));
     const views = await loadPeriodViews(
-      readSnapshots,
+      readBounds,
       own.map((c) => ({
         id: c.id,
         postedAt: c.posted_at ?? null,
