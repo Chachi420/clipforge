@@ -251,7 +251,7 @@ function ClipDetailDialog({ clip, onClose }: { clip: Clip; onClose: () => void }
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const router = useRouter();
   // Same rule as deleteClip (lib/actions.ts): never a clip that has earned.
-  const canDelete = clip.trackingStatus === "pending_review" || clip.trackingStatus === "not_tracking";
+  const canDelete = (clip.trackingStatus === "pending_review" || clip.trackingStatus === "not_tracking") && !(clip.payout > 0);
   const reason = reviewReason(clip.trackingStatus, clip.reviewNote);
 
   async function handleDelete() {

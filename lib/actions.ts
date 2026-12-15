@@ -539,7 +539,7 @@ async function deleteClip__impl(id: string) {
   // rejected. Deleting a tracking/tracked clip would orphan payout data.
   const { data: clip } = await supabase
     .from("clips")
-    .select("id, tracking_status")
+    .select("id, tracking_status, payout, paid_views")
     .eq("id", id)
     .eq("user_id", userId)
     .single();
@@ -548,8 +548,14 @@ async function deleteClip__impl(id: string) {
   if (status !== "pending_review" && status !== "not_tracking") {
     throw new Error("Only clips awaiting review or rejected can be deleted.");
   }
-  const { error } = await supabase.from("clips").delete().eq("id", id).eq("user_id", userId);
+  if (Number((clip as any).payout ?? 0) > 0 || Number((clip as any).paid_views ?? 0) > 0) {
+    throw new Error("This clip is part of a payout, so it can't be deleted.");
+  }
+  // The delete policy (migration 040) has the same rules and the last word: a
+  // row it keeps back is not an error, so check that one was removed.
+  const { data: removed, error } = await supabase.from("clips").delete().eq("id", id).eq("user_id", userId).select("id");
   if (error) throw new Error(error.message);
+  if (!removed?.length) throw new Error("This clip can't be deleted any more. Refresh the page.");
   revalidatePath("/dashboard", "layout");
 }
 
