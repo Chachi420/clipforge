@@ -26,9 +26,9 @@ const NAV = [
 ];
 
 /**
- * Admin chrome — internal ops tool. Top-tab pattern kept (brief §9.6),
- * reskinned to the token system: monochrome, text tabs with underline
- * active state, same type scale and borders as the rest of the product.
+ * Admin chrome — internal ops tool. Top-tab pattern kept (brief §9.6):
+ * monochrome text tabs with an underline on the active one, same type scale
+ * and borders as the rest of the product. No glass or motion (see globals.css).
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
@@ -36,12 +36,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!isAdminUser(user)) redirect("/dashboard");
 
   return (
-    <div className="min-h-screen">
-      {/* Floating Liquid Glass header, same material as the marketing nav. */}
-      <header className="pointer-events-none sticky top-0 z-40 px-3 pt-3 sm:px-5">
+    // .admin-shell turns off the ambient animation and live blur (globals.css).
+    <div className="admin-shell min-h-screen">
+      {/* Solid sticky header: no backdrop blur over scrolling tables. */}
+      <header className="sticky top-0 z-40 border-b border-line/10 bg-paper px-3 sm:px-5">
         {/* Phones: badge + actions on top, the tabs on a full-width second
-            row (one row left ~140px for 11 tabs). sm+: a single pill row. */}
-        <div className="lg-bar pointer-events-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-[1.75rem] py-1.5 pl-2 pr-2 sm:flex-nowrap sm:gap-3 sm:rounded-full sm:pr-4">
+            row (one row left ~140px for 13 tabs). sm+: a single row. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0 py-1.5 sm:flex-nowrap sm:gap-3">
           <span className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-xs sm:text-[11px] font-bold uppercase tracking-wider text-paper">
             Admin
           </span>

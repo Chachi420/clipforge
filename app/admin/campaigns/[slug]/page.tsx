@@ -5,8 +5,9 @@ import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
 import CampaignCover from "@/components/CampaignCover";
 import { safeHref } from "@/lib/safe-url";
 import CampaignDetailActions from "@/components/admin/CampaignDetailActions";
-import { Badge, Card } from "@/components/ui";
-import { formatMoney } from "@/lib/format";
+import { Badge, Card, Stat } from "@/components/ui";
+import { formatCompact, formatMoney } from "@/lib/format";
+import { budgetHealth, estimateFromViews } from "@/lib/admin-campaign-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +27,9 @@ const TYPE_LABELS: Record<string, string> = {
 export default async function CampaignAdminDetailPage({ params }: { params: { slug: string } }) {
   const detail = await getAdminCampaignDetail(params.slug);
   if (!detail) notFound();
-  const { campaign, bounties, brandName, clipCount, brandBalance } = detail;
+  const { campaign, bounties, brandName, stats, unpaidAsOf, brandBalance } = detail;
   const coverLink = safeHref(campaign.coverUrl);
+  const estimate = stats ? estimateFromViews(stats.trackedViews, campaign.ratePer100k, campaign.platformTakeRate) : null;
 
   return (
     <div className="space-y-6 px-4 py-6 sm:px-8 sm:py-8">
@@ -42,10 +44,56 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
           <Badge tone="blue">{campaign.category}</Badge>
         </div>
         <p className="mt-2 text-sm text-ink-soft">
-          Brand: {brandName} · {clipCount} clip{clipCount === 1 ? "" : "s"} submitted · Slug: {campaign.slug}
+          Brand: {brandName} · {stats ? `${stats.clipCount} clip${stats.clipCount === 1 ? "" : "s"} submitted` : "clip count unavailable"} · Slug: {campaign.slug}
         </p>
         <p className="mt-1 font-mono text-xs text-ink-faint">{campaign.id}</p>
       </div>
+
+      <Card className="p-5">
+        {stats ? (
+          <>
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              <Stat
+                label="Views on approved clips"
+                value={formatCompact(stats.trackedViews)}
+                sub={`${stats.trackedViews.toLocaleString("en-US")} latest readings added up`}
+              />
+              <Stat
+                label="Active clippers"
+                value={String(stats.clippers)}
+                sub={`submitted at least 1 clip · ${stats.trackedClippers} with an approved clip`}
+              />
+              <Stat
+                label="Estimated payout"
+                value={formatMoney(estimate!.clippers)}
+                sub={`to clippers · brand pays ${formatMoney(estimate!.brand)} with the fee (${stats.trackedViews.toLocaleString("en-US")} views ÷ 100k × ${formatMoney(campaign.ratePer100k)})`}
+              />
+              <Stat
+                label="Budget used"
+                value={campaign.budgetCap != null && campaign.budgetCap > 0 ? `${Math.round((stats.brandCost / campaign.budgetCap) * 100)}%` : "No cap"}
+                sub={campaign.budgetCap != null && campaign.budgetCap > 0 ? `${formatMoney(stats.brandCost)} of ${formatMoney(campaign.budgetCap)}` : "Brand set no budget cap"}
+              />
+            </div>
+            <p className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink-faint">
+              {(() => {
+                const health = budgetHealth(stats.brandCost, campaign.budgetCap);
+                return health === "ok" ? null : (
+                  <Badge tone={health === "over" ? "red" : "amber"}>{health === "over" ? "Over budget" : "Near budget cap"}</Badge>
+                );
+              })()}
+              The estimate is views × rate. Real pay also depends on minimum views, follower tiers, bounty rates and
+              views a clip had before it was submitted, which are not paid. Counted so far:{" "}
+              {formatMoney(stats.clipperPayout)} to clippers (requested payouts plus earnings the daily scan has counted)
+              {" "}as of the daily scan
+              {unpaidAsOf ? ` (last ${unpaidAsOf.slice(0, 16).replace("T", " ")} UTC)` : " and has not run for this campaign yet"}.
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-status-error">
+            Views, clippers and payout could not be loaded. Check that migration 038_admin_stats.sql has been run.
+          </p>
+        )}
+      </Card>
 
       <CampaignDetailActions
         campaignId={campaign.id}

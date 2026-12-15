@@ -6,9 +6,10 @@ import { Check, X, Pencil, Wallet } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState, Field, PlatformDot } from "@/components/ui";
 import { approveCampaign, rejectCampaign, updateCampaignRate, updateCampaignTakeRate, type AdminCampaign } from "@/lib/admin-actions";
 import { PLATFORM_LABELS } from "@/lib/types";
-import { formatMoney } from "@/lib/format";
+import { formatCompact, formatMoney } from "@/lib/format";
 import { call } from "@/lib/action-result";
 import TopupDialog from "./TopupDialog";
+import { estimateFromViews } from "@/lib/admin-campaign-stats";
 
 const STATUS_TONE: Record<string, "green" | "amber" | "red" | "blue" | undefined> = {
   active: "green",
@@ -117,7 +118,7 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
       )}
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px] text-left text-sm">
+          <table className="w-full min-w-[1180px] text-left text-sm">
             <thead>
               <tr className="border-b border-line/10 bg-ink/[0.03] text-xs sm:text-[11px] uppercase tracking-wider text-ink-faint">
                 <th className="px-4 py-3">Campaign</th>
@@ -127,6 +128,9 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
                 <th className="px-4 py-3 text-right">Take</th>
                 <th className="px-4 py-3 text-right">Budget cap</th>
                 <th className="px-4 py-3 text-right">Clips</th>
+                <th className="px-4 py-3 text-right">Clippers</th>
+                <th className="px-4 py-3 text-right">Views</th>
+                <th className="px-4 py-3 text-right">Est. payout</th>
                 <th className="px-4 py-3">Platforms</th>
                 <th className="px-4 py-3">Created</th>
                 <th className="px-4 py-3 text-right">Actions</th>
@@ -230,7 +234,23 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
                   <td className="px-4 py-3 text-right text-ink-soft">
                     {c.budgetCap != null ? formatMoney(c.budgetCap) : "—"}
                   </td>
-                  <td className="px-4 py-3 text-right font-semibold text-ink">{c.clipCount}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-ink">{c.stats ? c.stats.clipCount : "—"}</td>
+                  <td className="px-4 py-3 text-right text-ink" title="People who submitted at least one clip">
+                    {c.stats ? c.stats.clippers : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-right text-ink" title="Latest views on approved clips">
+                    {c.stats ? formatCompact(c.stats.trackedViews) : "—"}
+                  </td>
+                  <td
+                    className="px-4 py-3 text-right text-ink"
+                    title={
+                      c.stats
+                        ? `Views x rate, minus the fee. Counted so far by the daily scan: ${formatMoney(c.stats.clipperPayout)}`
+                        : undefined
+                    }
+                  >
+                    {c.stats ? formatMoney(estimateFromViews(c.stats.trackedViews, c.ratePer100k, c.platformTakeRate).clippers) : "—"}
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5">
                       {(c.platforms ?? []).map((p) => (
