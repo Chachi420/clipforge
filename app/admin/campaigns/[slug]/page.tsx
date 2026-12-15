@@ -7,6 +7,7 @@ import { safeHref } from "@/lib/safe-url";
 import CampaignDetailActions from "@/components/admin/CampaignDetailActions";
 import { Badge, Card } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
+import CampaignStatsCard from "@/components/admin/CampaignStatsCard";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ const TYPE_LABELS: Record<string, string> = {
 export default async function CampaignAdminDetailPage({ params }: { params: { slug: string } }) {
   const detail = await getAdminCampaignDetail(params.slug);
   if (!detail) notFound();
-  const { campaign, bounties, brandName, clipCount, brandBalance } = detail;
+  const { campaign, bounties, brandName, stats, unpaidAsOf, brandBalance } = detail;
   const coverLink = safeHref(campaign.coverUrl);
 
   return (
@@ -42,10 +43,19 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
           <Badge tone="blue">{campaign.category}</Badge>
         </div>
         <p className="mt-2 text-sm text-ink-soft">
-          Brand: {brandName} · {clipCount} clip{clipCount === 1 ? "" : "s"} submitted · Slug: {campaign.slug}
+          Brand: {brandName} · {stats ? `${stats.clipCount} clip${stats.clipCount === 1 ? "" : "s"} submitted` : "clip count unavailable"} · Slug: {campaign.slug}
         </p>
         <p className="mt-1 font-mono text-xs text-ink-faint">{campaign.id}</p>
       </div>
+
+      <CampaignStatsCard
+        stats={stats}
+        ratePer100k={campaign.ratePer100k}
+        takeRate={campaign.platformTakeRate ?? null}
+        budgetCap={campaign.budgetCap ?? null}
+        unpaidAsOf={unpaidAsOf}
+        paysPerView={campaign.type === "per_view" && bounties.length === 0}
+      />
 
       <CampaignDetailActions
         campaignId={campaign.id}

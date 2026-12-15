@@ -1096,3 +1096,22 @@ html.js .reveal.in {
   height: 100%;
   object-fit: cover;
 }
+
+/* ── Admin: no ambient motion, no live blur ───────────────────────────
+   The admin is a dense working tool. Every Card carries a 22px backdrop
+   blur and sat over three drifting 70vmax orbs, so the browser re-blurred
+   every card and table on each animation frame. Inside .admin-shell the
+   backdrop is static and panels are plain translucent surfaces. */
+body:has(.admin-shell) .ambient { display: none; }
+.admin-shell .rounded-card.bg-surface,
+.admin-shell .glass-panel,
+.admin-shell .glass-chip,
+.admin-shell .glass-btn,
+.admin-shell .glass-btn-primary {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.admin-shell .rounded-card.bg-surface,
+.admin-shell .glass-panel {
+  background: rgb(var(--surface));
+}

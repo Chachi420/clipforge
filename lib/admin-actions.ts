@@ -16,7 +16,8 @@ import { revalidatePath } from "next/cache";
 import { getSessionUser } from "./auth";
 import { isAdminUser, ADMIN_EMAIL } from "./admin";
 import type { Bounty, Campaign, EligibilityType } from "./types";
-import { brandSpend } from "./brand-spend";
+import { toCampaignStats, type CampaignAdminStats } from "./admin-campaign-stats";
+import { campaignStatsRows, cleanTopupAmount, getBrandBalance, getBrandLedgers, latestViewsByClip } from "./admin-ledger";
 
 /** Actor label for panel actions — the gate guarantees this is the admin. */
 const PANEL_ACTOR = ADMIN_EMAIL;
@@ -259,38 +260,7 @@ export async function getPendingCampaigns(): Promise<PendingCampaign[]> {
   }));
 }
 
-/** Wallet balance for many brands: top-ups minus spend including the fee
- *  (lib/brand-spend.ts). Brands with no top-ups or spend come back as 0. */
-async function getBrandBalances(
-  db: ReturnType<typeof adminDb>,
-  brandIds: string[]
-): Promise<Record<string, number>> {
-  const out: Record<string, number> = {};
-  if (brandIds.length === 0) return out;
-  for (const id of brandIds) out[id] = 0;
-  const { data: topups } = await db.from("brand_topups").select("brand_id, amount").in("brand_id", brandIds);
-  for (const t of (topups ?? []) as any[]) out[t.brand_id] = (out[t.brand_id] ?? 0) + Number(t.amount ?? 0);
-  await Promise.all(
-    brandIds.map(async (id) => {
-      out[id] -= await brandSpend(db, id);
-    })
-  );
-  return out;
-}
-
-
-
-/** Brand wallet balance with the service-role client (bypasses RLS):
- *  funded = sum(brand_topups.amount); spent = spend including the fee (lib/brand-spend.ts). */
-async function getBrandBalance(
-  db: ReturnType<typeof adminDb>,
-  brandId: string
-): Promise<{ funded: number; spent: number; balance: number }> {
-  const { data: topups } = await db.from("brand_topups").select("amount").eq("brand_id", brandId);
-  const funded = (topups ?? []).reduce((s: number, t: any) => s + Number(t.amount ?? 0), 0);
-  const spent = await brandSpend(db, brandId);
-  return { funded, spent, balance: funded - spent };
-}
+type AdminDb = ReturnType<typeof adminDb>;
 
 /** Approve a pending campaign brief → status='active'.
  *  Balance gate: a campaign can't go live if its brand has $0 available. */
@@ -304,7 +274,13 @@ async function approveCampaign__impl(id: string) {
     .eq("status", "pending")
     .maybeSingle();
   if (!camp) throw new Error("This campaign is no longer pending (it may already have been approved or rejected). Refresh the page.");
-  const { balance } = await getBrandBalance(db, (camp as any).brand_id);
+  const [{ balance }, { data: brand }] = await Promise.all([
+    getBrandBalance(db, (camp as any).brand_id),
+    db.from("brands").select("owner_id, status").eq("id", (camp as any).brand_id).maybeSingle(),
+  ]);
+  if ((brand as any)?.status === "suspended") {
+    throw new Error("This brand is suspended. Reactivate the brand first, then approve the campaign.");
+  }
   if (balance <= 0) {
     throw new Error(
       `Cannot approve yet: this brand's balance is ${balance < 0 ? "-" : ""}$${Math.abs(balance).toFixed(2)}. Record their payment in Admin → Billing first, then approve.`
@@ -334,11 +310,6 @@ async function approveCampaign__impl(id: string) {
     summary: `Approved campaign “${(camp as any).name ?? id}” (now live)`,
   });
   // Notify the brand owner.
-  const { data: brand } = await db
-    .from("brands")
-    .select("owner_id")
-    .eq("id", (camp as any).brand_id)
-    .single();
   if ((brand as any)?.owner_id) {
     await insertNotificationInternal(
       (brand as any).owner_id,
@@ -402,6 +373,9 @@ export interface BrandTopupRow {
   createdAt: string;
 }
 
+/** The same brand, amount and reference inside this window is treated as a double submit. */
+const DUPLICATE_TOPUP_WINDOW_MS = 2 * 60 * 1000;
+
 /** Record a manual top-up for a brand (v1: admin records after receiving funds). */
 async function recordTopup__impl(input: {
   brandId: string;
@@ -410,11 +384,26 @@ async function recordTopup__impl(input: {
   reference?: string;
 }) {
   const user = await requireAdmin();
-  const amount = Number(input.amount);
-  if (!(amount > 0)) throw new Error("Amount must be positive.");
+  const amount = cleanTopupAmount(input.amount);
   const db = adminDb();
   const { data: brand } = await db.from("brands").select("id").eq("id", input.brandId).single();
   if (!brand) throw new Error("Brand not found.");
+  // A double click or a retry after a slow response must not credit the brand twice.
+  const since = new Date(Date.now() - DUPLICATE_TOPUP_WINDOW_MS).toISOString();
+  const { data: recent, error: recentError } = await db
+    .from("brand_topups")
+    .select("id, reference")
+    .eq("brand_id", input.brandId)
+    .eq("amount", amount)
+    .gte("created_at", since)
+    .limit(20);
+  if (recentError) throw new Error(recentError.message);
+  const reference = input.reference?.trim() || null;
+  if ((recent ?? []).some((r: any) => (r.reference ?? null) === reference)) {
+    throw new Error(
+      "This amount was just recorded for this brand with the same reference. Check the list below. For a second payment of the same amount, give it its own reference."
+    );
+  }
   const { error } = await db.from("brand_topups").insert({
     brand_id: input.brandId,
     amount,
@@ -485,7 +474,7 @@ export async function getAllBrands(): Promise<BrandOption[]> {
   const [owners, campaigns, balances] = await Promise.all([
     ownerIds.length ? db.from("profiles").select("id, email").in("id", ownerIds) : Promise.resolve({ data: [] as any[] }),
     ids.length ? db.from("campaigns").select("brand_id, status").in("brand_id", ids) : Promise.resolve({ data: [] as any[] }),
-    getBrandBalances(db, ids),
+    getBrandLedgers(db, ids),
   ]);
   const emailByOwner: Record<string, string> = {};
   for (const o of (owners.data ?? []) as any[]) emailByOwner[o.id] = o.email ?? "";
@@ -502,7 +491,7 @@ export async function getAllBrands(): Promise<BrandOption[]> {
     contactEmail: r.contact_email ?? "",
     campaignCount: campCount[r.id] ?? 0,
     pendingCampaigns: pendingCount[r.id] ?? 0,
-    balance: balances[r.id] ?? 0,
+    balance: balances[r.id]?.balance ?? 0,
     createdAt: (r.created_at ?? "").slice(0, 10),
   }));
 }
@@ -693,9 +682,9 @@ export async function notifyUser(userId: string, type: string, title: string, bo
 }
 
 /**
- * Unguarded notification insert for trusted server contexts with no user
- * session (e.g. the signed email-action route). Do NOT expose to client
- * bundles — import only from server code.
+ * Admin-guarded notification insert (same as notifyUser). Server contexts with
+ * no session, like the signed email-action route, use insertNotificationInternal
+ * from ./admin-internal instead.
  */
 export async function insertNotification(userId: string, type: string, title: string, body: string) {
   await requireAdmin();
@@ -774,22 +763,6 @@ export interface AdminClip {
   views: number;
 }
 
-/** Latest view count per clip from snapshots (one query, grouped in JS). */
-async function latestViewsByClip(clipIds: string[]): Promise<Record<string, number>> {
-  if (clipIds.length === 0) return {};
-  const db = adminDb();
-  const { data } = await db
-    .from("clip_metric_snapshots")
-    .select("clip_id, views, scanned_at")
-    .in("clip_id", clipIds)
-    .order("scanned_at", { ascending: false });
-  const out: Record<string, number> = {};
-  for (const r of (data ?? []) as any[]) {
-    if (out[r.clip_id] == null) out[r.clip_id] = Number(r.views ?? 0);
-  }
-  return out;
-}
-
 /** All clips, optionally filtered by tracking_status. Newest first. */
 export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]> {
   await requireAdmin();
@@ -804,7 +777,7 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
   if (statusFilter && statusFilter !== "all") q = q.eq("tracking_status", statusFilter);
   const { data, error } = await q;
   if (error) throw new Error(error.message);
-  const views = await latestViewsByClip((data ?? []).map((r: any) => r.id));
+  const views = await latestViewsByClip(adminDb(), (data ?? []).map((r: any) => r.id));
   return (data ?? []).map((r: any) => ({
     id: r.id,
     postUrl: r.post_url,
@@ -822,6 +795,17 @@ export async function getAdminClips(statusFilter?: string): Promise<AdminClip[]>
     campaignName: r.campaigns?.name ?? "—",
     views: views[r.id] ?? 0,
   }));
+}
+
+const CLIP_MOVED = "Another change just moved this clip. Refresh the page and look at it again.";
+
+/** Moves a clip out of the status we just read it in. Matches on that status,
+ *  so two admin tabs (or a tab and an email link) can't both act on one clip. */
+async function setClipStatus(db: AdminDb, id: string, from: string, patch: Record<string, unknown>) {
+  const { data, error } = await db.from("clips").update(patch).eq("id", id).eq("tracking_status", from).select("id");
+  if (isPostTaken(error)) throw new Error(POST_TAKEN_MESSAGE);
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new Error(CLIP_MOVED);
 }
 
 /**
@@ -851,12 +835,9 @@ async function reviewClip__impl(
     if (cur !== "pending_review") throw new Error("Only clips awaiting review can be approved.");
     const block = await approvalBlock(db, clip as unknown as ClipPage);
     if (block) throw new Error(block);
-    const { error } = await db
-      .from("clips")
-      .update({ tracking_status: "tracking", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote })
-      .eq("id", id);
-    if (isPostTaken(error)) throw new Error(POST_TAKEN_MESSAGE);
-    if (error) throw new Error(error.message);
+    await setClipStatus(db, id, "pending_review", {
+      tracking_status: "tracking", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote,
+    });
     await logAdminActionInternal({
       actor: PANEL_ACTOR,
       action: "clip.approve",
@@ -874,11 +855,9 @@ async function reviewClip__impl(
     announceClipApproved(id);
   } else if (action === "reject") {
     if (cur !== "pending_review") throw new Error("Only clips awaiting review can be rejected.");
-    const { error } = await db
-      .from("clips")
-      .update({ tracking_status: "not_tracking", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote })
-      .eq("id", id);
-    if (error) throw new Error(error.message);
+    await setClipStatus(db, id, "pending_review", {
+      tracking_status: "not_tracking", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote,
+    });
     await logAdminActionInternal({
       actor: PANEL_ACTOR,
       action: "clip.reject",
@@ -898,11 +877,9 @@ async function reviewClip__impl(
   } else if (action === "flag") {
     if (cur === "flagged") throw new Error("Clip is already flagged.");
     const reason = requireFlagReason(note);
-    const { error } = await db
-      .from("clips")
-      .update({ tracking_status: "flagged", reviewed_by: user.id, reviewed_at: now, review_note: reason })
-      .eq("id", id);
-    if (error) throw new Error(error.message);
+    await setClipStatus(db, id, cur, {
+      tracking_status: "flagged", reviewed_by: user.id, reviewed_at: now, review_note: reason,
+    });
     await logAdminActionInternal({
       actor: PANEL_ACTOR,
       action: "clip.flag",
@@ -919,12 +896,9 @@ async function reviewClip__impl(
     );
   } else {
     if (cur !== "flagged") throw new Error("Only flagged clips can be unflagged.");
-    const { error } = await db
-      .from("clips")
-      .update({ tracking_status: "tracking", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote })
-      .eq("id", id);
-    if (isPostTaken(error)) throw new Error(POST_TAKEN_MESSAGE);
-    if (error) throw new Error(error.message);
+    await setClipStatus(db, id, "flagged", {
+      tracking_status: "tracking", reviewed_by: user.id, reviewed_at: now, review_note: cleanNote,
+    });
     await logAdminActionInternal({
       actor: PANEL_ACTOR,
       action: "clip.unflag",
@@ -966,7 +940,7 @@ async function reviewClipsBulk__impl(
   action: "approve" | "reject",
   note?: string
 ): Promise<{ handled: number; skipped: number }> {
-  await requireAdmin();
+  const user = await requireAdmin();
   const cleanIds = [...new Set(ids)].filter((id) => typeof id === "string" && id.length > 0);
   if (cleanIds.length === 0) throw new Error("No clips selected.");
   if (cleanIds.length > 100) throw new Error("Select at most 100 clips at a time.");
@@ -989,12 +963,14 @@ async function reviewClipsBulk__impl(
       throw new Error(`None were approved: ${blocks.length} of the selected clips can't be approved yet. ${blocks[0]}`);
     }
   }
-  const { data: me } = await db.from("profiles").select("id").eq("email", ADMIN_EMAIL).maybeSingle();
-  const reviewer = (me as any)?.id ?? null;
-  const { error } = await db
+  // Matches on the status we read, so a clip flagged or handled in the
+  // meantime is left alone, and only the rows that moved are counted and told.
+  const { data: moved, error } = await db
     .from("clips")
-    .update({ tracking_status: next, reviewed_by: reviewer, reviewed_at: now, review_note: cleanNote })
-    .in("id", eligible.map((c) => c.id));
+    .update({ tracking_status: next, reviewed_by: user.id, reviewed_at: now, review_note: cleanNote })
+    .in("id", eligible.map((c) => c.id))
+    .eq("tracking_status", "pending_review")
+    .select("id");
   // The update is one statement, so a taken post means nothing was approved.
   if (isPostTaken(error)) {
     throw new Error(
@@ -1002,18 +978,22 @@ async function reviewClipsBulk__impl(
     );
   }
   if (error) throw new Error(error.message);
+  const movedIds = new Set((moved ?? []).map((r: any) => r.id as string));
+  const done = eligible.filter((c) => movedIds.has(c.id));
+  const skippedTotal = cleanIds.length - done.length;
+  if (done.length === 0) return { handled: 0, skipped: skippedTotal };
   // One audit row per bulk run (not per clip — keeps the log readable).
   await logAdminActionInternal({
     actor: PANEL_ACTOR,
     action: action === "approve" ? "clip.bulk_approve" : "clip.bulk_reject",
     targetType: "clip",
-    targetId: eligible.map((c) => c.id).join(","),
-    summary: `${action === "approve" ? "Approved" : "Rejected"} ${eligible.length} clips in bulk${skipped > 0 ? ` (${skipped} already handled, skipped)` : ""}`,
-    metadata: { count: eligible.length, skipped, note: cleanNote },
+    targetId: done.map((c) => c.id).join(","),
+    summary: `${action === "approve" ? "Approved" : "Rejected"} ${done.length} clips in bulk${skippedTotal > 0 ? ` (${skippedTotal} already handled, skipped)` : ""}`,
+    metadata: { count: done.length, skipped: skippedTotal, note: cleanNote },
   });
   // Notify each affected clipper.
   await Promise.all(
-    eligible.map((c) =>
+    done.map((c) =>
       notifyUser(
         c.user_id,
         action === "approve" ? "clip_approved" : "clip_rejected",
@@ -1029,7 +1009,7 @@ async function reviewClipsBulk__impl(
   revalidatePath("/admin/clips");
   revalidatePath("/admin");
   revalidatePath("/dashboard", "layout");
-  return { handled: eligible.length, skipped };
+  return { handled: done.length, skipped: skippedTotal };
 }
 
 // ── Clippers ─────────────────────────────────────────────────
@@ -1108,7 +1088,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
       .eq("user_id", id)
       .order("created_at", { ascending: false }),
   ]);
-  const views = await latestViewsByClip((clips.data ?? []).map((r: any) => r.id));
+  const views = await latestViewsByClip(adminDb(), (clips.data ?? []).map((r: any) => r.id));
   const totalEarned = ((payouts.data ?? []) as any[]).reduce(
     (s, p) => s + Number(p.final_amount ?? p.estimated_amount ?? 0),
     0
@@ -1242,14 +1222,21 @@ async function setBrandStatus__impl(id: string, status: "active" | "suspended", 
   const db = adminDb();
   const { data: brand } = await db.from("brands").select("id, owner_id, name").eq("id", id).single();
   if (!brand) throw new Error("Brand not found.");
+  // Pause first: if this fails nothing was suspended, and the admin retries.
+  // The other order could leave a suspended brand with campaigns still earning.
+  if (status === "suspended") {
+    const { error: pauseError } = await db
+      .from("campaigns")
+      .update({ status: "paused" })
+      .eq("brand_id", id)
+      .eq("status", "active");
+    if (pauseError) throw new Error(`Could not pause the brand's campaigns, so it was not suspended: ${pauseError.message}`);
+  }
   const { error } = await db
     .from("brands")
     .update({ status, suspended_reason: status === "suspended" ? reason?.trim() || null : null })
     .eq("id", id);
   if (error) throw new Error(error.message);
-  if (status === "suspended") {
-    await db.from("campaigns").update({ status: "paused" }).eq("brand_id", id).eq("status", "active");
-  }
   await logAdminActionInternal({
     actor: PANEL_ACTOR,
     action: status === "suspended" ? "brand.suspend" : "brand.reactivate",
@@ -1339,20 +1326,19 @@ export interface AdminCampaign {
   brandName: string;
   /** Brand wallet balance; approval needs it above $0. */
   brandBalance: number | null;
-  clipCount: number;
+  /** Views, clippers and what it owes; null when the numbers could not be read. */
+  stats: CampaignAdminStats | null;
   createdAt: string;
 }
 
 export async function getAdminCampaigns(statusFilter?: string): Promise<AdminCampaign[]> {
   await requireAdmin();
   const db = adminDb();
-  // Primary select uses only columns guaranteed by migration 001 (+ brand_id,
-  // proven live). platform_take_rate (020) and the brands() embed are fetched
-  // best-effort below: a live database whose migrations lag the code must
-  // degrade the list, never crash it.
   let q = db
     .from("campaigns")
-    .select("id, slug, name, type, category, status, rate_per_100k, budget_cap, platforms, created_at, brand_id")
+    .select(
+      "id, slug, name, type, category, status, rate_per_100k, platform_take_rate, budget_cap, platforms, created_at, brand_id, brands(name)"
+    )
     .order("created_at", { ascending: false })
     .limit(500);
   if (statusFilter && statusFilter !== "all") q = q.eq("status", statusFilter);
@@ -1360,32 +1346,19 @@ export async function getAdminCampaigns(statusFilter?: string): Promise<AdminCam
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as any[];
   const ids = rows.map((r) => r.id);
-  const brandNameById: Record<string, string> = {};
-  const brandIds = [...new Set(rows.map((r) => r.brand_id).filter(Boolean))];
-  if (brandIds.length > 0) {
-    const { data: brands, error: brandsError } = await db.from("brands").select("id, name").in("id", brandIds);
-    if (!brandsError) {
-      for (const b of (brands ?? []) as any[]) brandNameById[b.id] = b.name;
-    }
-  }
-  const takeById: Record<string, number> = {};
-  if (ids.length > 0) {
-    const { data: takes, error: takesError } = await db.from("campaigns").select("id, platform_take_rate").in("id", ids);
-    if (!takesError) {
-      for (const t of (takes ?? []) as any[]) {
-        if (t.platform_take_rate != null) takeById[t.id] = Number(t.platform_take_rate);
-      }
-    }
-  }
-  const { data: clips } = await db.from("clips").select("campaign_id").in("campaign_id", ids);
-  const clipCount: Record<string, number> = {};
-  for (const c of (clips ?? []) as any[]) clipCount[c.campaign_id] = (clipCount[c.campaign_id] ?? 0) + 1;
-  let balances: Record<string, number> = {};
-  try {
-    balances = await getBrandBalances(db, brandIds as string[]);
-  } catch {
-    /* informational; approveCampaign re-checks the balance */
-  }
+  const brandIds = [...new Set(rows.map((r) => r.brand_id).filter(Boolean))] as string[];
+  // Both are informational here (approveCampaign re-checks the balance), so
+  // a failure shows dashes instead of taking the whole list down, and is logged.
+  const [stats, ledgers] = await Promise.all([
+    campaignStatsRows(db, ids).catch((e) => {
+      console.error("[admin] campaign stats failed:", e instanceof Error ? e.message : e);
+      return null;
+    }),
+    getBrandLedgers(db, brandIds).catch((e) => {
+      console.error("[admin] brand balances failed:", e instanceof Error ? e.message : e);
+      return null;
+    }),
+  ]);
   return rows.map((r: any) => ({
     id: r.id,
     slug: r.slug,
@@ -1394,13 +1367,13 @@ export async function getAdminCampaigns(statusFilter?: string): Promise<AdminCam
     category: r.category,
     status: r.status,
     ratePer100k: Number(r.rate_per_100k ?? 0),
-    platformTakeRate: takeById[r.id] ?? null,
+    platformTakeRate: r.platform_take_rate != null ? Number(r.platform_take_rate) : null,
     budgetCap: r.budget_cap != null ? Number(r.budget_cap) : null,
     platforms: r.platforms ?? [],
     brandId: r.brand_id ?? null,
-    brandName: (r.brand_id && brandNameById[r.brand_id]) || "—",
-    brandBalance: r.brand_id && balances[r.brand_id] != null ? balances[r.brand_id] : null,
-    clipCount: clipCount[r.id] ?? 0,
+    brandName: r.brands?.name || "—",
+    brandBalance: r.brand_id && ledgers?.[r.brand_id] ? ledgers[r.brand_id].balance : null,
+    stats: stats ? toCampaignStats(stats.get(r.id), r.platform_take_rate) : null,
     createdAt: (r.created_at ?? "").slice(0, 10),
   }));
 }
@@ -1409,7 +1382,10 @@ export interface AdminCampaignDetail {
   campaign: Campaign;
   bounties: Bounty[];
   brandName: string;
-  clipCount: number;
+  /** Views, clippers and what it owes; null when the numbers could not be read. */
+  stats: CampaignAdminStats | null;
+  /** When the daily scan last refreshed the unrequested part of `stats.clipperPayout`. */
+  unpaidAsOf: string | null;
   /** Brand wallet (top-ups minus payouts). Approval needs balance > 0. */
   brandBalance: number | null;
 }
@@ -1454,29 +1430,27 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
     minClipsExpected: r.min_clips_expected ?? 1,
     requiresPreapproval: r.requires_preapproval ?? false,
   };
-  const { data: bountyRows } = await db
-    .from("bounties")
-    .select("*")
-    .eq("campaign_id", campaign.id)
-    .order("rate_per_100k", { ascending: false });
-  let brandName = "—";
-  if (campaign.brandId) {
-    const { data: brand } = await db.from("brands").select("name").eq("id", campaign.brandId).single();
-    if ((brand as any)?.name) brandName = (brand as any).name;
-  }
-  const { data: clips } = await db.from("clips").select("id").eq("campaign_id", campaign.id);
-  let brandBalance: number | null = null;
-  if (campaign.brandId) {
-    try {
-      brandBalance = (await getBrandBalance(db, campaign.brandId)).balance;
-    } catch {
-      /* balance is informational here; approveCampaign re-checks it */
-    }
-  }
+  const [bountyRes, brandRes, stats, ledger, unpaidRes] = await Promise.all([
+    db.from("bounties").select("*").eq("campaign_id", campaign.id).order("rate_per_100k", { ascending: false }),
+    campaign.brandId ? db.from("brands").select("name").eq("id", campaign.brandId).maybeSingle() : null,
+    campaignStatsRows(db, [campaign.id]).catch((e) => {
+      console.error("[admin] campaign stats failed:", e instanceof Error ? e.message : e);
+      return null;
+    }),
+    // Informational here; approveCampaign re-checks the balance.
+    campaign.brandId
+      ? getBrandBalance(db, campaign.brandId).catch((e) => {
+          console.error("[admin] brand balance failed:", e instanceof Error ? e.message : e);
+          return null;
+        })
+      : null,
+    db.from("campaign_unpaid").select("updated_at").eq("campaign_id", campaign.id).maybeSingle(),
+  ]);
+  const brandName = ((brandRes?.data as any)?.name as string | undefined) ?? "—";
   return {
     campaign,
-    brandBalance,
-    bounties: (bountyRows ?? []).map((row: any): Bounty => ({
+    brandBalance: ledger?.balance ?? null,
+    bounties: (bountyRes.data ?? []).map((row: any): Bounty => ({
       id: row.id, campaignId: row.campaign_id, name: row.name,
       ratePer100k: Number(row.rate_per_100k), requirements: row.requirements,
       isActive: row.is_active, clipCount: row.clip_count ?? 0,
@@ -1484,7 +1458,8 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
       budgetUsedPct: Number(row.budget_used_pct ?? 0),
     })),
     brandName,
-    clipCount: (clips ?? []).length,
+    stats: stats ? toCampaignStats(stats.get(campaign.id), campaign.platformTakeRate) : null,
+    unpaidAsOf: ((unpaidRes.data as any)?.updated_at as string | undefined) ?? null,
   };
 }
 
