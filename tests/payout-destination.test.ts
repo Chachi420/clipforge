@@ -33,6 +33,8 @@ let requested: any[];
 let told: any[];
 /** Answers both the new rows and the last address. */
 let payoutRows: any[];
+/** The payout method the clipper has saved. */
+let saved: { id: string; type: string; identifier: string };
 const answer = (data: unknown) => {
   const q: any = { then: (ok: any) => Promise.resolve({ data, error: null }).then(ok) };
   for (const m of ["select", "eq", "in", "not", "order", "limit", "single"]) q[m] = () => q;
@@ -43,7 +45,7 @@ const answer = (data: unknown) => {
   createClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) } }),
   createServiceClient: () => ({
     from: (table: string) =>
-      answer(table === "payment_methods" ? [{ id: "now", type: "upi", identifier: "kiri@okbank" }] : table === "profiles" ? { status: "active" } : table === "payouts" ? payoutRows : []),
+      answer(table === "payment_methods" ? [saved] : table === "profiles" ? { status: "active" } : table === "payouts" ? payoutRows : []),
     rpc: async (_name: string, args: unknown) => (requested.push(args), { data: ["p1"], error: null }),
   }),
   notifyPayoutsReady: async (notice: any) => told.push(notice),
@@ -58,6 +60,7 @@ beforeEach(() => {
   requested = [];
   told = [];
   payoutRows = [row("kiri@okbank")];
+  saved = { id: "now", type: "upi", identifier: "kiri@okbank" };
 });
 
 it("requests to the method that was shown", async () => {
@@ -81,4 +84,12 @@ it("warns the admin when the last payout went to another address", async () => {
   payoutRows = [row("someone@else")];
   await requestPayout("now");
   assert.match(told[1].cycleLabel, /NEW PAYOUT ADDRESS/);
+});
+
+it("refuses a saved address that could not receive the money", async () => {
+  saved = { id: "now", type: "paypal", identifier: "kiri@okicici" };
+  const r: any = await requestPayout("now");
+  assert.match(r.error, /isn't valid/);
+  assert.equal(requested.length, 0);
+  assert.equal(told.length, 0);
 });

@@ -9,7 +9,7 @@ import { formatMoney } from "@/lib/format";
 import { attempt } from "./action-result";
 import { tracked } from "./flow-log";
 import { loadOwed } from "./payout-owed";
-import { loadPayoutTarget, type PayoutTarget } from "./payout-methods";
+import { cleanPayoutAddress, loadPayoutTarget, type PayoutTarget } from "./payout-methods";
 import { MIN_PAYOUT_USD } from "./payout-math";
 import { enforceLimits } from "./campaign-limits";
 
@@ -48,6 +48,14 @@ async function requestPayout__impl(shownMethodId?: string): Promise<{ amount: nu
   if (shownMethodId !== undefined && shownMethodId !== method.id) {
     revalidatePath("/dashboard", "layout");
     throw new Error("Your payout method changed after this page loaded, so nothing was requested. Check where the money goes, then request again.");
+  }
+
+  // Saved before the address rules existed, or edited around them: the money
+  // would go nowhere, so ask for a working address instead.
+  try {
+    cleanPayoutAddress(method.method, method.address);
+  } catch {
+    throw new Error("Your saved payout address isn't valid, so nothing was requested. Update it on the Payments page, then request again.");
   }
 
   if (owed.total < MIN_PAYOUT_USD) {
