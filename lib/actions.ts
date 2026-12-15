@@ -11,14 +11,14 @@ import { revalidatePath } from "next/cache";
 import { waitUntil } from "@vercel/functions";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
-import { createServiceClient } from "./supabase/service";
-import { PLATFORM_LABELS, type Platform, type PayoutMethod } from "./types";
+import { PAYOUT_METHOD_LABELS, type Platform, type PayoutMethod } from "./types";
 import { cleanHandle, ilikeExact } from "./handle";
 import { isUniqueViolation } from "./account-ownership";
 import { verifyPendingAccount, type PendingAccount, type VerifyResult } from "./verification";
 export type { VerifyResult } from "./verification";
 import { extractYouTubeVideoId, resolveChannelHandle, resolveVideoOwner } from "./youtube";
 import { brandSpend } from "./brand-spend";
+import { cleanPayoutAddress, inPayoutOrder, maskIdentifier } from "./payout-methods";
 
 async function authed() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -354,43 +354,73 @@ export async function joinCampaign(campaignId: string) {
   return eligibleJoin(campaignId);
 }
 
-async function addPaymentMethod__impl(type: PayoutMethod, identifier: string) {
+/** Log what the database said, show the clipper a plain sentence. */
+function methodsFailed(doing: string, userId: string, error: { message: string }, shown: string): Error {
+  console.error(`[payout-methods] ${doing} failed:`, userId, error.message);
+  return new Error(shown);
+}
+
+/** Where the money goes has changed. Tell the owner on Wondeed and in Discord,
+ *  in case it wasn't them. The change is saved, so this never fails it. */
+async function tellOwner(userId: string, type: PayoutMethod, address: string): Promise<void> {
+  try {
+    const { insertNotificationInternal } = await import("./admin-internal");
+    await insertNotificationInternal(
+      userId,
+      "payout_method",
+      "Your payout method changed",
+      `Payouts now go to ${PAYOUT_METHOD_LABELS[type]}, ${maskIdentifier(address)}. If this wasn't you, contact support right away.`
+    );
+  } catch (e) {
+    console.error("[payout-methods] owner notice failed:", userId, e);
+  }
+}
+
+/** Saves a payout method. Only a first one starts receiving money; adding
+ *  another never changes where payouts go. */
+async function addPaymentMethod__impl(type: PayoutMethod, identifier: string): Promise<{ id: string }> {
   const { supabase, userId } = await authed();
-  const id = identifier.trim();
-  if (!id) throw new Error("Enter your payment identifier.");
-  if (type === "upi" && !id.includes("@")) {
-    throw new Error("Enter a valid UPI ID (e.g. name@upi).");
+  const address = cleanPayoutAddress(type, identifier);
+  const notSaved = "We couldn't save your payout method. Please try again.";
+  const { data: saved, error: readError } = await inPayoutOrder(
+    supabase.from("payment_methods").select("id, is_default").eq("user_id", userId)
+  ).limit(1);
+  if (readError) throw methodsFailed("read", userId, readError, notSaved);
+  // With no default, the newest method gets the money, so a new one would take
+  // over. Mark the current one first.
+  const current = saved?.[0];
+  if (current && !current.is_default) {
+    const { error } = await supabase.from("payment_methods").update({ is_default: true }).eq("id", current.id).eq("user_id", userId);
+    if (error) throw methodsFailed("keep current", userId, error, notSaved);
   }
-  if (type === "paypal" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id)) {
-    throw new Error("Enter a valid PayPal email.");
-  }
-  // USDT/USDC on Ethereum: payouts go to this exact string, so reject typos
-  // and wrong-chain addresses before money is sent to them.
-  if ((type === "usdt_eth" || type === "usdc_eth") && !/^0x[0-9a-fA-F]{40}$/.test(id)) {
-    throw new Error("Enter a valid Ethereum address (0x followed by 40 characters).");
-  }
-  if (id.length > 254) throw new Error("That payment identifier is too long.");
-  const { data: existing } = await supabase.from("payment_methods").select("id").eq("user_id", userId);
-  const { error } = await supabase.from("payment_methods").insert({
-    user_id: userId, type, identifier: id, is_default: !existing || existing.length === 0,
-  });
-  if (error) throw new Error(error.message);
-  revalidatePath("/dashboard/payments");
+  const { data: added, error } = await supabase
+    .from("payment_methods")
+    .insert({ user_id: userId, type, identifier: address, is_default: !current })
+    .select("id")
+    .single();
+  if (isUniqueViolation(error)) throw new Error("You already saved this payout method.");
+  if (error) throw methodsFailed("add", userId, error, notSaved);
+  if (!current) await tellOwner(userId, type, address);
+  revalidatePath("/dashboard", "layout");
+  return { id: added.id };
 }
 
 async function deletePaymentMethod__impl(id: string) {
   const { supabase, userId } = await authed();
   const { error } = await supabase.from("payment_methods").delete().eq("id", id).eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  revalidatePath("/dashboard/payments");
+  if (error) throw methodsFailed("remove", userId, error, "We couldn't remove this payout method. Please try again.");
+  revalidatePath("/dashboard", "layout");
 }
 
+/** One statement in the database (migration 039), so no moment has two defaults or none. */
 async function setDefaultPaymentMethod__impl(id: string) {
   const { supabase, userId } = await authed();
-  await supabase.from("payment_methods").update({ is_default: false }).eq("user_id", userId);
-  const { error } = await supabase.from("payment_methods").update({ is_default: true }).eq("id", id).eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  revalidatePath("/dashboard/payments");
+  const { data, error } = await supabase.rpc("set_default_payout_method", { p_method: id });
+  if (error) throw methodsFailed("set default", userId, error, "We couldn't switch your payout method. Please try again.");
+  const chosen = data?.[0];
+  if (!chosen) throw new Error("This payout method is no longer saved. Refresh the page.");
+  await tellOwner(userId, chosen.type, chosen.identifier);
+  revalidatePath("/dashboard", "layout");
 }
 
 type OwnAccount = { id: string; verified: boolean; verification_code: string };

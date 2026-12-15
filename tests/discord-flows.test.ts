@@ -25,10 +25,10 @@ function stub(overrides: Record<string, unknown> = {}) {
     runAsUser: (_id: string, fn: () => unknown) => fn(),
     userIdForDiscord: async () => "user-1",
     createServiceClient: () => null,
-    getUserPayouts: async () => [],
-    getUserPaymentMethods: async () => [{ id: "m1" }],
+    readUserPayouts: async () => [],
+    readPayoutMethods: async () => [{ id: "m1", type: "usdt_eth", address: "0xabcdef1234567890" }],
     loadOwed: async () => ({ total: 25 }),
-    requestPayout: async () => (record("requestPayout")(), { ok: true, data: { amount: 25 } }),
+    requestPayout: async (id?: string) => (record("requestPayout")(id), { ok: true, data: { amount: 25 } }),
     markPayoutPaid: async (id: string) => (record("markPayoutPaid")(id), { ok: true }),
     rejectPayoutRequest: async (id: string) => (record("rejectPayoutRequest")(id), { ok: true }),
     getPendingPayouts: async () => [
@@ -72,14 +72,15 @@ describe("/earnings", () => {
   it("shows the balance and offers to request it", async () => {
     const reply = await command("earnings");
     assert.match(text(reply), /Available to request.*\$25\.00/);
-    assert.ok(ids(reply).includes("payreq"));
+    assert.match(text(reply), /Payouts go to","value":"USDT \(ETH\), 0xabcd…7890/);
+    assert.ok(ids(reply).includes("payreq:m1"));
   });
 
   it("has no request button while a request is waiting", async () => {
-    stub({ getUserPayouts: async () => [{ status: "awaiting_mark_paid", estimatedAmount: 30, campaignName: "C", cycleNumber: 1 }] });
+    stub({ readUserPayouts: async () => [{ status: "pending", amount: 30, campaignName: "C", requestedAt: "2026-12-14T10:00:00+00:00" }] });
     const reply = await command("earnings");
     assert.match(text(reply), /Requested, not yet paid.*\$30\.00/);
-    assert.ok(!ids(reply).includes("payreq"));
+    assert.ok(!ids(reply).includes("payreq:m1"));
   });
 
   it("still answers, without a button, when the balance can't be worked out", async () => {
@@ -87,15 +88,38 @@ describe("/earnings", () => {
     const reply = await command("earnings");
     assert.match(text(reply), /Available to request","value":"—/);
     assert.doesNotMatch(text(reply), /snapshots/);
-    assert.ok(!ids(reply).includes("payreq"));
+    assert.ok(!ids(reply).includes("payreq:m1"));
+  });
+
+  it("never reads a failed lookup as $0 or as no payout method", async () => {
+    stub({ readUserPayouts: async () => null, readPayoutMethods: async () => null });
+    const reply = await command("earnings");
+    assert.match(text(reply), /Requested, not yet paid","value":"—/);
+    assert.match(text(reply), /Paid out","value":"—/);
+    assert.doesNotMatch(text(reply), /payout-method add|No payout requests yet/);
+    assert.ok(!ids(reply).includes("payreq:m1"));
+  });
+});
+
+describe("/payout-method list", () => {
+  const list = () => command("payout-method", [{ type: 1, name: "list" }]);
+
+  it("names the methods and stars the one that gets the money", async () => {
+    stub();
+    assert.match(text(await list()), /⭐ USDT \(ETH\) · 0xabcd…7890/);
+  });
+
+  it("says so when they couldn't be loaded", async () => {
+    stub({ readPayoutMethods: async () => null });
+    assert.match((await list()).content, /couldn't load/);
   });
 });
 
 describe("Request payout button", () => {
   it("requests through the website action and confirms the amount", async () => {
     stub();
-    const reply = await press("payreq");
-    assert.equal(called("requestPayout").length, 1);
+    const reply = await press("payreq:m1");
+    assert.deepEqual(called("requestPayout"), [["requestPayout", "m1"]]);
     assert.match(reply.content, /\$25\.00/);
   });
 

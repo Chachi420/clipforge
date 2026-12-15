@@ -3,15 +3,17 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Link2, Upload } from "lucide-react";
 import Header from "@/components/Header";
+import LocalTime from "@/components/LocalTime";
 import UploadClipDialog from "@/components/UploadClipDialog";
-import { Badge, Button, Card, NightCard, ProgressBar, Stat, inputCls } from "@/components/ui";
+import { Badge, Button, Card, ProgressBar, Stat, inputCls } from "@/components/ui";
 import { joinCampaign, type EligibilityCheck } from "@/lib/eligibility";
-import { CAMPAIGN_STATUS_LABELS, type Bounty, type Campaign, type PayoutCycle } from "@/lib/types";
-import { formatCompact, formatMoney } from "@/lib/format";
+import { CAMPAIGN_STATUS_LABELS, type Bounty, type Campaign, type Payout } from "@/lib/types";
+import { formatCompact, formatMoney, formatMoneyExact } from "@/lib/format";
 import { formatPayoutMethods } from "@/lib/campaign-payout-methods";
 import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
 import CampaignResources from "@/components/CampaignResources";
 import { call } from "@/lib/action-result";
+import { PAYOUT_STATUS_LABEL } from "@/lib/payout-history";
 
 /** "Need 5K followers — your biggest verified account has 2.1K…" */
 function missingMessage(e: EligibilityCheck): string {
@@ -33,16 +35,16 @@ function statusTone(status: Campaign["status"]) {
 }
 
 export default function CampaignDetail({
-  campaign, bounties, clipCount, clipTable, cycles, eligibility, openUpload = false,
+  campaign, bounties, clipCount, clipTable, payouts, eligibility, openUpload = false,
 }: {
-  campaign: Campaign; bounties: Bounty[]; clipCount: number | null; clipTable: ReactNode; cycles: PayoutCycle[] | null;
+  campaign: Campaign; bounties: Bounty[]; clipCount: number | null; clipTable: ReactNode; payouts: Pick<Payout, "id" | "status" | "requestedAt" | "amount">[] | null;
   /** Opened by Upload clips on the dashboard (?upload=1). */
   openUpload?: boolean;
   eligibility?: EligibilityCheck | null;
 }) {
   const [showUpload, setShowUpload] = useState(openUpload && !!campaign.isJoined && campaign.status === "active");
   const [bountyQuery, setBountyQuery] = useState("");
-  const [cycleTab, setCycleTab] = useState<"pending" | "paid">("pending");
+  const [payoutTab, setPayoutTab] = useState<"pending" | "paid">("pending");
   const [joining, setJoining] = useState(false);
   const [joined, setJoined] = useState(!!campaign.isJoined);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -80,9 +82,7 @@ export default function CampaignDetail({
   const shownBounties = bounties.filter((b) =>
     b.name.toLowerCase().includes(bountyQuery.toLowerCase())
   );
-  const liveCycle = cycles?.find((c) => c.status === "live");
-  const pendingCycles = (cycles ?? []).filter((c) => c.status !== "live" && c.status !== "paid");
-  const paidCycles = (cycles ?? []).filter((c) => c.status === "paid");
+  const shownPayouts = (payouts ?? []).filter((p) => p.status === payoutTab);
 
   return (
     <>
@@ -140,35 +140,6 @@ export default function CampaignDetail({
           <div className="rounded-card border border-line/10 bg-surface p-4 text-sm text-ink-soft">
             Join this campaign to start submitting clips and earning.
           </div>
-        )}
-
-        {/* LIVE cycle — the money view first */}
-        {liveCycle && (
-          <NightCard className="p-6">
-            <div className="micro-label text-white/50">Current cycle · Live</div>
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <span className="tnum display text-4xl font-bold tracking-tight text-white">
-                {formatMoney(liveCycle.estimatedAmount)}
-              </span>
-              <span className="text-sm text-white/60">Estimated — updates as views accrue</span>
-            </div>
-            <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
-              <div>
-                <div className="text-xs sm:text-[11px] font-semibold uppercase tracking-wider text-white/50">Verified views</div>
-                <div className="tnum mt-1 text-2xl font-bold text-white">{formatCompact(liveCycle.totalViews)}</div>
-              </div>
-              <div>
-                <div className="text-xs sm:text-[11px] font-semibold uppercase tracking-wider text-white/50">Your clips</div>
-                <div className="tnum mt-1 text-2xl font-bold text-white">{liveCycle.totalClips}</div>
-              </div>
-              <div>
-                <div className="text-xs sm:text-[11px] font-semibold uppercase tracking-wider text-white/50">Cycle dates</div>
-                <div className="tnum mt-1 text-sm font-semibold text-white">
-                  {liveCycle.periodStart} → {liveCycle.periodEnd}
-                </div>
-              </div>
-            </div>
-          </NightCard>
         )}
 
         {/* Key numbers — one compact strip instead of a tall card */}
@@ -267,37 +238,31 @@ export default function CampaignDetail({
             <Card className="p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-bold text-ink">Your payouts</h3>
-                <div className="flex gap-1.5" role="group" aria-label="Filter cycles by status">
+                <div className="flex gap-1.5" role="group" aria-label="Filter payouts by status">
                   {(["pending", "paid"] as const).map((t) => (
-                    <button key={t} type="button" onClick={() => setCycleTab(t)} aria-pressed={cycleTab === t}
-                      className={`rounded-full px-3 py-1.5 text-xs font-medium capitalize transition-colors duration-micro ${cycleTab === t ? "bg-ink text-paper" : "bg-ink/5 text-ink-soft hover:bg-ink/10"}`}>
-                      {t} <span className="tnum">{t === "pending" ? pendingCycles.length : paidCycles.length}</span>
+                    <button key={t} type="button" onClick={() => setPayoutTab(t)} aria-pressed={payoutTab === t}
+                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-micro ${payoutTab === t ? "bg-ink text-paper" : "bg-ink/5 text-ink-soft hover:bg-ink/10"}`}>
+                      {PAYOUT_STATUS_LABEL[t]} <span className="tnum">{(payouts ?? []).filter((p) => p.status === t).length}</span>
                     </button>
                   ))}
                 </div>
               </div>
               <div className="space-y-2">
-                {(cycleTab === "pending" ? pendingCycles : paidCycles).map((c) => (
-                  <div key={c.id} className="rounded-lg border border-line/10 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-ink">Cycle #{c.cycleNumber}</span>
-                      <span className="tnum font-bold text-ink">{formatMoney(c.estimatedAmount)}</span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                      <span className="tnum text-xs text-ink-faint">{c.periodStart} → {c.periodEnd}</span>
-                      <Badge tone={c.status === "paid" ? "success" : "warning"}>
-                        {c.status === "paid" ? "Paid" : "In review"}
-                      </Badge>
-                    </div>
+                {shownPayouts.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-line/10 p-3">
+                    <span className="text-sm text-ink-soft">
+                      Requested <LocalTime iso={p.requestedAt} to="day" />
+                    </span>
+                    <span className="tnum font-bold text-ink">{formatMoneyExact(p.amount)}</span>
                   </div>
                 ))}
-                {(cycleTab === "pending" ? pendingCycles : paidCycles).length === 0 && (
+                {shownPayouts.length === 0 && (
                   <p className="py-4 text-center text-sm text-ink-faint">
-                    {!cycles
+                    {!payouts
                       ? "We couldn't load your payouts. Refresh the page to try again."
-                      : cycleTab === "pending"
-                        ? "No pending cycles yet."
-                        : "No paid cycles yet."}
+                      : payoutTab === "pending"
+                        ? "No payouts being checked."
+                        : "No paid payouts yet."}
                   </p>
                 )}
               </div>

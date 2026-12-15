@@ -139,26 +139,27 @@ export interface Clip {
   reviewNote?: string | null;
 }
 
-export interface PayoutCycle {
+/** One campaign's part of a payout request. */
+export interface Payout {
   id: string;
   campaignId: string;
   campaignName: string;
-  cycleNumber: number;
-  periodStart: string;
-  periodEnd: string;
-  snapshotAt: string | null;
-  status: "live" | "pending_review" | "awaiting_mark_paid" | "paid";
-  estimatedAmount: number;
-  totalViews: number;
-  totalClips: number;
+  status: "pending" | "paid";
+  /** As the database wrote it; rows of one request share it exactly. */
+  requestedAt: string;
+  amount: number;
+  views: number;
+  clips: number;
+  /** Where this request was sent; null on rows from before that was kept. */
+  method: PayoutMethod | null;
+  address: string | null;
 }
 
-export interface PaymentMethodRow {
+/** Full address: for its owner only. Elsewhere show maskIdentifier(address). */
+export interface SavedPayoutMethod {
   id: string;
   type: PayoutMethod;
-  label: string;
-  masked: string;
-  isDefault: boolean;
+  address: string;
 }
 
 export interface SocialAccount {

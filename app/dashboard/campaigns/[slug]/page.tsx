@@ -26,17 +26,16 @@ export default async function CampaignRoute({
   if (!campaign) notFound();
   const [bounties, clips, payouts] = await Promise.all([
     getBounties(campaign.id),
-    userId ? readUserClips(userId, campaign.id) : [],
-    userId ? readUserPayouts(userId) : [],
+    userId ? readUserClips(userId, { campaignId: campaign.id }) : [],
+    userId ? readUserPayouts(userId, campaign.id) : [],
   ]);
-  const cycles = payouts && payouts.filter((p) => p.campaignId === campaign.id);
   return (
     <CampaignDetail
       campaign={campaign}
       bounties={bounties}
       clipCount={clips?.length ?? null}
       clipTable={<EarnedClipTable clips={clips} />}
-      cycles={cycles}
+      payouts={payouts && payouts.map(({ id, status, requestedAt, amount }) => ({ id, status, requestedAt, amount }))}
       openUpload={searchParams.upload === "1"}
     />
   );

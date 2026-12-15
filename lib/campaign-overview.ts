@@ -14,14 +14,14 @@ function demoOverview(slug: string): CampaignOverview | null {
   const c = mock.campaigns.find((m) => m.slug === slug);
   if (!c) return null;
   const clips = mock.clips.filter((k) => k.campaignId === c.id);
-  const rows: PayoutRow[] = mock.payoutCycles
+  const rows: PayoutRow[] = mock.payouts
     .filter((p) => p.campaignId === c.id)
     .map((p) => ({
       user_id: mock.profile.id,
-      status: p.status === "paid" ? "paid" : "pending",
-      estimated_amount: p.estimatedAmount,
+      status: p.status,
+      estimated_amount: p.amount,
       final_amount: null,
-      total_views: p.totalViews,
+      total_views: p.views,
     }));
   return {
     clipCount: clips.length,

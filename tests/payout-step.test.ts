@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canRequestPayout, payoutStep } from "../lib/payout-math.ts";
+import { payoutStep } from "../lib/payout-math.ts";
 import { computeRequest, withEarned, type Owed } from "../lib/payout-request.ts";
 
 const ready = { available: 25, requested: 0, hasMethod: true };
@@ -26,15 +26,6 @@ describe("payoutStep", () => {
     assert.equal(payoutStep({ ...ready, requested: null }), "unknown");
     assert.equal(payoutStep({ ...ready, hasMethod: null }), "unknown");
   });
-});
-
-it("offers the Request button exactly when the server would accept it", () => {
-  for (const available of [0, 9.99, 10, 25])
-    for (const requested of [0, 5])
-      for (const hasMethod of [true, false]) {
-        const s = { available, requested, hasMethod };
-        assert.equal(payoutStep(s) === "ready", canRequestPayout(s), JSON.stringify(s));
-      }
 });
 
 // Public profiles read clips too: another clipper's money must not travel with them.

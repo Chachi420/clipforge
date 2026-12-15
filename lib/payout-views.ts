@@ -16,23 +16,16 @@ import { classifyFreshness } from "./clip-freshness.ts";
 export const SNAPSHOT_PAGE_SIZE = 1000;
 export const ID_CHUNK = 100;
 
-export interface SnapshotRow {
-  id: string;
+/** A clip's first and last reading above 0; clips with none have no row. */
+export interface ViewBounds {
   clip_id: string;
-  scanned_at: string;
-  views: number | null;
+  latest: number;
+  earliest: number;
 }
 
-/**
- * Reads rows [from, to] (inclusive) of the snapshots for `clipIds`, ordered
- * `scanned_at` descending then `id` descending. The order must be total, or
- * rows that share a timestamp can be skipped or repeated across pages.
- */
-export type SnapshotPageReader = (
-  clipIds: string[],
-  from: number,
-  to: number
-) => Promise<SnapshotRow[]>;
+/** Reads the bounds for up to SNAPSHOT_PAGE_SIZE clips, ignoring readings
+ *  after `asOf` (clip_view_bounds, migration 039). */
+export type ViewBoundsReader = (clipIds: string[], asOf: string | null) => Promise<ViewBounds[]>;
 
 export interface PayableClip {
   id: string;
@@ -56,11 +49,6 @@ export interface ClipPeriodViews {
   now: number;
   /** Views already accounted for before this cycle; see baseline rules below. */
   prev: number;
-}
-
-interface Seen {
-  latest: { at: number; views: number } | null;
-  earliest: { at: number; views: number } | null;
 }
 
 /**
@@ -128,35 +116,22 @@ function isFreshSubmission(clip: PayableClip): boolean {
  * Reader failures reject: a partial read would silently under- or over-pay.
  */
 export async function loadPeriodViews(
-  read: SnapshotPageReader,
+  read: ViewBoundsReader,
   clips: readonly PayableClip[],
   /** Ignore snapshots taken after this (an ended campaign's cutoff). */
   asOf: string | null = null
 ): Promise<Map<string, ClipPeriodViews>> {
-  const asOfMs = asOf === null ? Infinity : Date.parse(asOf);
-  const seen = new Map<string, Seen>();
-  for (const c of clips) seen.set(c.id, { latest: null, earliest: null });
-
-  const rows = await readInChunks(
-    clips.map((c) => c.id),
-    read
-  );
-  for (const row of rows) {
-    const s = seen.get(row.clip_id);
-    if (!s) continue;
-    const point = { at: Date.parse(row.scanned_at), views: Number(row.views ?? 0) };
-    if (point.views <= 0 || point.at > asOfMs) continue;
-    // Rows arrive newest first, so on equal timestamps the first one seen
-    // wins; strict comparisons keep it.
-    if (!s.latest || point.at > s.latest.at) s.latest = point;
-    if (!s.earliest || point.at < s.earliest.at) s.earliest = point;
+  const bounds = new Map<string, ViewBounds>();
+  for (let i = 0; i < clips.length; i += SNAPSHOT_PAGE_SIZE) {
+    const ids = clips.slice(i, i + SNAPSHOT_PAGE_SIZE).map((c) => c.id);
+    for (const row of await read(ids, asOf)) bounds.set(row.clip_id, row);
   }
 
   const out = new Map<string, ClipPeriodViews>();
   for (const clip of clips) {
-    const s = seen.get(clip.id)!;
-    const prev = clip.paidViews ?? (isFreshSubmission(clip) ? 0 : (s.earliest?.views ?? 0));
-    out.set(clip.id, { now: s.latest?.views ?? 0, prev });
+    const seen = bounds.get(clip.id);
+    const prev = clip.paidViews ?? (isFreshSubmission(clip) ? 0 : Number(seen?.earliest ?? 0));
+    out.set(clip.id, { now: Number(seen?.latest ?? 0), prev });
   }
   return out;
 }

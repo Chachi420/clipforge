@@ -403,7 +403,7 @@ export const BLOG_POSTS: BlogPost[] = [
         <h2 className={h2}>How to request a payout</h2>
         <ol className="mt-4 list-decimal space-y-3 pl-6 text-ink-soft marker:font-bold marker:text-electric-deep">
           <li>Earn at least $10 from approved clips. Balances are kept in US dollars.</li>
-          <li>Press <strong className="text-ink">Request payout</strong> on your dashboard. The request covers your whole available balance.</li>
+          <li>Press <strong className="text-ink">Request payout</strong> on your dashboard or the Payments page. The request covers your whole available balance.</li>
           <li>Our team reviews the clips behind it and sends the money to your default method within 24 hours.</li>
           <li>You get a notification when the payout is marked as paid.</li>
         </ol>

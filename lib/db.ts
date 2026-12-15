@@ -4,12 +4,13 @@
 import { cache } from "react";
 import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
+import { inPayoutOrder } from "./payout-methods";
 import { withApprovedPages } from "./approved-accounts";
 import { bestVerifiedFollowers, isHiddenFrom } from "./campaign-visibility";
 import * as mock from "./mock";
 import type {
-  AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, PaymentMethodRow,
-  PayoutCycle, SocialAccount, Team,
+  AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, Payout,
+  SavedPayoutMethod, SocialAccount, Team,
 } from "./types";
 
 const useSupabase = Boolean(
@@ -213,11 +214,6 @@ export interface ClipActivity {
 }
 
 export const getClipActivity = cache(async (userId: string): Promise<ClipActivity> => {
-  const empty: ClipActivity = {
-    counts: Array(ACTIVITY_DAYS).fill(0),
-    activeDays: 0,
-    avgClipsPerDay: 0,
-  };
   let submittedAt: (string | null | undefined)[];
   if (!useSupabase) {
     submittedAt = mock.clips.map((c) => c.submittedAt);
@@ -295,9 +291,11 @@ const CLIP_SELECT = `
 `;
 
 /** A clipper's clips, newest first; null when the read failed. */
-export async function readUserClips(userId: string, campaignId?: string): Promise<Clip[] | null> {
-  if (!useSupabase)
-    return campaignId ? mock.clips.filter((c) => c.campaignId === campaignId) : mock.clips;
+export async function readUserClips(
+  userId: string,
+  { campaignId, limit }: { campaignId?: string; limit?: number } = {}
+): Promise<Clip[] | null> {
+  if (!useSupabase) return mock.clips.filter((c) => !campaignId || c.campaignId === campaignId).slice(0, limit);
   const supabase = await sb();
   // payout stays out of CLIP_SELECT: public profiles read that too.
   let q = supabase.from("clips").select(`${CLIP_SELECT}, review_note, payout`).eq("user_id", userId)
@@ -307,9 +305,10 @@ export async function readUserClips(userId: string, campaignId?: string): Promis
     .limit(1, { referencedTable: "clip_metric_snapshots" })
     .order("submitted_at", { ascending: false });
   if (campaignId) q = q.eq("campaign_id", campaignId);
+  if (limit) q = q.limit(limit);
   const { data, error } = await q;
   if (error) {
-    console.error("[db] getUserClips failed:", userId, error.message);
+    console.error("[db] readUserClips failed:", userId, error.message);
     return null;
   }
   return (data ?? []).map((r: any) => ({ ...toClip(r), reviewNote: r.review_note ?? null }));
@@ -317,7 +316,19 @@ export async function readUserClips(userId: string, campaignId?: string): Promis
 
 /** Same, with a failed read shown as no clips. */
 export async function getUserClips(userId: string, campaignId?: string): Promise<Clip[]> {
-  return (await readUserClips(userId, campaignId)) ?? [];
+  return (await readUserClips(userId, { campaignId })) ?? [];
+}
+
+/** How many of a clipper's clips are flagged; 0 when the read failed. */
+export async function countFlaggedClips(userId: string): Promise<number> {
+  if (!useSupabase) return mock.clips.filter((c) => c.trackingStatus === "flagged").length;
+  const { count, error } = await (await sb())
+    .from("clips")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("tracking_status", "flagged");
+  if (error) console.error("[db] countFlaggedClips failed:", userId, error.message);
+  return count ?? 0;
 }
 
 // ---------- public profiles ----------
@@ -387,61 +398,69 @@ export async function getPublicClips(userId: string): Promise<Clip[]> {
 // ---------- payouts ----------
 
 /** A clipper's payouts, newest first; null when the read failed. */
-export async function readUserPayouts(userId: string): Promise<PayoutCycle[] | null> {
-  if (!useSupabase) return mock.payoutCycles;
+export async function readUserPayouts(userId: string, campaignId?: string): Promise<Payout[] | null> {
+  if (!useSupabase) return mock.payouts.filter((p) => !campaignId || p.campaignId === campaignId);
   const supabase = await sb();
-  const { data, error } = await supabase
+  // ponytail: one row per campaign per request, so the API's 1,000-row limit is
+  // years of requests away; page through it if a clipper ever gets there.
+  let query = supabase
     .from("payouts")
-    .select("estimated_amount, status, payout_cycles!inner(id, cycle_number, period_start, period_end, snapshot_at, status, campaigns!inner(id, name))")
+    .select(
+      "id, status, created_at, estimated_amount, total_views, total_clips, method, address, payout_cycles!inner(campaigns!inner(id, name))"
+    )
     .eq("user_id", userId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("estimated_amount", { ascending: false });
+  if (campaignId) query = query.eq("payout_cycles.campaign_id", campaignId);
+  const { data, error } = await query;
   if (error) {
-    console.error("[db] getUserPayouts failed:", userId, error.message);
+    console.error("[db] readUserPayouts failed:", userId, error.message);
     return null;
   }
-  return (data ?? []).map((r: any) => {
-    const c = r.payout_cycles;
-    return {
-      id: `${c.id}:${userId}`,
-      campaignId: c.campaigns.id,
-      campaignName: c.campaigns.name,
-      cycleNumber: c.cycle_number,
-      periodStart: c.period_start,
-      periodEnd: c.period_end,
-      snapshotAt: c.snapshot_at,
-      status: r.status === "paid" ? "paid" : c.status === "live" ? "live" : "awaiting_mark_paid",
-      estimatedAmount: Number(r.estimated_amount ?? 0),
-      totalViews: 0,
-      totalClips: 0,
-    } as PayoutCycle;
-  });
-}
-
-/** Same, with a failed read shown as no payouts. */
-export async function getUserPayouts(userId: string): Promise<PayoutCycle[]> {
-  return (await readUserPayouts(userId)) ?? [];
-}
-
-export async function getUserPaymentMethods(userId: string): Promise<PaymentMethodRow[]> {
-  if (!useSupabase) return mock.paymentMethods;
-  const supabase = await sb();
-  const { data, error } = await supabase.from("payment_methods").select("*").eq("user_id", userId).order("created_at");
-  if (error) console.error("[db] getUserPaymentMethods failed:", userId, error.message);
   return (data ?? []).map((r: any) => ({
-    id: r.id, type: r.type, label: r.type,
-    masked: maskIdentifier(r.identifier), isDefault: r.is_default,
+    id: r.id,
+    campaignId: r.payout_cycles.campaigns.id,
+    campaignName: r.payout_cycles.campaigns.name,
+    status: r.status === "paid" ? "paid" : "pending",
+    requestedAt: r.created_at,
+    amount: Number(r.estimated_amount ?? 0),
+    views: Number(r.total_views ?? 0),
+    clips: Number(r.total_clips ?? 0),
+    method: r.method ?? null,
+    address: r.address ?? null,
   }));
 }
 
-/** A payout address as the website shows it: enough to recognise, not to copy. */
-export function maskIdentifier(id: string): string {
-  if (!id) return "";
-  if (id.includes("@")) {
-    const [u, d] = id.split("@");
-    return `${u.slice(0, 2)}***@${d}`;
-  }
-  return `${id.slice(0, 6)}…${id.slice(-4)}`;
+/** When the clipper's latest payout request was turned down; null when none
+ *  was, or it couldn't be read (they also got a notification). */
+export async function readLastRefusal(userId: string): Promise<string | null> {
+  if (!useSupabase) return null;
+  const supabase = await sb();
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("created_at")
+    .eq("user_id", userId)
+    .eq("type", "payout_rejected")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) console.error("[db] readLastRefusal failed:", userId, error.message);
+  return data?.[0]?.created_at ?? null;
 }
+
+/** Saved payout methods, the one that gets the money first; null when the read
+ *  failed. Read once per request: the menu, the payout box and the page share it. */
+export const readPayoutMethods = cache(async (userId: string): Promise<SavedPayoutMethod[] | null> => {
+  if (!useSupabase) return mock.savedPayoutMethods;
+  const supabase = await sb();
+  const { data, error } = await inPayoutOrder(
+    supabase.from("payment_methods").select("id, type, identifier").eq("user_id", userId)
+  );
+  if (error) {
+    console.error("[db] readPayoutMethods failed:", userId, error.message);
+    return null;
+  }
+  return (data ?? []).map((r: any) => ({ id: r.id, type: r.type, address: r.identifier }));
+});
 
 // ---------- social accounts ----------
 

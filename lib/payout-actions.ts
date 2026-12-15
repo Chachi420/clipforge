@@ -9,13 +9,15 @@ import { formatMoney } from "@/lib/format";
 import { attempt } from "./action-result";
 import { tracked } from "./flow-log";
 import { loadOwed } from "./payout-owed";
-import { loadPayoutMethods } from "./payout-methods";
+import { loadPayoutTarget, type PayoutTarget } from "./payout-methods";
 import { MIN_PAYOUT_USD } from "./payout-math";
 import { enforceLimits } from "./campaign-limits";
 
 type Db = NonNullable<ReturnType<typeof createServiceClient>>;
 
-async function requestPayout__impl(): Promise<{ amount: number }> {
+/** `shownMethodId` is the payout method the page named beside the button. If
+ *  another one gets the money by now, nothing is requested. */
+async function requestPayout__impl(shownMethodId?: string): Promise<{ amount: number }> {
   const {
     data: { user },
   } = await createClient().auth.getUser();
@@ -33,16 +35,20 @@ async function requestPayout__impl(): Promise<{ amount: number }> {
     throw new Error("Your account is suspended. Contact the team about your balance.");
   }
 
-  let method: { method: string; address: string } | undefined;
+  let method: PayoutTarget | null;
   let owed: Awaited<ReturnType<typeof loadOwed>>;
   try {
-    method = (await loadPayoutMethods(db, [user.id])).get(user.id);
+    method = await loadPayoutTarget(db, user.id);
     owed = await loadOwed(db, user.id);
   } catch (e) {
     console.error("[payout] amount failed:", user.id, e);
     throw new Error("We couldn't work out your balance. Please try again.");
   }
   if (!method) throw new Error("Add a payout method first, so we know where to send the money.");
+  if (shownMethodId !== undefined && shownMethodId !== method.id) {
+    revalidatePath("/dashboard", "layout");
+    throw new Error("Your payout method changed after this page loaded, so nothing was requested. Check where the money goes, then request again.");
+  }
 
   if (owed.total < MIN_PAYOUT_USD) {
     throw new Error(
@@ -76,7 +82,7 @@ async function requestPayout__impl(): Promise<{ amount: number }> {
     console.error("[payout] limit check failed:", user.id, e);
   }
   try {
-    await tellAdmin(db, ids as string[], profile.display_name ?? "Clipper", method, owed.total);
+    await tellAdmin(db, user.id, ids as string[], profile.display_name ?? "Clipper", method, owed.total);
   } catch (e) {
     console.error("[payout] admin notice failed:", user.id, e);
   }
@@ -84,9 +90,26 @@ async function requestPayout__impl(): Promise<{ amount: number }> {
   return { amount: owed.total };
 }
 
+/** True when their last payout went somewhere else: the usual sign of a stolen
+ *  account. A failed check must not stop the notice itself. */
+async function addressChanged(db: Db, userId: string, payoutIds: string[], address: string): Promise<boolean> {
+  const { data, error } = await db
+    .from("payouts")
+    .select("address")
+    .eq("user_id", userId)
+    .not("address", "is", null)
+    .not("id", "in", `(${payoutIds.join(",")})`)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) console.error("[payout] last address check failed:", userId, error.message);
+  const last = data?.[0]?.address as string | undefined;
+  return last !== undefined && last.toLowerCase() !== address.toLowerCase();
+}
+
 /** Tell the admin there is money to send: one row per campaign, with the total. */
 async function tellAdmin(
   db: Db,
+  userId: string,
   payoutIds: string[],
   clipperName: string,
   method: { method: string; address: string },
@@ -98,10 +121,13 @@ async function tellAdmin(
     .in("id", payoutIds);
   if (error) throw new Error(error.message);
   const today = new Date().toISOString().slice(0, 10);
+  const warning = (await addressChanged(db, userId, payoutIds, method.address))
+    ? "; NEW PAYOUT ADDRESS since their last payout, check with them first"
+    : "";
   for (const row of (rows ?? []) as any[]) {
     await notifyPayoutsReady({
       cycleId: row.payout_cycles.id,
-      cycleLabel: `requested ${today}, pay within 24 hours; this clipper's total is ${formatMoney(total)}`,
+      cycleLabel: `requested ${today}, pay within 24 hours; this clipper's total is ${formatMoney(total)}${warning}`,
       campaignName: row.payout_cycles.campaigns.name,
       payouts: [
         {
@@ -118,6 +144,6 @@ async function tellAdmin(
   }
 }
 
-export async function requestPayout() {
-  return tracked("payout_request", () => attempt(() => requestPayout__impl()));
+export async function requestPayout(...args: Parameters<typeof requestPayout__impl>) {
+  return tracked("payout_request", () => attempt(() => requestPayout__impl(...args)));
 }

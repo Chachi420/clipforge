@@ -428,9 +428,9 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <h2 className={h2}>How a payout works</h2>
         <ol className={ol}>
           <li>Your clips earn as verified views come in, checked once a day.</li>
-          <li>Press Request payout on your dashboard.</li>
+          <li>Press Request payout on your dashboard or the Payments page.</li>
           <li>An admin checks the request for invalid views or policy issues, then sends the money.</li>
-          <li>Your Payments page shows the payout and its status.</li>
+          <li>Your Payments page shows the request, where it was sent and its status.</li>
         </ol>
         <h2 className={h2}>Good to know</h2>
         <ul className={ul}>
