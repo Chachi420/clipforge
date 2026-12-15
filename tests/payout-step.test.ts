@@ -43,6 +43,7 @@ describe("withEarned", () => {
     total: 0,
     lines: [],
     clips: clips.map((c) => ({ ...c, campaignId: "k", expected: null, paid_views: 1 })),
+    held: [],
   });
   it("adds what is owed now to what was already requested", () => {
     const [a, b] = withEarned([{ id: "a", payout: 12.1 }, { id: "b", payout: 0 }], owed([{ id: "a", payout: 0.2 }]));

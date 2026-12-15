@@ -26,18 +26,15 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /**
- * Clean, organized campaign brief display. Used on brand campaign detail
- * (Brief tab) and clipper campaign detail (for joined campaigns).
+ * The brief as the brand (Brief tab) and admins see it. Clippers get
+ * components/CampaignBrief.tsx.
  * Groups: payout → content → requirements → rules. Skips empty sections.
  */
 export default function CampaignBriefDisplay({
   campaign,
-  showResources = true,
   twoColumn = false,
 }: {
   campaign: Campaign;
-  /** Render the brand's resource links at the top (off where a page shows them elsewhere). */
-  showResources?: boolean;
   /** Lay sections out in two columns on wide screens (full-width pages). */
   twoColumn?: boolean;
 }) {
@@ -61,7 +58,7 @@ export default function CampaignBriefDisplay({
 
   return (
     <div className={twoColumn ? "grid items-start gap-5 lg:grid-cols-2" : "space-y-5"}>
-      {showResources && hasLinks && <CampaignResources campaign={campaign} className={twoColumn ? "lg:col-span-2" : ""} />}
+      {hasLinks && <CampaignResources campaign={campaign} className={twoColumn ? "lg:col-span-2" : ""} />}
 
       {/* Payout */}
       <Card className="p-6">

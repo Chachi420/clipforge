@@ -164,6 +164,9 @@ export async function getPublicCampaigns(): Promise<Campaign[]> {
   return (data ?? []).map((r) => toCampaign(r));
 }
 
+/** One campaign, null when there is none a clipper may see. Throws when it, or
+ *  whether they joined, couldn't be read: "not found" or "not joined" would be
+ *  a wrong answer, so the error page with Try again shows instead. */
 export async function getCampaign(slug: string, userId?: string, includePending = false): Promise<Campaign | null> {
   if (!useSupabase)
     return mock.campaigns.find((c) => c.slug === slug && (includePending || c.status !== "pending")) ?? null;
@@ -172,14 +175,15 @@ export async function getCampaign(slug: string, userId?: string, includePending 
   // Pending (unapproved) briefs must not be reachable by direct slug either,
   // unless the caller explicitly opts in (brand/admin preview flows).
   if (!includePending) q = q.neq("status", "pending");
-  const { data, error } = await q.single();
-  if (error) console.error("[db] getCampaign failed:", slug, error.message);
-  if (!data) return null;
-  let joined: Set<string> | undefined;
-  if (userId) {
-    const { data: m } = await supabase.from("campaign_members").select("campaign_id").eq("user_id", userId);
-    joined = new Set((m ?? []).map((r: any) => r.campaign_id));
-  }
+  const [{ data, error }, members] = await Promise.all([
+    q.single(),
+    userId ? supabase.from("campaign_members").select("campaign_id").eq("user_id", userId) : null,
+  ]);
+  // PGRST116 = no such row.
+  if (error?.code === "PGRST116") return null;
+  const failed = error ?? members?.error;
+  if (failed) throw new Error(`[db] getCampaign failed: ${slug}: ${failed.message}`);
+  const joined = members ? new Set<string>((members.data ?? []).map((r: any) => r.campaign_id)) : undefined;
   const campaign = toCampaign(data, joined);
   // Brand/admin previews (includePending) see everything; clippers get the follower rule.
   if (
@@ -194,12 +198,21 @@ export async function getCampaign(slug: string, userId?: string, includePending 
   return campaign;
 }
 
-export async function getBounties(campaignId: string): Promise<Bounty[]> {
+/** A campaign's bounties; null when the read failed. */
+export async function readBounties(campaignId: string): Promise<Bounty[] | null> {
   if (!useSupabase) return mock.bounties.filter((b) => b.campaignId === campaignId);
   const supabase = await sb();
   const { data, error } = await supabase.from("bounties").select("*").eq("campaign_id", campaignId);
-  if (error) console.error("[db] getBounties failed:", campaignId, error.message);
+  if (error) {
+    console.error("[db] readBounties failed:", campaignId, error.message);
+    return null;
+  }
   return (data ?? []).map(toBounty);
+}
+
+/** Same, with a failed read shown as no bounties. */
+export async function getBounties(campaignId: string): Promise<Bounty[]> {
+  return (await readBounties(campaignId)) ?? [];
 }
 
 // ---------- clip activity (real data, last 52 weeks) ----------

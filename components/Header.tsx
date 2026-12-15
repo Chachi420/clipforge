@@ -26,10 +26,14 @@ export default function Header({
   title,
   subtitle,
   action,
+  pinned = false,
 }: {
   title: string;
   subtitle?: ReactNode;
   action?: ReactNode;
+  /** For long pages: the bar stays at the top on computers too, and the action
+   *  shows there only, because the page pins its own copy to the bottom on phones. */
+  pinned?: boolean;
 }) {
   const { openMenu, menuButtonRef, discord } = useDashboardMenu();
   const pathname = usePathname();
@@ -37,7 +41,11 @@ export default function Header({
   const needsDiscord = !(discord.linked && discord.inGuild) && !pathname.startsWith("/dashboard/settings");
 
   return (
-    <header className="contents lg:flex lg:flex-wrap lg:items-center lg:gap-3 lg:px-8 lg:pt-7">
+    <header
+      className={`contents lg:flex lg:flex-wrap lg:items-center lg:gap-3 lg:px-8 ${
+        pinned ? "lg:sticky lg:top-0 lg:z-30 lg:border-b lg:border-line/10 lg:bg-paper/90 lg:py-4 lg:backdrop-blur-md" : "lg:pt-7"
+      }`}
+    >
       <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-line/10 bg-paper/90 px-4 py-2.5 backdrop-blur-md sm:px-8 lg:contents">
         <button
           ref={(el) => {
@@ -64,10 +72,10 @@ export default function Header({
       {(needsDiscord || action) && (
         <div
           data-tour="upload"
-          className="flex flex-wrap items-start gap-3 px-4 pt-4 sm:px-8 lg:order-2 lg:flex-nowrap lg:justify-end lg:p-0 [&>*]:flex-1 [&>*]:whitespace-nowrap sm:[&>*]:flex-none"
+          className={`${pinned && !needsDiscord ? "hidden lg:flex" : "flex"} flex-wrap items-start gap-3 px-4 pt-4 sm:px-8 lg:order-2 lg:flex-nowrap lg:justify-end lg:p-0 [&>*]:flex-1 [&>*]:whitespace-nowrap sm:[&>*]:flex-none`}
         >
           {needsDiscord && <DiscordButton {...discord} />}
-          {action}
+          {pinned ? <div className="hidden gap-3 lg:flex">{action}</div> : action}
         </div>
       )}
     </header>

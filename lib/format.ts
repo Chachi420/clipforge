@@ -5,6 +5,9 @@ export function formatCompact(n: number): string {
   return `${n}`;
 }
 
+/** The same without a pointless ".0": 100K, 1.5M. */
+export const formatTight = (n: number) => formatCompact(n).replace(/\.0([KMB])$/, "$1");
+
 const dollars = (n: number, cents: 0 | 2) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
 
