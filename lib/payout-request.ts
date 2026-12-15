@@ -39,10 +39,13 @@ export interface Owed {
   /** Campaigns still under their total-views minimum: the views that count so
    *  far, and what they will add to the balance. Never part of `total`. */
   held: { campaignId: string; views: number; need: number; amount: number }[];
+  /** Clip id → the views its pay is worked out from. A stopped campaign's clips
+   *  keep being scanned, so a clip can show more views than count. */
+  counted: Record<string, number>;
 }
 
 export function computeRequest(clips: OwedClip[], terms: Map<string, CampaignTerms>): Owed {
-  const owed: Owed = { total: 0, lines: [], clips: [], held: [] };
+  const owed: Owed = { total: 0, lines: [], clips: [], held: [], counted: Object.fromEntries(clips.map((c) => [c.id, c.now])) };
   for (const [campaignId, t] of terms) {
     const posts = clips.filter((c) => c.campaignId === campaignId && c.now >= t.minViewsPerPost);
     const counted = posts.reduce((sum, c) => sum + c.now, 0);

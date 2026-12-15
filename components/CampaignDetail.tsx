@@ -4,13 +4,14 @@ import { useState, type ReactNode } from "react";
 import { ArrowLeft, Check, Link2, Upload } from "lucide-react";
 import Header from "@/components/Header";
 import UploadClipDialog from "@/components/UploadClipDialog";
+import { useCopy } from "@/components/CopyButton";
 import { Button } from "@/components/ui";
 import WarmLink from "@/components/WarmLink";
 import { call } from "@/lib/action-result";
 import type { CampaignPhase } from "@/lib/campaign-brief";
 import type { EligibilityCheck } from "@/lib/campaign-eligibility";
 import { joinCampaign } from "@/lib/eligibility";
-import { formatTight } from "@/lib/format";
+import { formatShort, formatTight } from "@/lib/format";
 
 const DOT: Record<CampaignPhase, string> = {
   active: "bg-status-success",
@@ -27,28 +28,26 @@ function statusText(phase: CampaignPhase, joined: boolean, blocked: boolean): st
   return joined ? `${word}, you’re in` : word;
 }
 
+const needsFollowers = (check: EligibilityCheck | null) => check?.missing?.metric === "followers";
+
 /** "You need 5K followers to join. Your biggest verified account has 2.1K." */
-function Blocked({ check: { missing, reason } }: { check: EligibilityCheck }) {
-  const followers = missing?.metric === "followers";
+function Blocked({ check }: { check: EligibilityCheck }) {
+  const { missing, reason } = check;
+  const followers = needsFollowers(check);
   return (
     <p role="status" className="rounded-card border border-status-warning/25 bg-status-warning/10 px-4 py-3 text-sm text-ink">
       {missing
         ? `You need ${formatTight(missing.need)} ${followers ? "followers" : "average views"} to join. ${
             followers ? "Your biggest verified account has" : "Your approved clips average"
-          } ${formatTight(missing.have)}.`
-        : (reason ?? "You don’t meet this campaign’s requirements.")}{" "}
-      {followers && (
-        <WarmLink href="/dashboard/accounts" className="font-semibold underline underline-offset-2">
-          Verify an account
-        </WarmLink>
-      )}
+          } ${formatShort(missing.have)}.`
+        : (reason ?? "You don’t meet this campaign’s requirements.")}
     </p>
   );
 }
 
 /**
  * The campaign page's frame: title, status, and the one button that matters
- * (Join, then Upload clips), always in reach. The server renders everything
+ * (Join or what Join still needs, then Upload clips), always in reach. The server renders everything
  * else, so a visitor who hasn't joined is never sent what is locked.
  */
 export default function CampaignDetail({
@@ -70,7 +69,7 @@ export default function CampaignDetail({
   const [showUpload, setShowUpload] = useState(openUpload && joined && open);
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
-  const [copied, setCopied] = useState<boolean | null>(null);
+  const { state: copied, copy } = useCopy();
 
   function closeUpload() {
     setShowUpload(false);
@@ -91,28 +90,33 @@ export default function CampaignDetail({
     }
   }
 
-  async function copyLink() {
-    const url = window.location.origin + window.location.pathname;
-    setCopied(await navigator.clipboard.writeText(url).then(() => true, () => false));
-    window.setTimeout(() => setCopied(null), 2000);
-  }
-
   // One per place it shows: in the header on computers, pinned to the bottom on phones.
   const mainButton = (className = "") =>
     joined ? (
       <Button className={`inline-flex items-center justify-center gap-2 ${className}`} onClick={() => setShowUpload(true)} disabled={!open}>
         <Upload size={15} aria-hidden /> Upload clips
       </Button>
+    ) : open && needsFollowers(eligibility) ? (
+      <WarmLink href="/dashboard/accounts" className={`glass-btn-primary inline-flex min-h-[44px] items-center justify-center px-5 py-2.5 text-sm font-semibold ${className}`}>
+        Verify an account
+      </WarmLink>
     ) : open ? (
       <Button className={className} onClick={handleJoin} disabled={joining || blocked}>
         {joining ? "Joining…" : "Join campaign"}
       </Button>
     ) : null;
   const copyButton = (
-    <Button variant="outline" className="inline-flex items-center justify-center gap-2" onClick={copyLink}>
-      {copied ? <Check size={15} aria-hidden /> : <Link2 size={15} aria-hidden />}
-      <span aria-live="polite">{copied === null ? "Copy link" : copied ? "Copied" : "Couldn’t copy"}</span>
+    <Button variant="outline" className="inline-flex items-center justify-center gap-2" onClick={() => copy(window.location.origin + window.location.pathname)}>
+      {copied === "copied" ? <Check size={15} aria-hidden /> : <Link2 size={15} aria-hidden />}
+      <span aria-live="polite">{copied === "idle" ? "Copy link" : copied === "copied" ? "Copied" : "Couldn’t copy"}</span>
     </Button>
+  );
+
+  // Beside the button that failed: under the pinned header, or in the phone bar.
+  const joinFailed = joinError && (
+    <p role="alert" className="rounded-card border border-status-error/25 bg-status-error/10 px-4 py-3 text-sm text-status-error">
+      {joinError}
+    </p>
   );
 
   return (
@@ -141,15 +145,11 @@ export default function CampaignDetail({
           <span className="lg:hidden">{copyButton}</span>
         </div>
         {blocked && !joined && <Blocked check={eligibility} />}
-        {joinError && (
-          <p role="alert" className="rounded-card border border-status-error/25 bg-status-error/10 px-4 py-3 text-sm text-status-error">
-            {joinError}
-          </p>
-        )}
-        {phase === "paused" && (
+        {joinFailed && <div className="sticky top-28 z-20 hidden rounded-card bg-paper lg:block">{joinFailed}</div>}
+        {!open && phase !== "ended" && (
           <p role="status" className="rounded-card border border-status-warning/25 bg-status-warning/10 px-4 py-3 text-sm text-ink-soft">
-            <strong className="text-ink">Paused. Not taking clips right now.</strong>
-            {joined && " Your clips stay here. You can upload again if the brand restarts it."}
+            <strong className="text-ink">{phase === "paused" ? "Paused" : "Private"}. Not taking clips right now.</strong>
+            {joined && " Your clips stay here, but views since it stopped don’t count unless the brand restarts it."}
           </p>
         )}
         {phase === "ended" && joined && (
@@ -160,8 +160,9 @@ export default function CampaignDetail({
         {children}
       </div>
       {open && (
-        <div className="sticky bottom-0 z-20 flex border-t border-line/10 bg-paper px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-8 lg:hidden">
-          {mainButton("flex-1")}
+        <div className="sticky bottom-0 z-20 space-y-3 border-t border-line/10 bg-paper px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-8 lg:hidden">
+          {joinFailed}
+          {mainButton("w-full")}
         </div>
       )}
       {showUpload && <UploadClipDialog campaignId={id} campaignName={name} onClose={closeUpload} />}

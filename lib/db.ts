@@ -6,7 +6,7 @@ import { parseResourceLinks } from "./resource-links";
 import { payoutMethodsOf } from "./campaign-payout-methods";
 import { inPayoutOrder } from "./payout-methods";
 import { withApprovedPages } from "./approved-accounts";
-import { bestVerifiedFollowers, isHiddenFrom } from "./campaign-visibility";
+import { bestVerifiedFollowers, isHiddenFrom, readBestFollowers } from "./campaign-visibility";
 import * as mock from "./mock";
 import type {
   AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, Payout,
@@ -186,14 +186,10 @@ export async function getCampaign(slug: string, userId?: string, includePending 
   const joined = members ? new Set<string>((members.data ?? []).map((r: any) => r.campaign_id)) : undefined;
   const campaign = toCampaign(data, joined);
   // Brand/admin previews (includePending) see everything; clippers get the follower rule.
-  if (
-    userId &&
-    !includePending &&
-    campaign.visibilityMinFollowers &&
-    !campaign.isJoined &&
-    isHiddenFrom(campaign.visibilityMinFollowers, await bestVerifiedFollowers(supabase, userId), false)
-  ) {
-    return null;
+  if (userId && !includePending && campaign.visibilityMinFollowers && !campaign.isJoined) {
+    const followers = await readBestFollowers(supabase, userId);
+    if (followers === null) throw new Error(`[db] getCampaign failed: ${slug}: follower count`);
+    if (isHiddenFrom(campaign.visibilityMinFollowers, followers, false)) return null;
   }
   return campaign;
 }

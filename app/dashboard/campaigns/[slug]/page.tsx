@@ -10,7 +10,6 @@ import { phaseOf } from "@/lib/campaign-brief";
 import { checkEligibility } from "@/lib/campaign-eligibility";
 import { getOwed } from "@/lib/clipper-money";
 import { getCampaign, isLive, readBounties, readUserClips, readUserPayouts } from "@/lib/db";
-import { allCampaignLinks } from "@/lib/resource-links";
 import { createClient } from "@/lib/supabase/server";
 import { PLATFORM_LABELS, type Campaign } from "@/lib/types";
 
@@ -57,7 +56,7 @@ export default async function CampaignRoute({
       {/* Phones read brief, files, clips, payouts; the side column dissolves to allow it. */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start lg:gap-5">
         <div className={`min-w-0 space-y-4 lg:space-y-5 ${hasHistory ? "lg:col-span-2" : "lg:col-span-3"}`}>
-          {joined ? <CampaignBrief campaign={campaign} /> : <LockedBrief files={allCampaignLinks(campaign).length} />}
+          {joined ? <CampaignBrief campaign={campaign} /> : <LockedBrief campaign={campaign} />}
           <CampaignBounties bounties={bounties} />
         </div>
         {hasHistory && (

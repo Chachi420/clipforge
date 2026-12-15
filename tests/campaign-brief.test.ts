@@ -1,7 +1,7 @@
 /** The campaign page's one list of what to make, from the campaign's own fields. */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { briefRows, clipNotes, phaseOf, rulesOf } from "../lib/campaign-brief.ts";
+import { briefRows, clipNotes, joinRows, phaseOf, rulesOf } from "../lib/campaign-brief.ts";
 import type { Campaign } from "../lib/types.ts";
 
 const base = {
@@ -64,32 +64,57 @@ describe("rulesOf", () => {
     const text = `Intro ${"x".repeat(300)}\n\nMore`;
     assert.deepEqual(rulesOf(text), { text });
   });
+  it("leaves many long lines as text, so they can be cut short", () => {
+    const text = Array(8).fill("y".repeat(150)).join("\n");
+    assert.deepEqual(rulesOf(text), { text });
+  });
   it("leaves a single rule, a heading with points, and indented points alone", () => {
     for (const text of ["Be kind", "Do:\nTag us", "Tag us\n  on every post"]) assert.deepEqual(rulesOf(text), { text });
   });
   it("is null when there are none", () => assert.equal(rulesOf("  \n"), null));
 });
 
+describe("joinRows", () => {
+  it("tells a visitor where to post, who can join and how it pays, and nothing that is locked", () => {
+    const rows = joinRows({ ...base, requiredHashtags: ["kick"], requiredTags: ["brand"], rules: "secret" } as Campaign);
+    assert.deepEqual(rows.map((r) => r.label), ["Post on", "Who can join", "Paid by", "Our fee"]);
+  });
+});
+
 describe("clipNotes", () => {
-  const c = { minViewsPerPost: 1_000, status: "active", daysLeft: 5 } as const;
-  const clips = [
-    { id: "small", trackingStatus: "tracking", views: 860 },
-    { id: "big", trackingStatus: "tracking", views: 48_200 },
-    { id: "waiting", trackingStatus: "pending_review", views: 0 },
-  ] as const;
-  const held = { campaignId: "A", views: 48_200, need: 100_000, amount: 15.42 };
+  const c = { id: "A", minViewsPerPost: 1_000, status: "active", daysLeft: 5 } as const;
+  const clip = (id: string, views: number, over = {}) => ({ id, trackingStatus: "tracking" as const, views, payout: 0, ...over });
+  const small = clip("small", 860), big = clip("big", 48_200), paid = clip("paid", 120_000, { payout: 38.4 });
+  const clips = [small, big, clip("waiting", 0, { trackingStatus: "pending_review" })];
+  const held = [{ campaignId: "A", views: 48_200, need: 100_000, amount: 15.42 }];
+  const none = { held: [], counted: {} };
 
   it("explains a $0.00 on approved clips only", () => {
-    assert.deepEqual(clipNotes(c, clips, held), {
+    assert.deepEqual(clipNotes(c, clips, { held, counted: {} }), {
       small: "Under 1,000 views, so it doesn’t count yet",
       big: "Counts once you reach 100K views in total",
     });
-    assert.deepEqual(Object.keys(clipNotes(c, clips, undefined)), ["small"]);
+    assert.deepEqual(Object.keys(clipNotes(c, clips, none)), ["small"]);
+    assert.deepEqual(Object.keys(clipNotes(c, clips, null)), ["small"]);
   });
-  it("promises nothing once the campaign has ended", () => {
-    assert.deepEqual(clipNotes({ ...c, daysLeft: 0 }, clips, held), {
-      small: "Under 1,000 views, so it didn’t count",
-      big: "The campaign needed 100K views in total",
-    });
+  it("promises nothing once the campaign has ended or is paused", () => {
+    const stopped = "Under 1,000 views when the campaign stopped, so it doesn’t count";
+    assert.deepEqual(clipNotes({ ...c, daysLeft: 0 }, clips, { held, counted: {} }), { small: stopped, big: "The campaign needed 100K views in total" });
+    assert.deepEqual(clipNotes({ ...c, status: "paused" }, clips, { held, counted: {} }), { small: stopped, big: "The campaign needs 100K views in total" });
+  });
+  it("never says a clip that was paid doesn't count", () => {
+    assert.deepEqual(clipNotes(c, [paid], { held, counted: {} }), { paid: "New views count once you reach 100K views in total" });
+    assert.deepEqual(clipNotes({ ...c, minViewsPerPost: 500_000 }, [paid], none), {});
+  });
+  it("goes by the views that count, not the newest reading", () => {
+    const ended = { ...c, daysLeft: 0 };
+    assert.match(clipNotes(ended, [clip("x", 5_000)], { held: [], counted: { x: 900 } }).x, /^Under 1,000 views when/);
+    assert.equal(clipNotes(ended, [clip("x", 60_000)], { held: [], counted: { x: 42_800 } }).x, "Only the 42.8K views from before the campaign stopped count");
+    // A failed scan stores 0; pay keeps the last real reading.
+    assert.deepEqual(clipNotes(c, [clip("x", 0)], { held: [], counted: { x: 5_000 } }), {});
+  });
+  it("gives the reason for a flag or a refusal", () => {
+    const notes = clipNotes(c, [clip("f", 9, { trackingStatus: "flagged", reviewNote: "Bought views" }), clip("n", 9, { trackingStatus: "not_tracking", reviewNote: "Wrong song" })], none);
+    assert.deepEqual(notes, { f: "Not counted for pay. Bought views", n: "Wrong song" });
   });
 });

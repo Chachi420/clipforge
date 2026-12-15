@@ -47,13 +47,13 @@ const earnedText = (c: Clip) => (c.earned == null ? "—" : formatMoneyExact(c.e
 /** With fewer clips than this, search and filters are only in the way. */
 const FILTERS_FROM = 6;
 
-/** `notes` (clip id → why it earned nothing yet) is for a single campaign's
- *  page: rows that explain themselves, and filters only once they help. */
+/** `notes` (clip id → what to know about its pay) is for a single campaign's
+ *  page: newest first, rows that explain themselves, and filters only once they help. */
 export function ClipTable({ clips, initialOpenId = null, notes }: { clips: Clip[]; initialOpenId?: string | null; notes?: Record<string, string> }) {
   const [query, setQuery] = useState("");
   const [platforms, setPlatforms] = useState<Platform[]>([]);
   const [statuses, setStatuses] = useState<TrackingStatus[]>([]);
-  const [sort, setSort] = useState<SortKey>("views");
+  const [sort, setSort] = useState<SortKey>(notes ? "newest" : "views");
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
 
@@ -278,11 +278,11 @@ function CampaignClipRows({ clips, notes, onOpen }: { clips: Clip[]; notes: Reco
                 <button type="button" onClick={() => onOpen(c.id)} className="block text-base font-semibold text-ink underline-offset-4 hover:underline">
                   {name(c)}
                 </button>
-                <span className="text-ink-faint">{when(c)}{notes[c.id] && `. ${notes[c.id]}`}</span>
+                <span className="break-words text-ink-faint">{when(c)}{notes[c.id] && `. ${notes[c.id]}`}</span>
               </th>
               <td className="py-3 pr-4"><StatusBadge status={c.trackingStatus} /></td>
               <td className="tnum py-3 text-right text-ink">{views(c)}</td>
-              <td className="tnum py-3 pl-4 text-right text-ink-soft">{formatCompact(c.likes)}</td>
+              <td className="tnum py-3 pl-4 text-right text-ink-soft">{c.trackingStatus === "pending_review" ? "—" : formatCompact(c.likes)}</td>
               <td className="tnum py-3 pl-4 text-right text-base font-semibold text-ink">{earnedText(c)}</td>
             </tr>
           ))}
@@ -303,7 +303,7 @@ function CampaignClipRows({ clips, notes, onOpen }: { clips: Clip[]; notes: Reco
               <span className="tnum block">
                 {c.trackingStatus === "pending_review" ? "Not counted yet" : `${formatCompact(c.views)} views, ${formatCompact(c.likes)} likes`}
               </span>
-              {notes[c.id] && <span className="block">{notes[c.id]}</span>}
+              {notes[c.id] && <span className="block break-words">{notes[c.id]}</span>}
             </button>
           </li>
         ))}

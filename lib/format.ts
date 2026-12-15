@@ -8,6 +8,13 @@ export function formatCompact(n: number): string {
 /** The same without a pointless ".0": 100K, 1.5M. */
 export const formatTight = (n: number) => formatCompact(n).replace(/\.0([KMB])$/, "$1");
 
+/** For a count beside the target it hasn't reached: rounds down, so 99,960 of
+ *  100K never reads "100K of 100K". */
+export function formatShort(n: number): string {
+  const step = n >= 1_000_000 ? 100_000 : n >= 1_000 ? 100 : 1;
+  return formatTight(Math.floor(n / step) * step);
+}
+
 const dollars = (n: number, cents: 0 | 2) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
 

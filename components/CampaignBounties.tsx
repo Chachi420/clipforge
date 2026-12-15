@@ -48,7 +48,7 @@ export default function CampaignBounties({ bounties }: { bounties: Bounty[] | nu
             )}
             {b.budgetCap ? (
               <div className="mt-2">
-                <ProgressBar pct={b.budgetUsedPct} />
+                <ProgressBar pct={b.budgetUsedPct} label={`Budget used: ${b.name}`} />
                 <div className="tnum mt-1">{b.budgetUsedPct}% of budget used</div>
               </div>
             ) : null}

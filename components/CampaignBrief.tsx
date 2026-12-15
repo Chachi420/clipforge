@@ -3,7 +3,7 @@ import { ResourceList } from "@/components/CampaignResources";
 import CopyButton from "@/components/CopyButton";
 import ExpandableText from "@/components/ExpandableText";
 import { Card } from "@/components/ui";
-import { briefRows, phaseOf, rulesOf } from "@/lib/campaign-brief";
+import { briefRows, joinRows, phaseOf, rulesOf, type BriefRow } from "@/lib/campaign-brief";
 import { formatCompact, formatMoney, formatTight } from "@/lib/format";
 import { allCampaignLinks } from "@/lib/resource-links";
 import type { Campaign } from "@/lib/types";
@@ -47,6 +47,22 @@ export function CampaignFacts({ campaign: c }: { campaign: Campaign }) {
   );
 }
 
+function Rows({ rows }: { rows: BriefRow[] }) {
+  return (
+    <dl className="mt-2 divide-y divide-line/10">
+      {rows.map((r) => (
+        <div key={r.label} className="flex items-baseline gap-4 py-3">
+          <dt className="w-24 shrink-0 text-sm text-ink-soft sm:w-36 sm:text-base">{r.label}</dt>
+          <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 text-base font-medium text-ink">
+            <span className="min-w-0 break-words">{r.value}</span>
+            {r.copy && <CopyButton text={r.value} label={r.copy} />}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** What to make, then the rules. */
 export function CampaignBrief({ campaign }: { campaign: Campaign }) {
   const rules = rulesOf(campaign.rules);
@@ -54,17 +70,7 @@ export function CampaignBrief({ campaign }: { campaign: Campaign }) {
     <>
       <Card className="p-5 sm:p-6">
         <h2 className="display text-xl">What to make</h2>
-        <dl className="mt-2 divide-y divide-line/10">
-          {briefRows(campaign).map((r) => (
-            <div key={r.label} className="flex items-baseline gap-4 py-3">
-              <dt className="w-24 shrink-0 text-sm text-ink-soft sm:w-36 sm:text-base">{r.label}</dt>
-              <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 text-base font-medium text-ink">
-                <span className="min-w-0 break-words">{r.value}</span>
-                {r.copy && <CopyButton text={r.value} label={r.copy} />}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <Rows rows={briefRows(campaign)} />
       </Card>
       {rules && (
         <Card className="p-5 sm:p-6">
@@ -86,19 +92,35 @@ export function CampaignBrief({ campaign }: { campaign: Campaign }) {
   );
 }
 
-/** In place of the brief until they join. */
-export function LockedBrief({ files }: { files: number }) {
+/** In place of the brief until they join: what decides whether to, then the lock. */
+export function LockedBrief({ campaign }: { campaign: Campaign }) {
+  const phase = phaseOf(campaign);
+  const files = allCampaignLinks(campaign).length;
   return (
-    <section className="flex items-start gap-3.5 rounded-card border border-dashed border-line/25 p-5 sm:p-6">
-      <Lock size={20} className="mt-0.5 shrink-0 text-ink-soft" aria-hidden />
-      <div>
-        <h2 className="font-semibold text-ink">The brief, rules and brand files open when you join</h2>
-        <p className="mt-1 text-sm text-ink-soft">
-          {files > 0 && `${files} brand file${files === 1 ? " is" : "s are"} waiting. `}
-          Joining is free, and you can read everything before you post.
-        </p>
-      </div>
-    </section>
+    <>
+      <Card className="p-5 sm:p-6">
+        <h2 className="display text-xl">Before you join</h2>
+        <Rows rows={joinRows(campaign)} />
+      </Card>
+      <section className="flex items-start gap-3.5 rounded-card border border-dashed border-line/25 p-5 sm:p-6">
+        <Lock size={20} className="mt-0.5 shrink-0 text-ink-soft" aria-hidden />
+        <div>
+          <h2 className="font-semibold text-ink">
+            {phase === "ended" ? "This campaign has ended, so you can’t join" : "The brief, rules and brand files open when you join"}
+          </h2>
+          <p className="mt-1 text-sm text-ink-soft">
+            {phase === "ended" && "The brief, rules and brand files are only open to clippers who joined."}
+            {phase === "active" && (
+              <>
+                {files > 0 && `${files} brand file${files === 1 ? " is" : "s are"} waiting. `}
+                Joining is free, and you can read everything before you post.
+              </>
+            )}
+            {phase !== "ended" && phase !== "active" && "It isn’t taking new clippers right now."}
+          </p>
+        </div>
+      </section>
+    </>
   );
 }
 

@@ -52,7 +52,7 @@ describe("computeRequest", () => {
 
   it("owes nothing once everything is paid, even if views dropped since", () => {
     const out = computeRequest([clip("1", { now: 90_000, prev: 100_000, paidViews: 100_000 })], new Map([["A", terms()]]));
-    assert.deepEqual(out, { total: 0, lines: [], clips: [], held: [] });
+    assert.deepEqual(out, { total: 0, lines: [], clips: [], held: [], counted: { "1": 90_000 } });
   });
 
   it("leaves a clip under the per-post minimum unpaid, to be paid once it qualifies", () => {

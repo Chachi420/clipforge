@@ -1,5 +1,6 @@
 /** What a campaign asks for, as the plain lines its page shows. Pure. */
 import { formatPayoutMethods } from "./campaign-payout-methods.ts";
+import { reviewReason } from "./clip-status.ts";
 import { PROMO_FORMATS } from "./content-options.ts";
 import { takeRateOf } from "./payout-math.ts";
 import { formatTight } from "./format.ts";
@@ -56,7 +57,7 @@ export function briefRows(c: Campaign): BriefRow[] {
     { label: "How many", value: `At least ${clips} clip${clips === 1 ? "" : "s"}` },
     { label: "Accounts", value: c.accountLimit ? `Up to ${c.accountLimit}` : "" },
     { label: "Upload by", value: "24 hours after you post" },
-    { label: "Approval", value: c.requiresPreapproval ? "The brand reviews each clip before it goes live" : "" },
+    { label: "Approval", value: c.requiresPreapproval ? "The brand wants to see clips before you post. Ask support how to send yours" : "" },
     { label: "Who can join", value: whoCanJoin(c) },
     { label: "Paid by", value: formatPayoutMethods(c.payoutMethods) },
     { label: "Our fee", value: fee ? `${Number(fee.toFixed(2))}% of what you earn` : "None" },
@@ -64,30 +65,52 @@ export function briefRows(c: Campaign): BriefRow[] {
   return rows.filter((r) => r.value);
 }
 
+const BEFORE_JOINING = ["Post on", "Who can join", "Paid by", "Our fee"];
+
+/** What someone needs to decide whether to join; the rest opens after joining. */
+export const joinRows = (c: Campaign): BriefRow[] => briefRows(c).filter((r) => BEFORE_JOINING.includes(r.label));
+
 const BULLET = /^(?:[-*•]|\d{1,2}[.)])\s+/;
 const MAX_RULE = 160;
 const MAX_LISTED = 12;
+/** Longer than this is cut short with "Read all rules", which needs plain text. */
+const MAX_LIST_CHARS = 800;
 
 /** Short one-line rules become a list; anything else stays as the brand wrote it. */
 export function rulesOf(raw: string | null | undefined): { list: string[] } | { text: string } | null {
   const text = raw?.trim();
   if (!text) return null;
   const lines = text.split("\n").map((l) => l.trimEnd()).filter(Boolean);
-  const plain = lines.length > 1 && lines.length <= MAX_LISTED && lines.every((l) => l.length <= MAX_RULE && !/^\s|:$/.test(l));
+  const plain = text.length <= MAX_LIST_CHARS && lines.length > 1 && lines.length <= MAX_LISTED && lines.every((l) => l.length <= MAX_RULE && !/^\s|:$/.test(l));
   return plain ? { list: lines.map((l) => l.replace(BULLET, "")) } : { text };
 }
 
-/** Why an approved clip has earned nothing, by clip id. */
+/** What a clipper should know about a clip's pay, by clip id: why it earned
+ *  nothing, why it was turned down, or which of its views count. */
 export function clipNotes(
-  c: Pick<Campaign, "minViewsPerPost" | "status" | "daysLeft">,
-  clips: readonly Pick<Clip, "id" | "trackingStatus" | "views">[],
-  held: Owed["held"][number] | undefined
+  c: Pick<Campaign, "id" | "minViewsPerPost" | "status" | "daysLeft">,
+  clips: readonly Pick<Clip, "id" | "trackingStatus" | "views" | "payout" | "reviewNote">[],
+  owed: Pick<Owed, "held" | "counted"> | null
 ): Record<string, string> {
-  const over = phaseOf(c) === "ended";
-  const noteFor = (clip: { views: number }) => {
-    if (clip.views < c.minViewsPerPost) return `Under ${count(c.minViewsPerPost)} views, so it ${over ? "didn’t count" : "doesn’t count yet"}`;
-    if (held) return over ? `The campaign needed ${formatTight(held.need)} views in total` : `Counts once you reach ${formatTight(held.need)} views in total`;
+  const phase = phaseOf(c);
+  const held = owed?.held.find((h) => h.campaignId === c.id);
+
+  const noteFor = (clip: (typeof clips)[number]): string => {
+    const reason = reviewReason(clip.trackingStatus, clip.reviewNote);
+    if (reason) return clip.trackingStatus === "flagged" ? `Not counted for pay. ${reason.body}` : reason.body;
+    if (clip.trackingStatus !== "tracking") return "";
+    const views = owed?.counted[clip.id] ?? clip.views;
+    const paid = clip.payout > 0;
+    if (!paid && views < c.minViewsPerPost) {
+      const under = `Under ${count(c.minViewsPerPost)} views`;
+      return phase === "active" ? `${under}, so it doesn’t count yet` : `${under} when the campaign stopped, so it doesn’t count`;
+    }
+    if (held && phase === "active") return `${paid ? "New views count" : "Counts"} once you reach ${formatTight(held.need)} views in total`;
+    if (held && !paid) return `The campaign ${phase === "ended" ? "needed" : "needs"} ${formatTight(held.need)} views in total`;
+    if (phase !== "active" && formatTight(views) !== formatTight(clip.views)) {
+      return `Only the ${formatTight(views)} views from before the campaign stopped count`;
+    }
     return "";
   };
-  return Object.fromEntries(clips.filter((x) => x.trackingStatus === "tracking").map((x) => [x.id, noteFor(x)]).filter(([, n]) => n));
+  return Object.fromEntries(clips.map((x) => [x.id, noteFor(x)]).filter(([, note]) => note));
 }

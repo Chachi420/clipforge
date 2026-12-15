@@ -3,7 +3,7 @@
  * take the user id from their caller, so they must not be exported from a
  * "use server" file, where every export is a public endpoint.
  */
-import { bestVerifiedFollowers, isHiddenFrom } from "./campaign-visibility";
+import { isHiddenFrom, readBestFollowers } from "./campaign-visibility";
 import type { EligibilityType } from "./types";
 
 type Db = { from: (table: string) => any };
@@ -25,7 +25,7 @@ export interface EligibilityCheck {
 /**
  * Whether a clipper meets a campaign's join requirements. Throws when
  * something it depends on couldn't be read, so a failed lookup never reads as
- * "you don't qualify". (Follower counts fail closed: see bestVerifiedFollowers.)
+ * "you don't qualify".
  */
 export async function checkEligibility(
   db: Db,
@@ -58,7 +58,8 @@ export async function checkEligibility(
   // only when the follower rule or a followers-type check needs it.
   const visibilityMin = ((campaign as any).visibility_min_followers ?? null) as number | null;
   const bestFollowers =
-    visibilityMin || type === "followers" ? await bestVerifiedFollowers(db, userId) : 0;
+    visibilityMin || type === "followers" ? await readBestFollowers(db, userId) : 0;
+  if (bestFollowers === null) return unreadable("followers", { message: "see [visibility] above" });
 
   // A campaign hidden from this clipper by the follower rule can't be joined by link either.
   if (visibilityMin && isHiddenFrom(visibilityMin, bestFollowers, false)) {

@@ -12,7 +12,7 @@ import type { Owed } from "./payout-request";
 import { createServiceClient } from "./supabase/service";
 import { PAYOUT_METHOD_LABELS, type SavedPayoutMethod } from "./types";
 
-const NOTHING_OWED: Owed = { total: 0, lines: [], clips: [], held: [] };
+const NOTHING_OWED: Owed = { total: 0, lines: [], clips: [], held: [], counted: {} };
 
 /** What the signed-in clipper can request now; null when it can't be worked
  *  out. Takes no user id on purpose: the read uses the service role. */

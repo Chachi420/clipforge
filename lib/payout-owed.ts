@@ -25,7 +25,7 @@ function check<T>(what: string, res: { data: T | null; error: { message: string 
 
 type Db = { from: (table: string) => any; rpc: (name: string, args: object) => any };
 
-const NOTHING: Owed = { total: 0, lines: [], clips: [], held: [] };
+const NOTHING: Owed = { total: 0, lines: [], clips: [], held: [], counted: {} };
 
 /** Tracking clips matching one column, each priced for its own clipper. */
 async function priceClips(db: Db, column: "user_id" | "campaign_id", value: string): Promise<Map<string, Owed>> {

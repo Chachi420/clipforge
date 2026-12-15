@@ -6,7 +6,7 @@ import { clipNotes } from "@/lib/campaign-brief";
 import { withEarned } from "@/lib/payout-request";
 import type { Campaign, Clip } from "@/lib/types";
 
-/** `campaign`: the page is about this one, so each row says why it earned nothing. */
+/** `campaign`: the page is about this one, so each row explains its pay. */
 type Props = { clips: Clip[]; openId?: string | null; campaign?: Campaign };
 
 /** Shown instead of an empty table when the clips couldn't be read. */
@@ -16,8 +16,7 @@ export function ClipsUnavailable() {
 
 async function Priced({ clips, openId, campaign }: Props) {
   const owed = await getOwed();
-  const held = owed?.held.find((h) => h.campaignId === campaign?.id);
-  return <ClipTable clips={withEarned(clips, owed)} initialOpenId={openId} notes={campaign && clipNotes(campaign, clips, held)} />;
+  return <ClipTable clips={withEarned(clips, owed)} initialOpenId={openId} notes={campaign && clipNotes(campaign, clips, owed)} />;
 }
 
 /** The clip table with what each clip earned. Pricing reads the view history,
