@@ -143,7 +143,7 @@ const FACTS: Fact[] = [
   {
     name: "only YouTube views come from an official API (Instagram/TikTok are read from public posts)",
     evidence: () => {
-      assert.match(read("app/api/cron/scan-clips/route.ts"), /YouTube is the only platform with a free, keyed stats API/);
+      assert.match(read("lib/view-scan.ts"), /YouTube is the only platform with a free, keyed stats API/);
     },
     contradicts: (line) =>
       /platform APIs|official sources/i.test(line) ? "implies every platform's views come from an official API" : null,
@@ -151,7 +151,7 @@ const FACTS: Fact[] = [
   {
     name: "fraud checks are manual (no automatic spike or bot detection)",
     evidence: () => {
-      assert.doesNotMatch(read("app/api/cron/scan-clips/route.ts"), /spike|viewbot|anomal/i);
+      assert.doesNotMatch(read("lib/view-scan.ts"), /spike|viewbot|anomal/i);
     },
     contradicts: (line) =>
       /spike detection|viewbot detection|view spikes|sudden spikes|strip out bot|fraud detection/i.test(line)
