@@ -48,6 +48,16 @@ export async function discordApi<T = any>(
   }
 }
 
+/** Which Discord account a user's OAuth access token belongs to. Throws if Discord won't say. */
+export async function getTokenUserId(accessToken: string): Promise<string> {
+  const res = await fetch(`${API}/users/@me`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) throw new DiscordApiError(res.status, `Discord GET /users/@me → ${res.status}`);
+  return String((await res.json()).id ?? "");
+}
+
 // ── Messages ──────────────────────────────────────────────────
 
 export type MessagePayload = {

@@ -86,8 +86,6 @@ export default function FaqPage() {
       <MarketingNav
         ctaHref="/brand/request"
         ctaLabel="Start a campaign"
-        signInHref="/login"
-        signInLabel="Sign in"
       />
 
       <main className="mx-auto max-w-3xl px-6 py-12 md:py-20">

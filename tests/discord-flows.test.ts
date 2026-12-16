@@ -225,3 +225,60 @@ describe("/submit", () => {
     assert.match(reply.content, /separated by commas/);
   });
 });
+
+describe("someone whose Discord isn't connected", () => {
+  for (const name of ["clips", "earnings", "link"]) {
+    it(`/${name} gives one Start clipping button that starts the connect step`, async () => {
+      stub({ userIdForDiscord: async () => null });
+      const reply = await command(name);
+      assert.equal(buttons(reply).length, 1);
+      assert.equal(buttons(reply)[0].label, "Start clipping");
+      assert.match(buttons(reply)[0].url, /\/dashboard\/connect-discord\?start=1$/);
+      assert.doesNotMatch(text(reply), /Sign in (to Wondeed )?with Discord/);
+    });
+  }
+});
+
+describe("when we can't tell whether someone is connected", () => {
+  const down = async () => {
+    throw new Error("We couldn't reach Wondeed. Please try again in a minute.");
+  };
+
+  for (const name of ["clips", "link", "campaigns"]) {
+    it(`/${name} says so instead of telling them to connect`, async () => {
+      stub({ userIdForDiscord: down });
+      const reply = await command(name);
+      assert.match(text(reply), /couldn't reach Wondeed/);
+      assert.doesNotMatch(text(reply), /not connected/);
+    });
+  }
+
+  it("autocomplete answers with no choices instead of failing", async () => {
+    const query: any = new Proxy({}, { get: (_t, k) => (k === "then" ? undefined : () => query) });
+    stub({ userIdForDiscord: down, createServiceClient: () => query });
+    const plan = await planInteraction({ id: "1", type: 4, token: "t", member, data: { name: "submit", options: [{ name: "campaign", type: 3, value: "", focused: true }] } } as any);
+    assert.deepEqual(plan.immediate.data.choices, []);
+  });
+});
+
+describe("userIdForDiscord", () => {
+  const db = (result: { data: unknown; error: unknown }) => {
+    const q: any = { from: () => q, select: () => q, eq: () => q, maybeSingle: async () => result };
+    return () => q;
+  };
+  const lookup = async () => (await import("../lib/discord/link.ts")).userIdForDiscord("42");
+
+  it("finds the connected account, or null when there is none", async () => {
+    stub({ createServiceClient: db({ data: { id: "user-1" }, error: null }) });
+    assert.equal(await lookup(), "user-1");
+    stub({ createServiceClient: db({ data: null, error: null }) });
+    assert.equal(await lookup(), null);
+  });
+
+  it("throws when the read fails: that is not the same as not connected", async () => {
+    stub({ createServiceClient: db({ data: null, error: { message: "timeout" } }) });
+    await assert.rejects(lookup(), /couldn't reach Wondeed/);
+    stub({ createServiceClient: () => null });
+    await assert.rejects(lookup(), /couldn't reach Wondeed/);
+  });
+});

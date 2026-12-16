@@ -28,6 +28,16 @@ export const getSessionUser = cache(async () => {
   }
 });
 
+/**
+ * Who the session cookie says is signed in, without asking the Auth server
+ * (getUser() can clear the pending PKCE verifier of a dead session).
+ */
+export async function sessionUserIdFromCookie(): Promise<string | null> {
+  if (!configured()) return null;
+  const { data } = await createClient().auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
 export async function signOut() {
   const supabase = createClient();
   await supabase.auth.signOut();

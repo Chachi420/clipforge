@@ -28,6 +28,3 @@ export function siteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || "https://wondeed.com").replace(/\/+$/, "");
 }
 
-/** OAuth scopes requested when signing in / linking with Discord.
- *  guilds.join lets Wondeed add the clipper to the server automatically. */
-export const DISCORD_OAUTH_SCOPES = "identify email guilds.join";

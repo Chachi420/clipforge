@@ -9,8 +9,8 @@ import { MIN_PAYOUT_USD } from "@/lib/payout-math";
 const STEPS = [
   { title: "Pick a campaign", body: "You're already here. Open any card for the rate and the rules.", done: true },
   {
-    title: "Sign up with Discord",
-    body: "Continue with Discord creates your free clipper account and adds you to our server, where briefs drop and the team answers questions.",
+    title: "Sign up and connect Discord",
+    body: "Continue with Google to create your free clipper account, then connect Discord. That adds you to our server, where briefs drop and the team answers questions.",
     done: false,
   },
   {
@@ -21,9 +21,9 @@ const STEPS = [
 ];
 
 /**
- * Sign-up brief under the live campaigns. One primary action: Discord sign-up
- * both creates the clipper account and joins the server, so visitors aren't
- * asked to choose between the two. Discord alone stays as the quiet option.
+ * Sign-up brief under the live campaigns. One primary action: create the
+ * clipper account; Discord is connected right after sign-in. Joining the
+ * Discord alone stays as the quiet option.
  */
 export function SignupBrief() {
   return (

@@ -118,7 +118,8 @@ export const DOCS_ARTICLES: DocsArticle[] = [
         <ol className={ol}>
           <li>
             <strong className={strong}>Sign in with Google.</strong> Head to the login
-            page and sign in with your Google account. No fees, no application.
+            page and sign in with your Google account, then connect your Discord when we ask. You need
+            Discord connected before you can post clips. No fees, no application.
           </li>
           <li>
             <strong className={strong}>Join a campaign.</strong> Browse campaigns, check

@@ -34,6 +34,7 @@ import { MIN_PAYOUT_USD, payoutStep } from "../payout-math";
 import { summarizePayouts } from "../payout-history";
 import { maskIdentifier } from "../payout-methods";
 import { payoutHint } from "./payout-hint";
+import { connectPath } from "./connect-gate";
 import { call } from "../action-result";
 import { cleanHandle, ilikeExact } from "../handle";
 import { detectPlatform } from "../clip-platform";
@@ -96,16 +97,12 @@ function flatOptions(opts: Option[] | undefined): { sub: string | null; values: 
   return { sub: null, values };
 }
 
+// The same link for everyone. It carries no identity: the clipper proves their
+// Discord by authorizing it in their own browser on the connect screen.
 const notLinked = () =>
-  note(
-    "Your Discord isn't linked to a Wondeed account yet. Sign in to Wondeed with Discord (or link Discord in Settings if you signed up with Google), then come back.",
-    [
-      row(
-        linkButton("Sign in with Discord", site("/login")),
-        linkButton("Link in Settings", site("/dashboard/settings#discord"))
-      ),
-    ]
-  );
+  note("You're not connected to Wondeed yet. It takes 30 seconds, then you can start clipping.", [
+    row(linkButton("Start clipping", site(connectPath({ start: true })))),
+  ]);
 
 function errorText(e: unknown): string {
   const m = (e as Error)?.message || "Something went wrong.";
@@ -980,7 +977,12 @@ async function autocomplete(i: Interaction, du: DiscordUser) {
   const q = String(focused?.value ?? "").trim().toLowerCase();
   // "*" because visibility_min_followers (036) may not exist yet.
   let query = svc.from("campaigns").select("*").eq("status", "active").order("created_at", { ascending: false }).limit(100);
-  const userId = await userIdForDiscord(du.id);
+  let userId: string | null;
+  try {
+    userId = await userIdForDiscord(du.id);
+  } catch {
+    return []; // Autocomplete has nowhere to show an error.
+  }
   if (i.data?.name === "submit") {
     // Only campaigns the clipper has joined.
     if (!userId) return [];

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { dashboardPath } from "./lib/discord/connect-gate.ts";
 
 const hasSupabase = Boolean(
   process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -24,6 +25,7 @@ export async function middleware(request: NextRequest) {
   // Expose the pathname to server components (layouts can't read it directly).
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", pathname);
+  requestHeaders.set("x-search", request.nextUrl.search);
 
   // Every cookie change Supabase asks for (a token refresh, or clearing a dead
   // session). It is applied to the request the page sees AND to whichever
@@ -92,7 +94,7 @@ export async function middleware(request: NextRequest) {
       (pathname.startsWith("/brand") && pathname !== "/brand/login"))) {
     const login = new URL(pathname.startsWith("/brand") ? "/brand/login" : "/login", request.url);
     // Come back to the page they asked for (e.g. /dashboard/agents) after sign-in.
-    if (pathname.startsWith("/dashboard") && pathname !== "/dashboard") login.searchParams.set("next", pathname);
+    if (pathname.startsWith("/dashboard") && pathname !== "/dashboard") login.searchParams.set("next", pathname + request.nextUrl.search);
     return withCookies(NextResponse.redirect(login));
   }
   // Logged-in users hitting the clipper login page go to their home.
@@ -114,7 +116,7 @@ export async function middleware(request: NextRequest) {
     const isBrand = (profile as any)?.role === "brand";
     const dest = isBrand
       ? "/brand"
-      : next && next.startsWith("/dashboard") ? next : "/dashboard";
+      : dashboardPath(next);
     return withCookies(NextResponse.redirect(new URL(dest, request.url)));
   }
   return withCookies(NextResponse.next({ request: { headers: requestHeaders } }));

@@ -50,15 +50,11 @@ function NavLinks({ pathname }: { pathname: string }) {
 export default function MarketingNav({
   ctaHref,
   ctaLabel,
-  signInHref = "/login",
-  signInLabel = "Sign in",
   bookCallHref,
 }: {
   ctaHref?: string;
   ctaLabel?: string;
-  signInHref?: string;
-  signInLabel?: string;
-  /** When set, a "Book a call" link (new tab) replaces the sign-in link. */
+  /** When set, a "Book a call" link (new tab) replaces the Discord icon and the CTA. */
   bookCallHref?: string;
 }) {
   const pathname = usePathname();
@@ -85,7 +81,6 @@ export default function MarketingNav({
         <div className="flex items-center justify-self-end gap-2 lg:gap-3">
           <ThemeToggle />
           {!bookCallHref && (
-            <>
             <a
               href={DISCORD_INVITE_URL}
               target="_blank"
@@ -96,13 +91,6 @@ export default function MarketingNav({
             >
               <DiscordLogo size={20} />
             </a>
-            <Link
-              href={signInHref}
-              className="hidden rounded-full px-3.5 py-2 text-sm font-semibold text-ink-soft transition-colors hover:bg-ink/[0.07] hover:text-ink dark:hover:bg-white/10 lg:block"
-            >
-              {signInLabel}
-            </Link>
-            </>
           )}
           {bookCallHref ? (
             <a
@@ -122,8 +110,6 @@ export default function MarketingNav({
             </Link>
           )}
           <MobileMenu
-            signInHref={signInHref}
-            signInLabel={signInLabel}
             bookCallHref={bookCallHref}
             ctaHref={effCtaHref}
             ctaLabel={effCtaLabel}

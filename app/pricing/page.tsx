@@ -58,8 +58,6 @@ export default function PricingPage() {
       <MarketingNav
         ctaHref="/brand/request"
         ctaLabel="Start a campaign"
-        signInHref="/login"
-        signInLabel="Sign in"
       />
 
       <main>

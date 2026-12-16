@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connectPath } from "@/lib/discord/connect-gate";
 import Header from "@/components/Header";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
@@ -7,6 +9,11 @@ import { isLive } from "@/lib/db";
 import { markAllNotificationsRead } from "./actions";
 
 export const dynamic = "force-dynamic";
+
+/** Notifications that ask for something get a button, by type. */
+const ACTIONS: Record<string, { label: string; href: string }> = {
+  connect_discord: { label: "Connect Discord", href: connectPath({ start: true }) },
+};
 
 interface NotificationRow {
   id: string;
@@ -90,6 +97,15 @@ export default async function NotificationsPage() {
                   </div>
                   {n.body && (
                     <p className="mt-1 text-sm text-ink-soft">{n.body}</p>
+                  )}
+                  {ACTIONS[n.type] && (
+                    <Link
+                      href={ACTIONS[n.type].href}
+                      prefetch={false}
+                      className="glass-btn-primary mt-3 inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold"
+                    >
+                      {ACTIONS[n.type].label}
+                    </Link>
                   )}
                   <p className="mt-1.5 text-xs text-ink-faint">
                     {timeAgo(n.created_at)}

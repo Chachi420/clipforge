@@ -21,18 +21,14 @@ function isActive(pathname: string, href: string) {
 
 /**
  * Mobile nav — full-screen overlay menu (brief §9.2).
- * Large display-type links, quiet Sign in, full-width CTA at the bottom.
+ * Large display-type links, full-width CTA at the bottom.
  * Escape closes, focus is trapped, body scroll is locked, 44px+ targets.
  */
 export default function MobileMenu({
-  signInHref = "/login",
-  signInLabel = "Sign in",
   bookCallHref,
   ctaHref = "/login",
   ctaLabel = "Start clipping",
 }: {
-  signInHref?: string;
-  signInLabel?: string;
   bookCallHref?: string;
   ctaHref?: string;
   ctaLabel?: string;
@@ -147,17 +143,8 @@ export default function MobileMenu({
               );
             })}
             {!bookCallHref && (
-              <Link
-                href={signInHref}
-                onClick={() => setOpen(false)}
-                className="mt-6 inline-flex min-h-[44px] items-center text-base font-semibold text-ink-soft hover:text-ink"
-              >
-                {signInLabel}
-              </Link>
-            )}
-            {!bookCallHref && (
               <DiscordCta
-                className="mt-2 min-h-[44px] text-base font-semibold text-ink-soft hover:text-ink"
+                className="mt-6 min-h-[44px] text-base font-semibold text-ink-soft hover:text-ink"
               />
             )}
 

@@ -37,10 +37,13 @@ function nextPath(): string | null {
 export default function LoginPage() {
   const [loading, setLoading] = useState<AuthProvider | null>(null);
   const [failed, setFailed] = useState(false);
+  // For the few people who only ever signed in with Discord: /login?discord=1.
+  const [showDiscord, setShowDiscord] = useState(false);
   const router = useRouter();
 
   // Fetch the sign-in code once the page is up, so a click doesn't wait for it.
   useEffect(() => {
+    setShowDiscord(new URLSearchParams(window.location.search).get("discord") === "1");
     if (isLive) createClient().catch(() => {});
   }, []);
 
@@ -84,27 +87,19 @@ export default function LoginPage() {
         </Link>
         <h1 className="display mt-4 text-2xl">Sign in as a clipper</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          Sign in with Discord — it also gets you into the Wondeed server, where
-          campaigns, payouts and support live. Next: pick a
-          campaign and post your first clip.
+          Sign in, connect your Discord, then pick a campaign and post your
+          first clip.
         </p>
         <div className="mt-8 space-y-3">
-          <Button
-            variant="primary"
-            onClick={() => signIn("discord")}
-            disabled={loading !== null}
-            className="w-full py-3"
-          >
-            <DiscordLogo /> {loading === "discord" ? "Redirecting…" : "Continue with Discord"}
-          </Button>
-          <Button onClick={() => signIn("google")} disabled={loading !== null} variant="outline" className="w-full py-3">
+          <Button onClick={() => signIn("google")} disabled={loading !== null} variant="primary" className="w-full py-3">
             <GoogleLogo /> {loading === "google" ? "Redirecting…" : "Continue with Google"}
           </Button>
+          {showDiscord && (
+            <Button onClick={() => signIn("discord")} disabled={loading !== null} variant="outline" className="w-full py-3">
+              <DiscordLogo /> {loading === "discord" ? "Redirecting…" : "Continue with Discord"}
+            </Button>
+          )}
         </div>
-        <p className="mt-3 text-xs text-ink-faint">
-          Signed up with Google? You can keep using it — just link Discord in
-          Settings before posting clips.
-        </p>
         <AuthErrorNote />
         {failed && (
           <p role="alert" className="mt-4 text-sm text-status-error">
@@ -116,12 +111,6 @@ export default function LoginPage() {
             Demo mode: Supabase isn&apos;t configured, so this signs you into a demo dashboard.
           </p>
         )}
-        <div className="mt-6 border-t border-line/10 pt-4 text-xs text-ink-faint">
-          Are you a brand?{" "}
-          <Link href="/brand/login" className="font-semibold text-ink-soft hover:text-ink">
-            Sign in as a brand →
-          </Link>
-        </div>
       </Card>
     </div>
   );

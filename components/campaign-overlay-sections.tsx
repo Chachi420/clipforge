@@ -130,7 +130,7 @@ export function PublicJoin({ campaign, ended, href }: { campaign: Campaign; ende
         >
           Create your clipper account
         </Link>{" "}
-        to post and get paid. Signing up with Discord adds you to the server too.
+        to post and get paid. Connecting Discord after sign-up adds you to the server too.
       </p>
     </>
   );
