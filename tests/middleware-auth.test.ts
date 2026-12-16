@@ -137,6 +137,27 @@ describe("middleware auth", () => {
   });
 });
 
+describe("middleware sign-in detour", () => {
+  // The bot's Start clipping button opens /dashboard/connect-discord?start=1.
+  // Losing the query on the way through /login would lose the auto-start.
+  it("keeps the query string in next", async () => {
+    const res = await middleware(new NextRequest("http://localhost/dashboard/connect-discord?start=1"));
+    const loc = new URL(res.headers.get("location") ?? "", "http://x");
+    assert.equal(loc.pathname, "/login");
+    assert.equal(loc.searchParams.get("next"), "/dashboard/connect-discord?start=1");
+  });
+});
+
+describe("middleware ?next= for signed-in visitors", () => {
+  for (const next of ["/dashboard/..//evil.test", "/dashboard/%2e%2e//evil.test", "//evil.test"]) {
+    it(`never leaves the dashboard for ${next}`, async () => {
+      sessionAlive = true;
+      const res = await hit(`/login?next=${encodeURIComponent(next)}`);
+      assert.equal(new URL(res.headers.get("location") ?? "", "http://x").pathname, "/dashboard");
+    });
+  }
+});
+
 describe("middleware token refresh", () => {
   // Access tokens expire hourly. Middleware is the only place that can refresh
   // and write cookies, so the page and server actions behind it must see the

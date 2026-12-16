@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { recheckDiscordMembership } from "@/lib/actions";
 import { call } from "@/lib/action-result";
@@ -9,16 +9,24 @@ import { createClient } from "@/lib/supabase/client";
 export type DiscordState = { linked: boolean; inGuild: boolean };
 
 /**
- * Linking Discord and re-checking server membership, for the header button
- * and the Settings card. A failed link comes back through /auth/callback,
- * which relies on next=/dashboard/settings to show the reason there.
+ * Linking Discord and re-checking server membership, for the header button,
+ * the Settings card and the connect screen. Success and failure both come back
+ * through /auth/callback to `returnTo`, which must be Settings or the connect
+ * screen: those are the two places that show a link error.
  */
-export function useDiscordLink() {
+export function useDiscordLink(returnTo = "/dashboard/settings") {
   const [busy, setBusy] = useState<"link" | "check" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const router = useRouter();
 
-  async function link() {
+  // Coming Back from Discord can restore this page as it was left: busy.
+  useEffect(() => {
+    const restored = (e: PageTransitionEvent) => e.persisted && setBusy(null);
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
+
+  const link = useCallback(async () => {
     setBusy("link");
     setMessage(null);
     try {
@@ -26,7 +34,7 @@ export function useDiscordLink() {
       const { error } = await supabase.auth.linkIdentity({
         provider: "discord",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?via=discord&next=/dashboard/settings`,
+          redirectTo: `${window.location.origin}/auth/callback?via=discord&next=${encodeURIComponent(returnTo)}`,
           scopes: "identify email guilds.join",
         },
       });
@@ -42,7 +50,7 @@ export function useDiscordLink() {
       setMessage("Couldn't open Discord. Check your connection and try again.");
     }
     setBusy(null);
-  }
+  }, [returnTo]);
 
   async function recheck() {
     setBusy("check");

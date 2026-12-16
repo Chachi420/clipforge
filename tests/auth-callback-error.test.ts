@@ -38,3 +38,27 @@ test("sign-in failures go to the matching login page with the reason", () => {
 test("reason is length-capped", () => {
   assert.equal(reasonOf(linkErrorUrl("a".repeat(500)))!.length, 200);
 });
+
+test("a failed connect returns to the connect screen, without auto-starting again", () => {
+  const next = "/dashboard/connect-discord?start=1&next=%2Fdashboard%2Fclips";
+  const p = new URLSearchParams({ via: "discord", next, error: "access_denied" });
+  const url = new URL(failedCallbackPath(p), "https://x.test");
+  assert.equal(url.pathname, "/dashboard/connect-discord");
+  assert.equal(url.searchParams.get("discord_error"), "access_denied");
+  assert.equal(url.searchParams.get("next"), "/dashboard/clips");
+  assert.equal(url.searchParams.get("start"), null);
+});
+
+test("a failed Google sign-in on the way to the connect screen is a sign-in failure", () => {
+  const p = new URLSearchParams({ next: "/dashboard/connect-discord?start=1", error: "access_denied" });
+  const url = new URL(failedCallbackPath(p), "https://x.test");
+  assert.equal(url.pathname, "/login");
+  assert.equal(url.searchParams.get("auth_error"), "access_denied");
+  assert.equal(url.searchParams.get("discord_error"), null);
+});
+
+test("a failed hidden Discord sign-in keeps the Discord button", () => {
+  const url = new URL(failedCallbackPath(new URLSearchParams("via=discord&error=access_denied")), "https://x.test");
+  assert.equal(url.pathname, "/login");
+  assert.equal(url.searchParams.get("discord"), "1");
+});

@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { DiscordLogo } from "@/components/DiscordLogo";
 import AuthErrorNote from "@/components/AuthErrorNote";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Card } from "@/components/ui";
@@ -50,7 +49,7 @@ export default function BrandLoginPage() {
       .finally(() => setChecking(false));
   }, []);
 
-  async function signIn(provider: "google" | "discord" = "google") {
+  async function signIn() {
     if (!isLive) {
       router.push("/brand");
       return;
@@ -60,15 +59,8 @@ export default function BrandLoginPage() {
     try {
       const supabase = await createClient();
       const { error } = await supabase.auth.signInWithOAuth({
-        provider,
-        options:
-          provider === "discord"
-            ? {
-                // Brands aren't auto-added to the clipper server (no guilds.join).
-                redirectTo: `${window.location.origin}/auth/callback?next=/brand&via=discord`,
-                scopes: "identify email",
-              }
-            : { redirectTo: `${window.location.origin}/auth/callback?next=/brand` },
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/auth/callback?next=/brand` },
       });
       if (error) throw error;
     } catch (e) {
@@ -119,11 +111,8 @@ export default function BrandLoginPage() {
           </div>
         ) : (
           <div className="mt-8 space-y-3">
-            <Button onClick={() => signIn("google")} disabled={loading} variant="primary" className="w-full py-3">
+            <Button onClick={signIn} disabled={loading} variant="primary" className="w-full py-3">
               <GoogleLogo /> {loading ? "Redirecting…" : "Continue with Google"}
-            </Button>
-            <Button onClick={() => signIn("discord")} disabled={loading} variant="outline" className="w-full py-3">
-              <DiscordLogo /> {loading ? "Redirecting…" : "Continue with Discord"}
             </Button>
           </div>
         )}

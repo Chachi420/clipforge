@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { exchangeCodeForSession, getSessionUser } from "@/lib/auth";
-import { DISCORD_TAKEN, syncDiscordIdentity } from "@/lib/discord/link";
-import { failedCallbackPath, linkErrorUrl } from "@/lib/auth-callback-error";
+import { exchangeCodeForSession, getSessionUser, sessionUserIdFromCookie, signOut } from "@/lib/auth";
+import { DISCORD_TAKEN, DISCORD_UNPROVEN, syncDiscordIdentity } from "@/lib/discord/link";
+import { failedCallbackPath, isLinkReturn, linkErrorUrl } from "@/lib/auth-callback-error";
 import { later, recordFlow } from "@/lib/flow-log";
 
 const SYNC_WAIT_MS = 6000;
@@ -17,12 +17,15 @@ export async function GET(request: Request) {
   const safeNext =
     next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
   const viaDiscord = searchParams.get("via") === "discord";
-  const isLink = viaDiscord && safeNext.startsWith("/dashboard/settings");
+  const isLink = viaDiscord && isLinkReturn(safeNext);
   const flow = isLink ? "discord_link" : "sign_in";
   const detail = viaDiscord ? "discord" : "google";
   // Set by our own sign-in buttons before leaving for the provider. Read now:
   // the exchange below deletes it.
   const startedHere = cookies().getAll().some((c) => c.name.endsWith("-code-verifier"));
+
+  // Also read before the exchange, which replaces the session.
+  const signedInBefore = code && viaDiscord ? await sessionUserIdFromCookie() : null;
 
   let exchangeError: string | null = null;
   if (code) {
@@ -38,7 +41,7 @@ export async function GET(request: Request) {
           session.user,
           // Only a Discord login carries a Discord token. Never hand another
           // provider's token (e.g. Google's) to Discord.
-          viaDiscord ? session.provider_token : null,
+          { providerToken: viaDiscord ? session.provider_token : null, signedInBefore },
           safeNext.startsWith("/brand") ? "brand" : "clipper"
         );
         // Past the wait, let it finish after the redirect instead of being cut off.
@@ -51,15 +54,21 @@ export async function GET(request: Request) {
       recordFlow({
         flow: problem ? "discord_link" : flow,
         error: problem,
-        kind: problem === DISCORD_TAKEN ? "user" : undefined,
+        kind: problem === DISCORD_TAKEN || problem === DISCORD_UNPROVEN ? "user" : undefined,
         detail,
         userId,
         ms: Date.now() - startedAt,
       });
+      // A Discord sign-in that landed in an account we can't tie to that
+      // Discord: don't leave this browser signed in to it.
+      if (problem === DISCORD_UNPROVEN && signedInBefore !== userId) {
+        await signOut();
+        return NextResponse.redirect(`${origin}/login?auth_error=${encodeURIComponent(problem)}`);
+      }
       // The login itself worked: only a link attempt (or a taken Discord, which
       // needs the person to act) stops at Settings with the reason.
       if (problem && problem !== SYNC_SLOW && (isLink || problem === DISCORD_TAKEN)) {
-        return NextResponse.redirect(`${origin}${linkErrorUrl(problem)}`);
+        return NextResponse.redirect(`${origin}${linkErrorUrl(problem, safeNext)}`);
       }
       return NextResponse.redirect(`${origin}${safeNext}`);
     }

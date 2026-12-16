@@ -11,7 +11,7 @@ const { registerHooks } = nodeModule as any;
 const STUBBED: Record<string, string[]> = {
   "../actor": ["botActingConfigured", "runAsUser"],
   "./link": ["refreshGuildMembership", "syncMemberRoles", "userIdForDiscord"],
-  "./rest": ["sendChannelMessage", "sendDM"],
+  "./rest": ["sendChannelMessage", "sendDM", "addGuildMember", "addRole", "getGuildMember", "removeRole", "getTokenUserId"],
   "../supabase/service": ["createServiceClient"],
   "../db": ["readUserPayouts", "readPayoutMethods"],
   "../actions": ["connectSocialAccount"],

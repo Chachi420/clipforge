@@ -15,16 +15,22 @@
  */
 import { createServiceClient } from "../supabase/service";
 import { discord, discordEnabled } from "./config";
-import { addGuildMember, addRole, getGuildMember, removeRole } from "./rest";
+import { addGuildMember, addRole, getGuildMember, getTokenUserId, removeRole } from "./rest";
 
 type IdentityLike = {
   provider: string;
   id?: string;
   identity_data?: Record<string, any> | null;
 };
-type UserLike = { id: string; identities?: IdentityLike[] | null };
+type UserLike = { id: string; email?: string | null; identities?: IdentityLike[] | null };
 
-export type DiscordIdentity = { id: string; username: string; avatarUrl: string | null };
+export type DiscordIdentity = {
+  id: string;
+  username: string;
+  avatarUrl: string | null;
+  /** Lower-cased, and only when Discord says it is verified. */
+  verifiedEmail: string | null;
+};
 
 /** Discord account attached to a Supabase user, if any. */
 export function discordIdentityOf(user: UserLike): DiscordIdentity | null {
@@ -36,23 +42,39 @@ export function discordIdentityOf(user: UserLike): DiscordIdentity | null {
   const username = String(
     d.custom_claims?.global_name ?? d.full_name ?? d.name ?? d.user_name ?? "discord user"
   );
-  return { id, username, avatarUrl: (d.avatar_url as string) ?? null };
+  const verifiedEmail = d.email_verified === true && typeof d.email === "string" ? d.email.toLowerCase() : null;
+  return { id, username, avatarUrl: (d.avatar_url as string) ?? null, verifiedEmail };
 }
 
 const LINK_NOT_SAVED =
   "We couldn't save your Discord link. Please sign out, sign in again, and check Settings.";
 export const DISCORD_TAKEN =
-  "That Discord account is already linked to another Wondeed account. Sign in with that account, or link a different Discord.";
+  "That Discord is on another Wondeed account. If you used to sign in with Discord, sign out and open wondeed.com/login?discord=1. Otherwise connect a different Discord.";
+export const DISCORD_UNPROVEN =
+  "We couldn't confirm that Discord belongs to this Wondeed account, so it wasn't connected. Sign in with Google, then press Connect Discord.";
+
+/** What this OAuth callback can vouch for. */
+export type DiscordProof = {
+  /** The Discord access token, when this trip went through Discord. */
+  providerToken: string | null | undefined;
+  /** Who this browser was signed in as before the code was exchanged. */
+  signedInBefore: string | null;
+};
 
 /**
- * Called from /auth/callback. `providerToken` is the user's Discord OAuth
- * access token (only present right after a Discord sign-in/link). Never
- * throws — login must not fail because Discord is slow. Returns a message
- * for the user when the link can't be stored, else null.
+ * Called from /auth/callback. Never throws — login must not fail because
+ * Discord is slow. Returns a message for the user when the link can't be
+ * stored, else null.
+ *
+ * A Discord on the profile can operate the account through the bot, and an
+ * identity on the auth user does not prove who put it there. So a Discord is
+ * only attached when its own token from this trip says it is theirs AND this
+ * browser was already this user, or the account's email is that Discord's
+ * verified email.
  */
 export async function syncDiscordIdentity(
   user: UserLike,
-  providerToken: string | null | undefined,
+  { providerToken, signedInBefore }: DiscordProof,
   intent: "clipper" | "brand"
 ): Promise<string | null> {
   const ident = discordIdentityOf(user);
@@ -60,6 +82,21 @@ export async function syncDiscordIdentity(
   const svc = createServiceClient();
   if (!svc) return null;
   try {
+    const { data: existing, error: readError } = await svc
+      .from("profiles")
+      .select("discord_id, discord_linked_at")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+
+    if ((existing as any)?.discord_id !== ident.id) {
+      // A Google sign-in says nothing about a Discord identity on the user.
+      if (!providerToken) return null;
+      const sameEmail = Boolean(ident.verifiedEmail) && ident.verifiedEmail === user.email?.toLowerCase();
+      if (signedInBefore !== user.id && !sameEmail) return DISCORD_UNPROVEN;
+      if ((await getTokenUserId(providerToken)) !== ident.id) return DISCORD_UNPROVEN;
+    }
+
     // Discord account already linked to a different Wondeed account?
     const { data: other } = await svc
       .from("profiles")
@@ -86,11 +123,6 @@ export async function syncDiscordIdentity(
       if (!inGuild) inGuild = Boolean(await getGuildMember(ident.id).catch(() => null));
     }
 
-    const { data: existing } = await svc
-      .from("profiles")
-      .select("discord_linked_at")
-      .eq("id", user.id)
-      .maybeSingle();
     const { error: saveError } = await svc
       .from("profiles")
       .update({
@@ -192,14 +224,20 @@ export async function syncMemberRoles(userId: string): Promise<void> {
   }
 }
 
-/** Wondeed user id for a Discord user, or null when not linked. */
+/** Wondeed user id for a Discord user, or null when not linked. Throws when it
+ *  can't tell: a failed read must not read as "not connected". */
 export async function userIdForDiscord(discordUserId: string): Promise<string | null> {
+  const unreachable = "We couldn't reach Wondeed. Please try again in a minute.";
   const svc = createServiceClient();
-  if (!svc) return null;
-  const { data } = await svc
+  if (!svc) throw new Error(unreachable);
+  const { data, error } = await svc
     .from("profiles")
     .select("id")
     .eq("discord_id", discordUserId)
     .maybeSingle();
+  if (error) {
+    console.error("[discord] linked lookup failed:", error.message);
+    throw new Error(unreachable);
+  }
   return ((data as any)?.id as string) ?? null;
 }
