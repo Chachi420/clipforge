@@ -5,13 +5,15 @@
  * compared with this; every cap and funds check goes through here so they
  * can't disagree.
  */
+import { roundCents } from "./payout-math.ts";
+
 export type Db = { from: (table: string) => any; rpc: (fn: string, args: any) => any };
 
 /** One campaign's spend. */
 export async function campaignSpend(db: Db, campaignId: string): Promise<number> {
   const { data, error } = await db.rpc("campaign_committed", { p_campaign: campaignId });
   if (error) throw new Error(`campaign total failed: ${error.message}`);
-  return Math.round(Number(data ?? 0) * 100) / 100;
+  return roundCents(Number(data ?? 0));
 }
 
 /** Spend across all of a brand's campaigns. */

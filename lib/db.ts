@@ -234,7 +234,8 @@ export const getClipActivity = cache(async (userId: string): Promise<ClipActivit
     const { data, error } = await supabase
       .from("clips")
       .select("submitted_at")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .in("tracking_status", APPROVED_STATUSES);
     if (error) console.error("[db] getClipActivity failed:", userId, error.message);
     submittedAt = (data ?? []).map((r: any) => r.submitted_at);
   }

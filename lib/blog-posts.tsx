@@ -171,9 +171,8 @@ export const BLOG_POSTS: BlogPost[] = [
         </p>
         <h2 className={h2}>Team commissions</h2>
         <p className={p}>
-          If you join a team, your captain earns a commission on the team&apos;s
-          earnings — a small percentage that comes out of the platform&apos;s side, not
-          out of your cut. Being on a good team doesn&apos;t reduce your pay, and teams
+          Team commissions aren&apos;t live yet. Being on a team never reduces your pay:
+          you earn the full campaign rate either way, and teams
           often share what&apos;s working: which hooks are landing, which campaigns are
           paying reliably, which trends to ride.
         </p>
@@ -564,8 +563,8 @@ export const BLOG_POSTS: BlogPost[] = [
         <h2 className={h2}>Which one fits you</h2>
         <ul className={ul}>
           <li>
-            <strong className="text-ink">Choose Content Rewards</strong> if a lower fee and a
-            $1 withdrawal matter most.
+            <strong className="text-ink">Choose Content Rewards</strong> if a $1 withdrawal
+            matters most.
           </li>
           <li>
             <strong className="text-ink">Choose Vyro</strong> if you&apos;re a brand with

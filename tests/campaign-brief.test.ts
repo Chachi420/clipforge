@@ -6,7 +6,7 @@ import type { Campaign } from "../lib/types.ts";
 
 const base = {
   platforms: ["instagram"], payoutMethods: ["paypal", "upi"], promoFormats: ["video"], aspectRatios: ["9:16"],
-  minClipsExpected: 1, eligibilityType: "open", platformTakeRate: 0.2, status: "active", daysLeft: 30,
+  minClipsExpected: 1, eligibilityType: "open", status: "active", daysLeft: 30,
 } as unknown as Campaign;
 const row = (over: Partial<Campaign>, label: string) => briefRows({ ...base, ...over }).find((r) => r.label === label);
 
