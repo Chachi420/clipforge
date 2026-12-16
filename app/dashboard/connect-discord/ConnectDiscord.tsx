@@ -23,7 +23,11 @@ export default function ConnectDiscord({ next, autoStart, linkError }: Props) {
     if (!autoStart || linkError || started.current) return;
     started.current = true;
     // Or pressing Back from Discord would send them straight to Discord again.
-    window.history.replaceState(window.history.state, "", connectPath({ next }));
+    // null, not history.state: that already holds Next's __NA flag, and Next
+    // skips its router update for flagged calls, leaving the router on the old
+    // URL. Next's history patch is in place by now because app/dashboard/
+    // loading.tsx makes this page hydrate after the app router.
+    window.history.replaceState(null, "", connectPath({ next }));
     void link();
   }, [autoStart, linkError, link, next]);
 
