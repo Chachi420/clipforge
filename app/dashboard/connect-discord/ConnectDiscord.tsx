@@ -23,7 +23,9 @@ export default function ConnectDiscord({ next, autoStart, linkError }: Props) {
     if (!autoStart || linkError || started.current) return;
     started.current = true;
     // Or pressing Back from Discord would send them straight to Discord again.
-    window.history.replaceState(window.history.state, "", connectPath({ next }));
+    // null, not history.state: Next's copy carries its private flag, and with
+    // it Next skips updating its router, leaving it on the old URL (iOS crash).
+    window.history.replaceState(null, "", connectPath({ next }));
     void link();
   }, [autoStart, linkError, link, next]);
 
