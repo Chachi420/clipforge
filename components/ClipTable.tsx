@@ -8,7 +8,7 @@ import { BadgeCheck, Search } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState, inputCls } from "./ui";
 import { PLATFORM_LABELS, type Clip, type Platform, type TrackingStatus } from "@/lib/types";
 import { APPROVED_STATUSES, CLIP_STATUS, reviewPromise, reviewReason } from "@/lib/clip-status";
-import { matchesQuery, summarizeClips } from "@/lib/clips-overview";
+import { matchesQuery, showFilters, summarizeClips } from "@/lib/clips-overview";
 import { formatCompact, formatMoneyExact } from "@/lib/format";
 import { deleteClip } from "@/lib/actions";
 import { call } from "@/lib/action-result";
@@ -43,9 +43,6 @@ function chip(active: boolean) {
 const earnedText = (c: Clip) => (c.earned == null ? "—" : formatMoneyExact(c.earned));
 /** Views count once a clip has been approved; before that they are not ours to show. */
 const counted = (c: Clip) => APPROVED_STATUSES.includes(c.trackingStatus);
-
-/** With fewer clips than this, search and filters are only in the way. */
-const FILTERS_FROM = 6;
 
 interface Props {
   clips: Clip[];
@@ -99,6 +96,7 @@ export function ClipTable({ clips, initialOpenId = null, initialStatuses = [], n
   const open = clips.find((c) => c.id === openId);
 
   const filtersActive = query.trim() !== "" || platforms.length > 0 || statuses.length > 0;
+  const filtersShown = showFilters(clips.length, filtersActive);
 
   function resetPage() { setPage(0); }
   function togglePlatform(p: Platform) {
@@ -116,7 +114,7 @@ export function ClipTable({ clips, initialOpenId = null, initialStatuses = [], n
   return (
     <>
       <Card className="p-4">
-        <div className={clips.length < FILTERS_FROM ? "hidden" : "flex flex-wrap items-end gap-x-6 gap-y-4"}>
+        <div className={!filtersShown ? "hidden" : "flex flex-wrap items-end gap-x-6 gap-y-4"}>
           <div className="relative">
             <label htmlFor="clip-search" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ink-faint">
               Search
@@ -173,7 +171,7 @@ export function ClipTable({ clips, initialOpenId = null, initialStatuses = [], n
         </div>
 
         {filtered.length === 0 ? (
-          <div className={clips.length < FILTERS_FROM ? "" : "mt-4"}>
+          <div className={filtersShown ? "mt-4" : ""}>
             <EmptyState
               title={filtersActive ? "No clips match these filters" : "No clips yet"}
               body={filtersActive
@@ -184,7 +182,7 @@ export function ClipTable({ clips, initialOpenId = null, initialStatuses = [], n
           </div>
         ) : (
           <>
-            <div className={clips.length < FILTERS_FROM ? "" : "mt-4"}>
+            <div className={filtersShown ? "mt-4" : ""}>
               <ClipRows clips={pageClips} notes={notes} campaignNames={campaignNames} onOpen={setOpenId} />
             </div>
             {totalPages > 1 && (
@@ -313,7 +311,7 @@ function ClipDetailDialog({ clip, campaignName, onClose }: { clip: Clip; campaig
     <Dialog title="Clip details" subtitle={[`${PLATFORM_LABELS[clip.platform]} post`, clip.accountHandle || NO_HANDLE, campaignName].filter(Boolean).join(" · ")} onClose={onClose}>
       <div className="grid grid-cols-2 gap-3">
         {[
-          ["Earned", earnedText(clip)], ["Views", counted(clip) ? formatCompact(clip.views) : "Not counted"],
+          ["Earned", earnedText(clip)], ["Views", counted(clip) ? formatCompact(clip.views) : clip.trackingStatus === "pending_review" ? "Not counted yet" : "Not counted"],
           ["Likes", formatCompact(clip.likes)], ["Comments", formatCompact(clip.comments)],
           ["Engagement", `${clip.engagementPct}%`],
         ].map(([l, v], i) => (
@@ -336,6 +334,9 @@ function ClipDetailDialog({ clip, campaignName, onClose }: { clip: Clip; campaig
               Nothing earned yet. Views are checked once a day, and some campaigns only pay once a clip passes their minimum views.
             </p>
           )}
+          {clip.trackingStatus === "flagged" && (clip.earned ?? 0) > 0 && (
+            <p className="mt-3 text-sm text-ink-soft">The amount earned was requested or paid before this clip was flagged.</p>
+          )}
           {reason && (
             <div
               className={`mt-3 rounded-card border px-3 py-2.5 text-sm ${
@@ -357,7 +358,7 @@ function ClipDetailDialog({ clip, campaignName, onClose }: { clip: Clip; campaig
             </p>
           )}
           {confirming && (
-            <p className="mt-3 text-sm text-ink">Delete this clip? Tracking will stop.</p>
+            <p className="mt-3 text-sm text-ink">Delete this clip? We will stop checking it on Wondeed. Your post stays online.</p>
           )}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <a href={safeHref(clip.postUrl)} target="_blank" rel="noopener noreferrer"
@@ -366,10 +367,10 @@ function ClipDetailDialog({ clip, campaignName, onClose }: { clip: Clip; campaig
             </a>
             {canDelete && (confirming ? (
               <span className="flex items-center gap-2">
-                <Button variant="ghost" onClick={() => setConfirming(false)} disabled={deleting}>Keep clip</Button>
                 <Button variant="outline" onClick={handleDelete} disabled={deleting}>
                   {deleting ? "Deleting…" : "Yes, delete"}
                 </Button>
+                <Button variant="ghost" onClick={() => setConfirming(false)} disabled={deleting}>Keep clip</Button>
               </span>
             ) : (
               <Button variant="outline" onClick={() => setConfirming(true)}>Delete clip</Button>

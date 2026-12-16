@@ -34,7 +34,7 @@ export default async function ClipsPage({ searchParams }: { searchParams: { clip
 
   // One next step: upload once a campaign is joined, otherwise find one to join.
   const nextStep: ReactNode =
-    joinedActive.length > 0 ? (
+    campaigns === null ? undefined : joinedActive.length > 0 ? (
       <UploadClipsButton campaigns={joinedActive.map((c) => ({ slug: c.slug, name: c.name }))} primary={discordReady} />
     ) : (
       <WarmLink href="/dashboard/campaigns" className={buttonCls(discordReady)}>Browse campaigns</WarmLink>
@@ -68,7 +68,7 @@ export default async function ClipsPage({ searchParams }: { searchParams: { clip
         {summary && (
           <Card className="grid grid-cols-3 divide-x divide-line/10" >
             {[
-              ["Counted views", formatCompact(summary.countedViews)],
+              ["Verified views", formatCompact(summary.countedViews)],
               ["Total clips", formatCompact(summary.total)],
               ["Likes and comments", formatCompact(summary.likesAndComments)],
             ].map(([label, value]) => (

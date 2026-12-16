@@ -73,6 +73,14 @@ export function parseStatuses(param: string | string[] | undefined): TrackingSta
   return param.split(",").filter((s): s is TrackingStatus => (STATUSES as string[]).includes(s));
 }
 
+/** With fewer clips than this, search and filters are only in the way. */
+const FILTERS_FROM = 6;
+
+/** A filter that is on must stay clearable, however few clips are left. */
+export function showFilters(clipCount: number, filtersActive: boolean): boolean {
+  return clipCount >= FILTERS_FROM || filtersActive;
+}
+
 /** The search box matches the account or the campaign. */
 export function matchesQuery(clip: Clip, campaignName: string | undefined, query: string): boolean {
   const q = query.trim().toLowerCase();

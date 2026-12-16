@@ -7,6 +7,7 @@ import {
   matchesQuery,
   parseStatuses,
   REVIEW_LATE_MS,
+  showFilters,
   summarizeClips,
 } from "../lib/clips-overview.ts";
 import type { Clip } from "../lib/types.ts";
@@ -133,5 +134,19 @@ describe("clipRowNotes", () => {
       clip({ id: "x", trackingStatus: "flagged", reviewNote: null }),
     ]);
     assert.deepEqual(notes, { f: "Not counted for pay. caption missing the tag", n: "already sent by another clipper" });
+  });
+});
+
+describe("showFilters", () => {
+  it("hides the filters while there are few clips and nothing is filtered", () => {
+    assert.equal(showFilters(5, false), false);
+  });
+
+  it("shows them from 6 clips", () => {
+    assert.equal(showFilters(6, false), true);
+  });
+
+  it("always shows them while a filter is on, or the filter could not be cleared", () => {
+    assert.equal(showFilters(4, true), true);
   });
 });
