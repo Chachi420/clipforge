@@ -43,7 +43,7 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
           <Badge tone="blue">{campaign.category}</Badge>
         </div>
         <p className="mt-2 text-sm text-ink-soft">
-          Brand: {brandName} · {stats ? `${stats.clipCount} clip${stats.clipCount === 1 ? "" : "s"} submitted` : "clip count unavailable"} · Slug: {campaign.slug}
+          Brand: {brandName} · {stats ? `${stats.clipCount} approved clip${stats.clipCount === 1 ? "" : "s"}` : "clip count unavailable"} · Slug: {campaign.slug}
         </p>
         <p className="mt-1 font-mono text-xs text-ink-faint">{campaign.id}</p>
       </div>
@@ -51,7 +51,6 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
       <CampaignStatsCard
         stats={stats}
         ratePer100k={campaign.ratePer100k}
-        takeRate={campaign.platformTakeRate ?? null}
         budgetCap={campaign.budgetCap ?? null}
         unpaidAsOf={unpaidAsOf}
         paysPerView={campaign.type === "per_view" && bounties.length === 0}

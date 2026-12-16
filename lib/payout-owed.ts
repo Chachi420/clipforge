@@ -12,7 +12,7 @@ import {
   type ViewBoundsReader,
 } from "./payout-views.ts";
 import { computeRequest, type CampaignTerms, type Owed, type OwedClip } from "./payout-request.ts";
-import { roundCents, takeRateOf } from "./payout-math.ts";
+import { roundCents } from "./payout-math.ts";
 
 // An ended campaign pays views up to the day it ended. The scan that runs out
 // its last day stores its readings seconds after ending it.
@@ -53,7 +53,7 @@ async function priceClips(db: Db, column: "user_id" | "campaign_id", value: stri
     rowsFor(
       campaignIds,
       "campaigns",
-      "id, status, ended_at, rate_per_100k, platform_take_rate, min_views_per_post, min_views_total",
+      "id, status, ended_at, rate_per_100k, min_views_per_post, min_views_total",
       "id"
     ),
     rowsFor(campaignIds, "bounties", "id, campaign_id, rate_per_100k", "campaign_id"),
@@ -124,7 +124,6 @@ async function priceClips(db: Db, column: "user_id" | "campaign_id", value: stri
         .sort((a, b) => Number(b.min_followers) - Number(a.min_followers))[0];
       terms.set(campaign.id, {
         rate: Number(campaign.rate_per_100k ?? 0),
-        takeRate: takeRateOf(campaign.platform_take_rate),
         minViewsPerPost: Number(campaign.min_views_per_post ?? 0),
         minViewsTotal: Number(campaign.min_views_total ?? 0),
         multiplier: followers > 0 && tier ? Number(tier.multiplier) : 1,

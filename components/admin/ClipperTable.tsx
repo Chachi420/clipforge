@@ -65,7 +65,7 @@ export default function ClipperTable({ initial }: { initial: AdminClipper[] }) {
                 <tr className="border-b border-line/10 bg-ink/[0.03] text-xs sm:text-[11px] uppercase tracking-wider text-ink-faint">
                   <th className="px-4 py-3">Clipper</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Clips</th>
+                  <th className="px-4 py-3 text-right">Approved clips</th>
                   <th className="px-4 py-3 text-right">Verified accounts</th>
                   <th className="px-4 py-3 text-right">Total earned</th>
                   <th className="px-4 py-3 text-right">Pending payout</th>

@@ -6,7 +6,7 @@ import { CountUp } from "@/components/motion";
 import GlassSlider from "@/components/glass/GlassSlider";
 import GlassSegmented, { type Segment } from "@/components/glass/GlassSegmented";
 
-/** Slider-maximum earnings (gross, before per-campaign platform fee): 1M views/clip × $300/100K × 100 clips. */
+/** Slider-maximum earnings: 1M views/clip × $300/100K × 100 clips. */
 const MAX_EARNINGS = 240_000;
 
 const PLATFORMS: Segment<string>[] = [
@@ -48,8 +48,6 @@ export function EarningsCalculator() {
   const [clipsPerMonth, setClipsPerMonth] = useState(20);
 
   const viewsPerClip = Math.round(Math.pow(10, viewsExp) / 1000) * 1000;
-  // Gross estimate — Wondeed's platform fee is set per campaign, so the
-  // dashboard shows each clipper's net. Keep the calculator honest: no take applied.
   const earnings = (viewsPerClip / 100_000) * ratePer100k * clipsPerMonth;
   const perClip = (viewsPerClip / 100_000) * ratePer100k;
 
@@ -149,7 +147,7 @@ export function EarningsCalculator() {
           {clipsPerMonth} clips
         </div>
         <p className="relative mx-auto mt-4 max-w-md text-xs leading-relaxed text-white/45">
-          Estimates only, before Wondeed&apos;s platform fee (set per campaign) — actual earnings depend on campaign rates and verified views.
+          Estimates only: actual earnings depend on campaign rates and verified views.
         </p>
       </div>
     </Card>

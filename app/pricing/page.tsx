@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DiscordCta } from "@/components/DiscordCta";
-import { ArrowRight, Coins, Percent, Wallet } from "lucide-react";
+import { ArrowRight, Coins, Wallet } from "lucide-react";
 import MarketingNav from "@/components/MarketingNav";
 import { MarketingFooter } from "@/components/marketing";
 import { Card, Stat } from "@/components/ui";
 import { Reveal } from "@/components/motion";
 
 export const metadata: Metadata = {
-  title: "Wondeed Pricing: 20% Fee, No Subscription",
+  title: "Wondeed Pricing: No Fee, No Subscription",
   description:
-    "Wondeed's standard fee is 20%, agreed per campaign. No subscription or setup cost. Clippers join free and can request a payout from $10.",
+    "Wondeed takes no cut: clippers earn the full per-view rate the brand sets. No subscription or setup cost. Clippers join free and can request a payout from $10.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
  * - MIN_PAYOUT_USD = 10 — lib/payout-math.ts
  * - Payouts are requested by the clipper and sent within 24 hours — lib/payout-actions.ts
  * - Brand budget ranges: under_1k / 1k_5k / 5k_25k / 25k_plus USD — lib/brand-actions.ts
- * - Platform take: negotiated per campaign (campaigns.platform_take_rate), 20% default
+ * - No platform fee: clippers earn the full rate — lib/payout-request.ts
  */
 
 const FLOW = [
@@ -27,24 +27,18 @@ const FLOW = [
     icon: Wallet,
     step: "01",
     title: "Brands fund a campaign",
-    body: "A brand sets a budget cap and a per-view rate, then tops up their balance before anything goes live. The cap includes Wondeed's fee. Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap, and unused budget stays in your balance for future campaigns.",
-  },
-  {
-    icon: Percent,
-    step: "02",
-    title: "Wondeed takes a standard cut",
-    body: `The platform take is agreed per campaign — the standard rate is 20% of campaign spend. That's the whole business model — no subscriptions, no seat fees, no setup costs for anyone.`,
+    body: "A brand sets a budget cap and a per-view rate, then tops up their balance before anything goes live. Clippers earn the full rate, so the cap is what clippers can be paid in total. Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap, and unused budget stays in your balance for future campaigns.",
   },
   {
     icon: Coins,
-    step: "03",
+    step: "02",
     title: "Clippers earn per verified view",
-    body: "Clippers post clips on their own accounts and earn based on verified views. Once they have at least $10 they request a payout, which is reviewed and sent within 24 hours.",
+    body: "Clippers post clips on their own accounts and earn the full rate for every verified view. Once they have at least $10 they request a payout, which is reviewed and sent within 24 hours.",
   },
 ];
 
 const RATE_CARD = [
-  { label: "Platform take", value: "20%", sub: "standard rate, agreed per campaign" },
+  { label: "Platform fee", value: "$0", sub: "clippers earn the full rate" },
   { label: "Brand signup", value: "$0", sub: "no setup, no subscription" },
   { label: "Clipper signup", value: "$0", sub: "free forever" },
   { label: "Payout minimum", value: "$10", sub: "sub-minimum balances carry forward" },
@@ -72,15 +66,15 @@ export default function PricingPage() {
             when views do.
           </Reveal>
           <Reveal immediate as="p" className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-ink-soft md:text-lg">
-            Wondeed&apos;s standard fee is 20%, agreed per campaign, with no subscription
-            or setup cost. On a campaign paying $40 per 100K verified views, the clipper
-            receives $32. Clippers join free and can request a payout from $10.
+            Wondeed takes no cut, and there is no subscription or setup cost. On a
+            campaign paying $40 per 100K verified views, the clipper receives $40.
+            Clippers join free and can request a payout from $10.
           </Reveal>
         </section>
 
         {/* Money flow */}
         <section className="mx-auto max-w-site px-6 pb-12 md:pb-20">
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2">
             {FLOW.map((s, i) => (
               <Reveal key={s.step} delay={i * 0.08} className="h-full">
                 <Card className="h-full p-6 md:p-8">

@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement as h, Fragment } from "react";
-import { MIN_PAYOUT_USD, PLATFORM_TAKE_RATE } from "../lib/payout-math.ts";
+import { MIN_PAYOUT_USD } from "../lib/payout-math.ts";
 import { nodeToMarkdown } from "../lib/node-to-markdown.ts";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -25,8 +25,8 @@ describe("pricing.md", () => {
   it("states the payout minimum from the code", () => {
     assert.match(md, new RegExp(`Payout minimum: \\$${MIN_PAYOUT_USD}\\.`));
   });
-  it("states the standard fee from the code", () => {
-    assert.match(md, new RegExp(`Platform fee: ${Math.round(PLATFORM_TAKE_RATE * 100)}% `));
+  it("says there is no platform fee", () => {
+    assert.match(md, /No platform fee: clippers earn the full per-view rate/);
   });
 });
 

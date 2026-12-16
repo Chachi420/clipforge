@@ -13,6 +13,8 @@ export const CLIP_STATUS: Record<TrackingStatus, { label: string; tone: "success
  *  Flagged clips stay: their earlier views may already have been paid. */
 export const APPROVED_STATUSES: TrackingStatus[] = ["tracking", "flagged"];
 
+export const isApproved = (status: string): boolean => (APPROVED_STATUSES as string[]).includes(status);
+
 /** Shown after submitting, on the website and in Discord. */
 export const reviewPromise = (count: number) =>
   `Our team will review and verify ${count === 1 ? "it" : "them"} within 24 hours. Views start counting once approved.`;

@@ -8,6 +8,7 @@ import { inPayoutOrder } from "./payout-methods";
 import { withApprovedPages } from "./approved-accounts";
 import { isHiddenFrom, readBestFollowers } from "./campaign-visibility";
 import * as mock from "./mock";
+import { APPROVED_STATUSES } from "./clip-status";
 import type {
   AuthProvider, Bounty, Campaign, Clip, ClipperProfile, EligibilityType, Payout,
   SavedPayoutMethod, SocialAccount, Team,
@@ -29,7 +30,6 @@ export function toCampaign(row: any, joinedIds?: Set<string>): Campaign {
     platforms: row.platforms, payoutMethods: payoutMethodsOf(row),
     ratePer100k: Number(row.rate_per_100k),
     platformRates: row.platform_rates ?? undefined,
-    platformTakeRate: row.platform_take_rate != null ? Number(row.platform_take_rate) : null,
     minViewsPerPost: row.min_views_per_post, minViewsTotal: row.min_views_total,
     daysLeft: row.days_left, startDate: row.start_date,
     budgetCap: row.budget_cap ?? undefined, durationMode: row.duration_mode,
@@ -100,7 +100,7 @@ function toProfile(row: any): ClipperProfile {
     discordId: row.discord_id ?? null,
     discordUsername: row.discord_username ?? null,
     discordInGuild: !!row.discord_in_guild,
-    clipsSubmitted: 0, avgClipsPerDay: 0, activeDays: 0,
+    clipsApproved: 0, avgClipsPerDay: 0, activeDays: 0,
   };
 }
 
@@ -234,7 +234,8 @@ export const getClipActivity = cache(async (userId: string): Promise<ClipActivit
     const { data, error } = await supabase
       .from("clips")
       .select("submitted_at")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .in("tracking_status", APPROVED_STATUSES);
     if (error) console.error("[db] getClipActivity failed:", userId, error.message);
     submittedAt = (data ?? []).map((r: any) => r.submitted_at);
   }
@@ -281,14 +282,14 @@ export const getProfile = cache(async (userId: string): Promise<ClipperProfile |
   // Three independent reads: run them together, not one after another.
   const [profile, { count, error: countError }, activity] = await Promise.all([
     getProfileRow(userId),
-    supabase.from("clips").select("id", { count: "exact", head: true }).eq("user_id", userId),
+    supabase.from("clips").select("id", { count: "exact", head: true }).eq("user_id", userId).in("tracking_status", APPROVED_STATUSES),
     getClipActivity(userId),
   ]);
   if (!profile) return null;
   if (countError) console.error("[db] getProfile clip count failed:", userId, countError.message);
   return {
     ...profile,
-    clipsSubmitted: count ?? 0,
+    clipsApproved: count ?? 0,
     activeDays: activity.activeDays,
     avgClipsPerDay: activity.avgClipsPerDay,
   };
@@ -376,7 +377,7 @@ export async function getPublicProfile(userId: string): Promise<ClipperProfile |
     role: "clipper",
     joinedAt: "",
     publicProfile: true,
-    clipsSubmitted: 0,
+    clipsApproved: 0,
     avgClipsPerDay: 0,
     activeDays: 0,
   };

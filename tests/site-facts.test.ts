@@ -12,7 +12,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { brandCost } from "../lib/payout-math.ts";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -173,16 +172,18 @@ const FACTS: Fact[] = [
         : null,
   },
   {
-    name: "a budget cap includes the fee (#25)",
+    name: "there is no platform fee: clippers earn the full rate",
     evidence: () => {
-      // $800 to clippers at the 20% fee is $1,000 of brand spend.
-      assert.equal(brandCost(800, 0.2), 1000);
-      // Pausing compares caps and funds with that spend.
+      // No fee anywhere in the money code: payouts use the rate as-is, and
+      // brand spend is exactly what clippers earned.
+      for (const f of ["lib/payout-math.ts", "lib/payout-request.ts", "lib/brand-spend.ts", "lib/payout-owed.ts"]) {
+        assert.doesNotMatch(read(f), /take_?rate|PLATFORM_TAKE/i);
+      }
       assert.match(read("lib/campaign-limits.ts"), /from "\.\/brand-spend"/);
     },
     contradicts: (line) =>
-      /fee (is )?(charged |added )?on top|plus (the |a )?(20% |platform )?fee|cap (doesn['’]t|does not) include/i.test(line)
-        ? "says the fee comes on top of the budget cap"
+      /\d+ ?% (platform )?(fee|cut|take)|(platform|standard) (fee|take|cut) (is|of)|before (the |Wondeed['’]s )?(platform )?fee|minus the (platform )?fee|fee (is )?(included|agreed)/i.test(line)
+        ? "mentions a platform fee, but Wondeed takes none"
         : null,
   },
   {

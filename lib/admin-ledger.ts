@@ -8,7 +8,7 @@
  * "latest views" read that way were silently wrong past that, and a balance
  * cost one query per brand plus one per campaign.
  */
-import { brandCost, roundCents } from "./payout-math.ts";
+import { roundCents } from "./payout-math.ts";
 import { readInChunks } from "./payout-views.ts";
 import type { StatsRow } from "./admin-campaign-stats.ts";
 
@@ -64,7 +64,7 @@ export interface BrandLedger {
 /**
  * Wallet for many brands in a fixed number of queries, however many brands:
  * funded = sum(brand_topups.amount); spent = what each campaign owes clippers
- * plus its own fee (brandCost, the same rule as lib/brand-spend.ts).
+ * (no fee on top, the same rule as lib/brand-spend.ts).
  */
 export async function getBrandLedgers(db: Db, brandIds: string[]): Promise<Record<string, BrandLedger>> {
   const totals = new Map(brandIds.map((id) => [id, { funded: 0, spent: 0 }]));
@@ -74,13 +74,13 @@ export async function getBrandLedgers(db: Db, brandIds: string[]): Promise<Recor
         rowsOrThrow("top-ups", await db.from("brand_topups").select("id, brand_id, amount").in("brand_id", chunk).order("id").range(from, to))
       ),
       readInChunks<any>(brandIds, async (chunk, from, to) =>
-        rowsOrThrow("brand campaigns", await db.from("campaigns").select("id, brand_id, platform_take_rate").in("brand_id", chunk).order("id").range(from, to))
+        rowsOrThrow("brand campaigns", await db.from("campaigns").select("id, brand_id").in("brand_id", chunk).order("id").range(from, to))
       ),
     ]);
     for (const t of topups) totals.get(t.brand_id)!.funded += Number(t.amount ?? 0);
     const stats = await campaignStatsRows(db, campaigns.map((c) => c.id));
     for (const c of campaigns) {
-      totals.get(c.brand_id)!.spent += brandCost(Number(stats.get(c.id)?.committed ?? 0), c.platform_take_rate);
+      totals.get(c.brand_id)!.spent += Number(stats.get(c.id)?.committed ?? 0);
     }
   }
   return Object.fromEntries(

@@ -12,14 +12,12 @@ const TIMESTAMP_CHARS = 16; // "2026-12-15T09:30"
 export default function CampaignStatsCard({
   stats,
   ratePer100k,
-  takeRate,
   budgetCap,
   unpaidAsOf,
   paysPerView,
 }: {
   stats: CampaignAdminStats | null;
   ratePer100k: number;
-  takeRate: number | null;
   budgetCap: number | null;
   unpaidAsOf: string | null;
   /** False for bounty and prize-pot campaigns, which pay by other rates. */
@@ -34,9 +32,9 @@ export default function CampaignStatsCard({
       </Card>
     );
   }
-  const estimate = estimateFromViews(stats.trackedViews, ratePer100k, takeRate);
+  const estimate = estimateFromViews(stats.trackedViews, ratePer100k);
   const hasCap = budgetCap != null && budgetCap > 0;
-  const health = budgetHealth(stats.brandCost, budgetCap);
+  const health = budgetHealth(stats.clipperPayout, budgetCap);
   const views = stats.trackedViews.toLocaleString("en-US");
 
   return (
@@ -50,13 +48,13 @@ export default function CampaignStatsCard({
         />
         <Stat
           label="Estimated payout"
-          value={formatMoney(estimate.clippers)}
-          sub={`to clippers · brand pays ${formatMoney(estimate.brand)} with the fee (${views} views ÷ 100k × ${formatMoney(ratePer100k)})`}
+          value={formatMoney(estimate)}
+          sub={`to clippers, and what the brand pays (${views} views ÷ 100k × ${formatMoney(ratePer100k)})`}
         />
         <Stat
           label="Budget used"
-          value={hasCap ? `${Math.round((stats.brandCost / budgetCap) * 100)}%` : "No cap"}
-          sub={hasCap ? `${formatMoney(stats.brandCost)} of ${formatMoney(budgetCap)}` : "Brand set no budget cap"}
+          value={hasCap ? `${Math.round((stats.clipperPayout / budgetCap) * 100)}%` : "No cap"}
+          sub={hasCap ? `${formatMoney(stats.clipperPayout)} of ${formatMoney(budgetCap)}` : "Brand set no budget cap"}
         />
       </div>
       <p className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink-faint">

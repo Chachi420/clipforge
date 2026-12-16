@@ -10,7 +10,6 @@ import { roundCents } from "./payout-math.ts";
 
 export interface CampaignTerms {
   rate: number;
-  takeRate: number;
   minViewsPerPost: number;
   minViewsTotal: number;
   /** The clipper's follower-tier multiplier in this campaign. */
@@ -54,7 +53,7 @@ export function computeRequest(clips: OwedClip[], terms: Map<string, CampaignTer
     for (const c of posts) {
       const gained = Math.max(0, c.now - c.prev);
       const rate = (c.bountyId ? t.bountyRates.get(c.bountyId) : undefined) ?? t.rate;
-      const payout = roundCents((gained / 100_000) * rate * (1 - t.takeRate) * (c.earnsBonus ? t.multiplier : 1));
+      const payout = roundCents((gained / 100_000) * rate * (c.earnsBonus ? t.multiplier : 1));
       if (payout <= 0) continue;
       if (!short) owed.clips.push({ id: c.id, campaignId, expected: c.paidViews, paid_views: c.now, payout });
       line.amount = roundCents(line.amount + payout);

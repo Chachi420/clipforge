@@ -13,7 +13,8 @@ const PLATFORM_ORDER: Platform[] = ["tiktok", "instagram", "youtube", "x"];
 const STATUSES = Object.keys(CLIP_STATUS) as TrackingStatus[];
 
 export interface ClipsSummary {
-  total: number;
+  /** Approved and flagged clips: the ones that count. */
+  approved: number;
   /** Views on approved and flagged clips. A clip in review or turned down is not counted anywhere. */
   countedViews: number;
   likesAndComments: number;
@@ -36,7 +37,7 @@ export function summarizeClips(clips: readonly Clip[]): ClipsSummary {
     }
   }
   return {
-    total: clips.length,
+    approved: APPROVED_STATUSES.reduce((n, s) => n + byStatus[s], 0),
     countedViews,
     likesAndComments,
     byStatus,

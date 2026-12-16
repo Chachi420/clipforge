@@ -2,7 +2,6 @@
 import { formatPayoutMethods } from "./campaign-payout-methods.ts";
 import { reviewReason } from "./clip-status.ts";
 import { PROMO_FORMATS } from "./content-options.ts";
-import { takeRateOf } from "./payout-math.ts";
 import { formatTight } from "./format.ts";
 import type { Owed } from "./payout-request.ts";
 import { PLATFORM_LABELS, type Campaign, type Clip } from "./types.ts";
@@ -49,7 +48,6 @@ export function briefRows(c: Campaign): BriefRow[] {
   const formats = (c.promoFormats ?? []).map((f) => PROMO_FORMATS.find((o) => o.value === f)?.label ?? f);
   const shapes = (c.aspectRatios ?? []).map((r) => SHAPES[r] ?? r);
   const clips = c.minClipsExpected ?? 1;
-  const fee = takeRateOf(c.platformTakeRate) * 100;
   const rows: BriefRow[] = [
     { label: "Post on", value: c.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ") },
     { label: "Hashtags", value: withMark("#", c.requiredHashtags), copy: "Copy hashtags" },
@@ -62,12 +60,11 @@ export function briefRows(c: Campaign): BriefRow[] {
     { label: "Approval", value: c.requiresPreapproval ? "The brand wants to see clips before you post. Ask support how to send yours" : "" },
     { label: "Who can join", value: whoCanJoin(c) },
     { label: "Paid by", value: formatPayoutMethods(c.payoutMethods) },
-    { label: "Our fee", value: fee ? `${Number(fee.toFixed(2))}% of what you earn` : "None" },
   ];
   return rows.filter((r) => r.value);
 }
 
-const BEFORE_JOINING = ["Post on", "Who can join", "Paid by", "Our fee"];
+const BEFORE_JOINING = ["Post on", "Who can join", "Paid by"];
 
 /** What someone needs to decide whether to join; the rest opens after joining. */
 export const joinRows = (c: Campaign): BriefRow[] => briefRows(c).filter((r) => BEFORE_JOINING.includes(r.label));

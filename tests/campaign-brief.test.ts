@@ -6,7 +6,7 @@ import type { Campaign } from "../lib/types.ts";
 
 const base = {
   platforms: ["instagram"], payoutMethods: ["paypal", "upi"], promoFormats: ["video"], aspectRatios: ["9:16"],
-  minClipsExpected: 1, eligibilityType: "open", platformTakeRate: 0.2, status: "active", daysLeft: 30,
+  minClipsExpected: 1, eligibilityType: "open", status: "active", daysLeft: 30,
 } as unknown as Campaign;
 const row = (over: Partial<Campaign>, label: string) => briefRows({ ...base, ...over }).find((r) => r.label === label);
 
@@ -19,7 +19,6 @@ describe("briefRows", () => {
       ["Upload by", "24 hours after you post"],
       ["Who can join", "Everyone"],
       ["Paid by", "PayPal, UPI"],
-      ["Our fee", "20% of what you earn"],
     ]);
   });
   it("adds missing # and @, and makes both easy to copy", () => {
@@ -30,11 +29,6 @@ describe("briefRows", () => {
     assert.equal(row({ minDurationSec: 15, maxDurationSec: 60 }, "Length")?.value, "15 to 60 seconds");
     assert.equal(row({ minDurationSec: 15 }, "Length")?.value, "At least 15 seconds");
     assert.equal(row({ maxDurationSec: 60 }, "Length")?.value, "Up to 60 seconds");
-  });
-  it("shows the campaign's own fee, and none when it is 0", () => {
-    assert.equal(row({ platformTakeRate: 0.125 }, "Our fee")?.value, "12.5% of what you earn");
-    assert.equal(row({ platformTakeRate: null }, "Our fee")?.value, "20% of what you earn");
-    assert.equal(row({ platformTakeRate: 0 }, "Our fee")?.value, "None");
   });
   it("says who can join in numbers", () => {
     assert.equal(row({ eligibilityType: "followers", minFollowers: 5000 }, "Who can join")?.value, "5,000+ followers on a verified account");
@@ -76,7 +70,7 @@ describe("rulesOf", () => {
 describe("joinRows", () => {
   it("tells a visitor where to post, who can join and how it pays, and nothing that is locked", () => {
     const rows = joinRows({ ...base, requiredHashtags: ["kick"], requiredTags: ["brand"], rules: "secret" } as Campaign);
-    assert.deepEqual(rows.map((r) => r.label), ["Post on", "Who can join", "Paid by", "Our fee"]);
+    assert.deepEqual(rows.map((r) => r.label), ["Post on", "Who can join", "Paid by"]);
   });
 });
 

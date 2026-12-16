@@ -33,7 +33,7 @@ describe("summarizeClips", () => {
     ]);
     assert.equal(s.countedViews, 1500);
     assert.equal(s.likesAndComments, 17);
-    assert.equal(s.total, 4);
+    assert.equal(s.approved, 2); // a and b; c (in review) and d (turned down) don't count
   });
 
   it("counts clips per status, with zero for a status nobody has", () => {
