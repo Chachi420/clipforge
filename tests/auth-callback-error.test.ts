@@ -6,6 +6,7 @@ test("Supabase link errors become plain English with a next step", () => {
   assert.match(explainDiscordLinkError("Identity is already linked to another user"), /different Wondeed account/);
   assert.match(explainDiscordLinkError("PKCE code verifier not found in storage."), /different browser/);
   assert.match(explainDiscordLinkError("access_denied"), /Authorize/);
+  assert.match(explainDiscordLinkError("Error getting user email from external provider"), /has no email on it/);
   assert.equal(explainDiscordLinkError("something new"), "Discord link failed: something new");
 });
 

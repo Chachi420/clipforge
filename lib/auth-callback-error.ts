@@ -21,6 +21,8 @@ const LINK_ERRORS: [RegExp, string][] = [
     "This Discord account is already linked to a different Wondeed account. If you used to sign in with Discord, sign out and open wondeed.com/login?discord=1. Otherwise connect a different Discord account."],
   [/code verifier not found|initiated in a different browser/i,
     "The link was finished in a different browser or app than the one it started in. Open Wondeed in your usual browser and try again."],
+  [/getting user email from external provider/i,
+    "Your Discord account has no email on it. In Discord, open User Settings → My Account, add an email and verify it, then try again."],
   [/access_denied|denied/i, "Discord access wasn't approved. Try again and choose Authorize."],
 ];
 
