@@ -38,12 +38,12 @@ const STEPS = [
   {
     n: "01",
     title: "Pick a campaign",
-    body: "Sign up and browse live briefs from real brands. The rate per 100K views, accepted platforms, and any bounties are shown before you join, so you know what a post is worth before you edit.",
+    body: "Sign up with Google and browse live briefs from real brands. The rate per 100K views, accepted platforms, and any bounties are shown before you join, so you know what a post is worth before you edit.",
   },
   {
     n: "02",
     title: "Connect your accounts",
-    body: "Post from your own TikTok, Instagram, or YouTube accounts. Link Discord and join the Wondeed server. It's required before you post, and it's where new campaigns drop first.",
+    body: "Connect your Discord right after you sign up. One tap adds you to the Wondeed server, which you need before you post and where new campaigns drop first. Then post from your own TikTok, Instagram, or YouTube accounts.",
   },
   {
     n: "03",
@@ -63,7 +63,7 @@ const FAQ_ITEMS = [
   { q: "When do I get paid?", a: "Whenever you like, once you have at least $10. Request a payout from your dashboard, our team reviews it, and the money goes to your UPI, PayPal, or crypto wallet within 24 hours." },
   { q: "What counts as a verified view?", a: "Views read directly from the platform, on a clip our team has approved. Every payout request is reviewed before money is sent, and fake views don't earn." },
   { q: "Can I do both banner promotion and content clipping?", a: "Yes. If a campaign offers both formats, you can run both on the same page or on different pages." },
-  { q: "Do I need to join the Discord?", a: "Yes. You need to link your Discord account and join the Wondeed server before you can post clips. It's also where new campaigns are announced and where you can ask the team and other clippers for help." },
+  { q: "Do I need to join the Discord?", a: "Yes. After you sign up with Google, connect your Discord and we add you to the Wondeed server. You need both before you can post clips. It's also where new campaigns are announced and where you can ask the team and other clippers for help." },
   { q: "Do I need to mark banner posts as ads?", a: "Yes. Banner promotions are paid brand placements, so use your platform's paid partnership or ad label. It keeps your page safe and the brand happy." },
 ];
 
