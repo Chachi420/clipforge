@@ -6,8 +6,11 @@ import { getSessionUser } from "@/lib/auth";
 import type { Flow, Kind } from "@/lib/flow-kind";
 import { checkHealth } from "@/lib/system-health";
 import { Badge, Card, EmptyState } from "@/components/ui";
+import RefreshViewsButton from "@/components/admin/RefreshViewsButton";
 
 export const dynamic = "force-dynamic";
+// "Refresh views now" runs the full view scan inside this page's function.
+export const maxDuration = 300;
 
 const DAYS = 7;
 const MAX_FAILURES = 500;
@@ -79,6 +82,8 @@ export default async function AdminSystemPage() {
           were told what to change, and may need help.
         </p>
       </div>
+
+      <RefreshViewsButton />
 
       <div className="flex flex-wrap gap-2">
         {checks.map((c) => (
