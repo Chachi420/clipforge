@@ -1,7 +1,7 @@
 /**
  * The brand wallet the admin panel shows (lib/admin-ledger.ts) must equal what
  * the rest of the app charges (lib/brand-spend.ts): top-ups minus, per
- * campaign, what clippers are owed plus that campaign's own fee.
+ * campaign, what clippers are owed (there is no fee).
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -16,7 +16,7 @@ import {
   latestViewsByClip,
 } from "../lib/admin-ledger.ts";
 
-type Campaign = { id: string; brand_id: string; platform_take_rate: number | null };
+type Campaign = { id: string; brand_id: string };
 type Topup = { id: string; brand_id: string; amount: number };
 
 /** Fake client: tables answer .select().in().order().range(), rpc answers by name. */
@@ -59,9 +59,9 @@ function fakeDb(opts: { campaigns: Campaign[]; topups: Topup[]; committed: Recor
 }
 
 const campaigns: Campaign[] = [
-  { id: "a", brand_id: "b1", platform_take_rate: null }, // default 20%
-  { id: "b", brand_id: "b1", platform_take_rate: 0.1 },
-  { id: "c", brand_id: "b2", platform_take_rate: 0.2 },
+  { id: "a", brand_id: "b1" },
+  { id: "b", brand_id: "b1" },
+  { id: "c", brand_id: "b2" },
 ];
 const topups: Topup[] = [
   { id: "t1", brand_id: "b1", amount: 1500 },
@@ -71,12 +71,12 @@ const topups: Topup[] = [
 const committed = { a: 800, b: 90, c: 400 };
 
 describe("admin brand ledger", () => {
-  it("funded minus spent, with each campaign's own fee", async () => {
+  it("funded minus what clippers earned", async () => {
     const l = await getBrandLedgers(fakeDb({ campaigns, topups, committed }), ["b1", "b2"]);
-    // b1 spent: 800 / 0.8 + 90 / 0.9 = 1000 + 100
-    assert.deepEqual(l.b1, { funded: 2000, spent: 1100, balance: 900 });
-    // b2 spent: 400 / 0.8 = 500, over its $100 of funds
-    assert.deepEqual(l.b2, { funded: 100, spent: 500, balance: -400 });
+    // b1 spent: 800 + 90
+    assert.deepEqual(l.b1, { funded: 2000, spent: 890, balance: 1110 });
+    // b2 spent: 400, over its $100 of funds
+    assert.deepEqual(l.b2, { funded: 100, spent: 400, balance: -300 });
   });
 
   it("matches what brandSpend charges the same brand", async () => {

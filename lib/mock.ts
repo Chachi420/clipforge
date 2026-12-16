@@ -16,7 +16,7 @@ export const profile: ClipperProfile = {
   role: "clipper",
   joinedAt: "2026-03-12",
   publicProfile: false,
-  clipsSubmitted: 1057,
+  clipsApproved: 1057,
   avgClipsPerDay: 2.9,
   activeDays: 281,
 };

@@ -3,7 +3,7 @@
  * campaign owes. Plain module (no "use server", no framework imports) so
  * tests/ can load it. The SQL is supabase/migrations/038_admin_stats.sql.
  */
-import { brandCost, roundCents, takeRateOf } from "./payout-math.ts";
+import { roundCents } from "./payout-math.ts";
 
 /** One row of admin_campaign_stats(). Numbers can arrive as strings (bigint). */
 export type StatsRow = {
@@ -16,7 +16,7 @@ export type StatsRow = {
 };
 
 export interface CampaignAdminStats {
-  /** Clips submitted, any status. */
+  /** Approved clips (tracking or flagged): rejected and in-review clips don't count. */
   clipCount: number;
   /** People who submitted at least one clip. */
   clippers: number;
@@ -24,10 +24,9 @@ export interface CampaignAdminStats {
   trackedClippers: number;
   /** Latest views on approved clips, added up. */
   trackedViews: number;
-  /** Owed to clippers: recorded payouts plus earnings nobody has requested yet. */
+  /** Owed to clippers: recorded payouts plus earnings nobody has requested yet.
+   *  Also what the brand pays: there is no platform fee. */
   clipperPayout: number;
-  /** What the brand pays for that: clipper payout plus the platform fee. */
-  brandCost: number;
 }
 
 export const EMPTY_STATS: CampaignAdminStats = {
@@ -36,15 +35,11 @@ export const EMPTY_STATS: CampaignAdminStats = {
   trackedClippers: 0,
   trackedViews: 0,
   clipperPayout: 0,
-  brandCost: 0,
 };
 
 const n = (v: number | string | null | undefined) => Number(v ?? 0) || 0;
 
-export function toCampaignStats(
-  row: StatsRow | undefined,
-  takeRate: number | null | undefined
-): CampaignAdminStats {
+export function toCampaignStats(row: StatsRow | undefined): CampaignAdminStats {
   if (!row) return EMPTY_STATS;
   const committed = n(row.committed);
   return {
@@ -53,25 +48,18 @@ export function toCampaignStats(
     trackedClippers: n(row.tracked_clippers),
     trackedViews: n(row.tracked_views),
     clipperPayout: roundCents(committed),
-    // Same rule as lib/brand-spend.ts: the fee is priced on the exact amount.
-    brandCost: brandCost(committed, takeRate),
   };
 }
 
 /**
- * Rough payout from views alone: views / 100k x the campaign rate. The brand
- * pays that; clippers get it minus the platform fee (lib/payout-request.ts).
+ * Rough payout from views alone: views / 100k x the campaign rate. Clippers
+ * get all of it and the brand pays the same: there is no platform fee.
  * It ignores what changes the real figure per clip: minimum views, follower
  * tier multipliers, bounty rates, and views a clip had before it was submitted
  * (never paid). So it is a guide, not the amount a payout will be.
  */
-export function estimateFromViews(
-  views: number,
-  ratePer100k: number,
-  takeRate: number | null | undefined
-): { brand: number; clippers: number } {
-  const brand = roundCents((Math.max(0, views) / 100_000) * Math.max(0, ratePer100k));
-  return { brand, clippers: roundCents(brand * (1 - takeRateOf(takeRate))) };
+export function estimateFromViews(views: number, ratePer100k: number): number {
+  return roundCents((Math.max(0, views) / 100_000) * Math.max(0, ratePer100k));
 }
 
 export type BudgetHealth = "ok" | "warn" | "over";

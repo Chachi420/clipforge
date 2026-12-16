@@ -36,7 +36,7 @@ export async function enforceLimits(
   const campaigns = await readAllById<any>(async (afterId, limit) => {
     let query = db
       .from("campaigns")
-      .select("id, name, status, budget_cap, brand_id, platform_take_rate")
+      .select("id, name, status, budget_cap, brand_id")
       .neq("status", "pending")
       .order("id")
       .limit(limit);
@@ -73,11 +73,11 @@ export async function enforceLimits(
   return { paused, errors };
 }
 
-// Caps and funds count the fee too (#25): a $1,000 cap means the brand pays at most $1,000.
+// A $1,000 cap means clippers are paid at most $1,000: there is no fee on top.
 async function limitReached(db: Db, campaign: any, brandSpent: Map<string, Promise<number>>): Promise<string | null> {
   const cap = Number(campaign.budget_cap ?? 0);
   if (cap > 0) {
-    const spent = await campaignSpend(db, campaign.id, campaign.platform_take_rate);
+    const spent = await campaignSpend(db, campaign.id);
     if (spent >= cap) return `spend (${formatMoney(spent)}) reached the budget cap (${formatMoney(cap)})`;
   }
   if (!campaign.brand_id) return null;

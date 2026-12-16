@@ -69,7 +69,7 @@ export default async function ClipsPage({ searchParams }: { searchParams: { clip
           <Card className="grid grid-cols-3 divide-x divide-line/10" >
             {[
               ["Verified views", formatCompact(summary.countedViews)],
-              ["Total clips", formatCompact(summary.total)],
+              ["Approved clips", formatCompact(summary.approved)],
               ["Likes and comments", formatCompact(summary.likesAndComments)],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0 p-4 sm:p-5">

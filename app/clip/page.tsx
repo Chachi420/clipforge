@@ -58,8 +58,8 @@ const STEPS = [
 ];
 
 const FAQ_ITEMS = [
-  { q: "Is joining free?", a: "Yes. No sign-up fee, no subscription. Wondeed takes a platform fee from campaign payouts (set per campaign, standard rate 20%) and you keep the rest of the published rate." },
-  { q: "How much can I earn?", a: "Each campaign sets its own rate per 100K verified views, and you see it before you join. At an example rate of $40 per 100K, a clip with 100K verified views earns $40 before the platform fee." },
+  { q: "Is joining free?", a: "Yes. No sign-up fee, no subscription, and Wondeed takes no cut: you keep the full published rate." },
+  { q: "How much can I earn?", a: "Each campaign sets its own rate per 100K verified views, and you see it before you join. At an example rate of $40 per 100K, a clip with 100K verified views earns $40." },
   { q: "When do I get paid?", a: "Whenever you like, once you have at least $10. Request a payout from your dashboard, our team reviews it, and the money goes to your UPI, PayPal, or crypto wallet within 24 hours." },
   { q: "What counts as a verified view?", a: "Views read directly from the platform, on a clip our team has approved. Every payout request is reviewed before money is sent, and fake views don't earn." },
   { q: "Can I do both banner promotion and content clipping?", a: "Yes. If a campaign offers both formats, you can run both on the same page or on different pages." },

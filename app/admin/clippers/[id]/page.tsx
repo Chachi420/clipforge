@@ -6,6 +6,7 @@ import { Badge, Card } from "@/components/ui";
 import { getAdminClipperDetail, setClipperStatus } from "@/lib/admin-actions";
 import { formatMoney, formatCompact } from "@/lib/format";
 import { call } from "@/lib/action-result";
+import { APPROVED_STATUSES } from "@/lib/clip-status";
 
 export const dynamic = "force-dynamic";
 
@@ -56,8 +57,8 @@ export default async function AdminClipperDetailPage({
           <p className="mt-1 text-2xl font-bold text-ink">{formatMoney(c.totalEarned)}</p>
         </Card>
         <Card className="p-5">
-          <p className="text-xs uppercase tracking-wider text-ink-faint">Clips</p>
-          <p className="mt-1 text-2xl font-bold text-ink">{c.clips.length}</p>
+          <p className="text-xs uppercase tracking-wider text-ink-faint">Approved clips</p>
+          <p className="mt-1 text-2xl font-bold text-ink">{c.clips.filter((k) => (APPROVED_STATUSES as string[]).includes(k.status)).length}</p>
         </Card>
         <Card className="p-5">
           <p className="text-xs uppercase tracking-wider text-ink-faint">Verified accounts</p>

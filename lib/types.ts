@@ -27,8 +27,6 @@ export interface Campaign {
   /** rate per 100k views; per-platform overrides win over global */
   ratePer100k: number;
   platformRates?: Partial<Record<Platform, number>>;
-  /** platform take for this campaign (0-1), negotiated per client; defaults to 0.2 */
-  platformTakeRate?: number | null;
   minViewsPerPost: number;
   minViewsTotal: number;
   daysLeft: number;
@@ -201,7 +199,7 @@ export interface ClipperProfile {
   discordId?: string | null;
   discordUsername?: string | null;
   discordInGuild?: boolean;
-  clipsSubmitted: number;
+  clipsApproved: number;
   avgClipsPerDay: number;
   activeDays: number;
 }

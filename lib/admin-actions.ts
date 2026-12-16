@@ -2,7 +2,7 @@
 
 
 import { attempt } from "./action-result";
-import { requireFlagReason } from "./clip-status";
+import { APPROVED_STATUSES, requireFlagReason } from "./clip-status";
 import { approvalBlock, fillPageName, payoutBlock, type ClipPage } from "./clip-approval";
 import { isPostTaken, POST_TAKEN_MESSAGE } from "@/lib/duplicate-post";
 import { parseResourceLinks } from "./resource-links";
@@ -525,7 +525,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
       db.from("campaigns").select("id", { count: "exact", head: true }).eq("status", "active"),
       db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "clipper"),
       db.from("brands").select("id", { count: "exact", head: true }),
-      db.from("clips").select("id", { count: "exact", head: true }),
+      db.from("clips").select("id", { count: "exact", head: true }).in("tracking_status", APPROVED_STATUSES),
       db.from("clips").select("id", { count: "exact", head: true }).eq("tracking_status", "flagged"),
     ]);
   if (verifs.error) throw new Error(verifs.error.message);
@@ -1029,13 +1029,14 @@ export interface AdminClipper {
 export async function getAdminClippers(): Promise<AdminClipper[]> {
   await requireAdmin();
   const db = adminDb();
-  // One query: the database counts each clipper's clips and verified accounts.
+  // One query: the database counts each clipper's approved clips and verified accounts.
   const { data: profiles, error } = await db
     .from("profiles")
     .select(
       "id, display_name, email, status, created_at, clips!clips_user_id_fkey(count), social_accounts(count), payouts(estimated_amount, final_amount, status)"
     )
     .eq("role", "clipper")
+    .in("clips.tracking_status", APPROVED_STATUSES)
     .eq("social_accounts.verified", true)
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
@@ -1319,7 +1320,6 @@ export interface AdminCampaign {
   category: string;
   status: string;
   ratePer100k: number;
-  platformTakeRate: number | null;
   budgetCap: number | null;
   platforms: string[];
   brandId: string | null;
@@ -1337,7 +1337,7 @@ export async function getAdminCampaigns(statusFilter?: string): Promise<AdminCam
   let q = db
     .from("campaigns")
     .select(
-      "id, slug, name, type, category, status, rate_per_100k, platform_take_rate, budget_cap, platforms, created_at, brand_id, brands(name)"
+      "id, slug, name, type, category, status, rate_per_100k, budget_cap, platforms, created_at, brand_id, brands(name)"
     )
     .order("created_at", { ascending: false })
     .limit(500);
@@ -1367,13 +1367,12 @@ export async function getAdminCampaigns(statusFilter?: string): Promise<AdminCam
     category: r.category,
     status: r.status,
     ratePer100k: Number(r.rate_per_100k ?? 0),
-    platformTakeRate: r.platform_take_rate != null ? Number(r.platform_take_rate) : null,
     budgetCap: r.budget_cap != null ? Number(r.budget_cap) : null,
     platforms: r.platforms ?? [],
     brandId: r.brand_id ?? null,
     brandName: r.brands?.name || "—",
     brandBalance: r.brand_id && ledgers?.[r.brand_id] ? ledgers[r.brand_id].balance : null,
-    stats: stats ? toCampaignStats(stats.get(r.id), r.platform_take_rate) : null,
+    stats: stats ? toCampaignStats(stats.get(r.id)) : null,
     createdAt: (r.created_at ?? "").slice(0, 10),
   }));
 }
@@ -1408,7 +1407,6 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
     platforms: r.platforms, payoutMethods: payoutMethodsOf(r),
     ratePer100k: Number(r.rate_per_100k),
     platformRates: r.platform_rates ?? undefined,
-    platformTakeRate: r.platform_take_rate != null ? Number(r.platform_take_rate) : null,
     minViewsPerPost: r.min_views_per_post, minViewsTotal: r.min_views_total,
     daysLeft: r.days_left, startDate: r.start_date,
     budgetCap: r.budget_cap ?? undefined, durationMode: r.duration_mode,
@@ -1458,7 +1456,7 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
       budgetUsedPct: Number(row.budget_used_pct ?? 0),
     })),
     brandName,
-    stats: stats ? toCampaignStats(stats.get(campaign.id), campaign.platformTakeRate) : null,
+    stats: stats ? toCampaignStats(stats.get(campaign.id)) : null,
     unpaidAsOf: ((unpaidRes.data as any)?.updated_at as string | undefined) ?? null,
   };
 }
@@ -1483,32 +1481,6 @@ async function updateCampaignRate__impl(id: string, ratePer100k: number) {
     targetId: id,
     summary: `Changed rate on “${(camp as any)?.name ?? id}”: $${Number((camp as any)?.rate_per_100k ?? 0)} → $${rate} / 100k`,
     metadata: { from: Number((camp as any)?.rate_per_100k ?? 0), to: rate },
-  });
-  revalidatePath("/admin/campaigns");
-  revalidatePath("/admin");
-  revalidatePath("/brand", "layout");
-}
-
-/** Change the platform take on a campaign (per-client negotiated cut, 0-1). */
-async function updateCampaignTakeRate__impl(id: string, takeRate: number) {
-  await requireAdmin();
-  const take = Number(takeRate);
-  if (!(take >= 0 && take < 1)) throw new Error("Take must be between 0% and 99%.");
-  const db = adminDb();
-  const { data: camp } = await db.from("campaigns").select("name, platform_take_rate").eq("id", id).single();
-  const { error } = await db
-    .from("campaigns")
-    .update({ platform_take_rate: take })
-    .eq("id", id)
-    .in("status", ["active", "paused", "pending"]);
-  if (error) throw new Error(error.message);
-  await logAdminActionInternal({
-    actor: PANEL_ACTOR,
-    action: "campaign.take_change",
-    targetType: "campaign",
-    targetId: id,
-    summary: `Changed platform take on “${(camp as any)?.name ?? id}”: ${Math.round(Number((camp as any)?.platform_take_rate ?? 0.2) * 100)}% → ${Math.round(take * 100)}%`,
-    metadata: { from: Number((camp as any)?.platform_take_rate ?? 0.2), to: take },
   });
   revalidatePath("/admin/campaigns");
   revalidatePath("/admin");
@@ -1702,10 +1674,6 @@ export async function updateUserRole(...args: Parameters<typeof updateUserRole__
 
 export async function updateCampaignRate(...args: Parameters<typeof updateCampaignRate__impl>) {
   return attempt(() => updateCampaignRate__impl(...args));
-}
-
-export async function updateCampaignTakeRate(...args: Parameters<typeof updateCampaignTakeRate__impl>) {
-  return attempt(() => updateCampaignTakeRate__impl(...args));
 }
 
 export async function updateFeedback(...args: Parameters<typeof updateFeedback__impl>) {

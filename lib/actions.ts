@@ -142,7 +142,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   {
     const { data: topups } = await svc.from("brand_topups").select("amount").eq("brand_id", (campaign as any).brand_id);
     const funded = (topups ?? []).reduce((s: number, t: any) => s + Number(t.amount ?? 0), 0);
-    // Spend including the fee (lib/brand-spend.ts).
+    // Spend (lib/brand-spend.ts).
     let spent: number;
     try {
       spent = await brandSpend(svc, (campaign as any).brand_id);

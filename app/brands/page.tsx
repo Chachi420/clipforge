@@ -67,7 +67,7 @@ const WONDEED_WAY = [
   { title: "Pay per verified view", body: "The rate is set by you, published before anyone posts." },
   { title: "Reach is the product", body: "You only pay for views that actually happened." },
   { title: "Live dashboard", body: "Every clip, its views, and your spend — right now." },
-  { title: "Budget cap, fee included", body: "Set it once. The campaign pauses when spend reaches it." },
+  { title: "Budget cap, no fee on top", body: "Set it once. The campaign pauses when spend reaches it." },
 ];
 
 const FAQ_ITEMS = [

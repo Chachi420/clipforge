@@ -451,9 +451,8 @@ export const BLOG_POSTS: BlogPost[] = [
     content: (
       <>
         <p className={p}>
-          <strong className="text-ink">Short answer:</strong> Content Rewards takes a smaller
-          cut from clippers (10% against Wondeed&apos;s 20%) and lets you withdraw from $1.
-          Wondeed pays by UPI, PayPal or crypto within 24 hours of a request and has no
+          <strong className="text-ink">Short answer:</strong> Wondeed takes no cut from
+          clippers, while Content Rewards takes 10% and lets you withdraw from $1. Wondeed pays by UPI, PayPal or crypto within 24 hours of a request and has no
           minimum budget for brands. Vyro asks brands for at least $1,000 and doesn&apos;t
           publish its clipper fees or payout rules on its website.
         </p>
@@ -476,7 +475,7 @@ export const BLOG_POSTS: BlogPost[] = [
             <tbody>
               <tr className="border-b border-line/10">
                 <td className="py-2 pr-4 font-semibold text-ink">Fee</td>
-                <td className="py-2 pr-4">20% standard, agreed per campaign</td>
+                <td className="py-2 pr-4">None: clippers earn the full rate</td>
                 <td className="py-2 pr-4">10% of clipper earnings; 0% on per-post and retainer campaigns of $5,000+</td>
                 <td className="py-2">Not published</td>
               </tr>
@@ -515,9 +514,8 @@ export const BLOG_POSTS: BlogPost[] = [
         </div>
         <h2 className={h2}>Fees</h2>
         <p className={p}>
-          <strong className="text-ink">Wondeed:</strong> the standard fee is 20% of campaign
-          spend, agreed per campaign, and it comes out of the campaign rate. Clippers pay
-          nothing to join or post.
+          <strong className="text-ink">Wondeed:</strong> no fee. Clippers earn the full
+          campaign rate and pay nothing to join or post.
         </p>
         <p className={p}>
           <strong className="text-ink">Content Rewards:</strong> its{" "}
@@ -661,7 +659,6 @@ export const BLOG_POSTS: BlogPost[] = [
         <ul className={ul}>
           <li>Wondeed is new, and few campaigns run at once. Check the live list before you plan around it.</li>
           <li>Only YouTube has an official stats API. Instagram and TikTok numbers depend on reading the public post, so a private or deleted post can&apos;t be counted.</li>
-          <li>The standard fee is 20%, higher than some other platforms. Our <a className="underline" href="/blog/wondeed-vs-content-rewards-vs-vyro">comparison</a> shows where others are cheaper.</li>
         </ul>
         <h2 className={h2}>How to check any clipping platform</h2>
         <ul className={ul}>
@@ -687,24 +684,24 @@ export const BLOG_POSTS: BlogPost[] = [
     readTime: "4 min read",
     published: "2026-12-12",
     excerpt:
-      "For brands: how per-view pricing works on Wondeed, what the 20% fee covers, how far a budget goes at real campaign rates, and how the budget cap protects you.",
+      "For brands: how per-view pricing works on Wondeed, how far a budget goes at real campaign rates, and how the budget cap protects you.",
     content: (
       <>
         <p className={p}>
           <strong className="text-ink">Short answer:</strong> on Wondeed you choose a rate per
-          100,000 views and a budget cap. You pay only for verified views, the cap includes
-          Wondeed&apos;s fee, and there is no minimum budget, setup fee or subscription. A
+          100,000 views and a budget cap. You pay only for verified views, Wondeed takes no
+          fee, and there is no minimum budget, setup fee or subscription. A
           $1,000 budget at $40 per 100K views buys about 2.5 million views.
         </p>
         <h2 className={h2}>The three numbers you set</h2>
         <ul className={ul}>
           <li>
             <strong className="text-ink">Rate per 100K views.</strong> What you pay for every
-            100,000 verified views. Clippers receive this rate minus the platform fee.
+            100,000 verified views. Clippers receive this full rate.
           </li>
           <li>
-            <strong className="text-ink">Budget cap.</strong> What the campaign may spend,
-            fee included. Spend is checked daily and after each payout request, and the
+            <strong className="text-ink">Budget cap.</strong> What the campaign may spend.
+            Spend is checked daily and after each payout request, and the
             campaign pauses at the first check after it reaches the cap.
           </li>
           <li>
@@ -714,9 +711,8 @@ export const BLOG_POSTS: BlogPost[] = [
         </ul>
         <h2 className={h2}>Where the money goes</h2>
         <p className={p}>
-          Wondeed&apos;s standard fee is 20% of campaign spend, agreed per campaign. It is
-          part of your budget, not added on: with a $1,000 cap at the standard fee, up to
-          $800 goes to clippers and $200 to Wondeed. You top up your balance before a
+          All of it goes to clippers: Wondeed takes no fee, so a $1,000 cap means up to
+          $1,000 paid to clippers. You top up your balance before a
           campaign goes live, and anything you don&apos;t spend stays in your balance for
           your next campaign.
         </p>
@@ -732,28 +728,24 @@ export const BLOG_POSTS: BlogPost[] = [
               <tr className="border-b border-line/10 text-ink">
                 <th className="py-2 pr-4 font-semibold">Rate per 100K views</th>
                 <th className="py-2 pr-4 font-semibold">Per 1,000 views</th>
-                <th className="py-2 pr-4 font-semibold">Views for $1,000</th>
-                <th className="py-2 font-semibold">To clippers (20% fee)</th>
+                <th className="py-2 font-semibold">Views for $1,000</th>
               </tr>
             </thead>
             <tbody>
               <tr className="border-b border-line/10">
                 <td className="py-2 pr-4">$3</td>
                 <td className="py-2 pr-4">$0.03</td>
-                <td className="py-2 pr-4">about 33.3 million</td>
-                <td className="py-2">$2.40 per 100K</td>
+                <td className="py-2">about 33.3 million</td>
               </tr>
               <tr className="border-b border-line/10">
                 <td className="py-2 pr-4">$10 (example)</td>
                 <td className="py-2 pr-4">$0.10</td>
-                <td className="py-2 pr-4">10 million</td>
-                <td className="py-2">$8 per 100K</td>
+                <td className="py-2">10 million</td>
               </tr>
               <tr>
                 <td className="py-2 pr-4">$40</td>
                 <td className="py-2 pr-4">$0.40</td>
-                <td className="py-2 pr-4">2.5 million</td>
-                <td className="py-2">$32 per 100K</td>
+                <td className="py-2">2.5 million</td>
               </tr>
             </tbody>
           </table>
@@ -778,7 +770,7 @@ export const BLOG_POSTS: BlogPost[] = [
         </p>
         <p className={p}>
           Ready to run one? <a className="underline" href="/brands">Start on the brands page</a>, or
-          see <a className="underline" href="/pricing">pricing</a> for the full fee details.
+          see <a className="underline" href="/pricing">pricing</a> for the full details.
         </p>
       </>
     ),

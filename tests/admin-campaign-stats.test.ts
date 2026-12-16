@@ -17,57 +17,36 @@ const row = (over: Partial<StatsRow> = {}): StatsRow => ({
 });
 
 describe("estimate from views", () => {
-  it("prices views at the rate per 100k, minus the fee for clippers", () => {
-    // 250,000 views at $30 per 100k = $75 for the brand; clippers get 80% of it.
-    assert.deepEqual(estimateFromViews(250_000, 30, 0.2), { brand: 75, clippers: 60 });
-  });
-
-  it("uses the campaign's own fee, and the default when it has none", () => {
-    assert.equal(estimateFromViews(100_000, 10, 0.1).clippers, 9);
-    assert.equal(estimateFromViews(100_000, 10, null).clippers, 8);
+  it("prices views at the full rate per 100k: there is no fee", () => {
+    assert.equal(estimateFromViews(250_000, 30), 75);
   });
 
   it("is zero with no views or no rate", () => {
-    assert.deepEqual(estimateFromViews(0, 30, 0.2), { brand: 0, clippers: 0 });
-    assert.deepEqual(estimateFromViews(50_000, 0, 0.2), { brand: 0, clippers: 0 });
+    assert.equal(estimateFromViews(0, 30), 0);
+    assert.equal(estimateFromViews(50_000, 0), 0);
   });
 
   it("rounds to whole cents", () => {
-    assert.equal(estimateFromViews(41_200, 30, 0.2).brand, 12.36);
+    assert.equal(estimateFromViews(41_200, 30), 12.36);
   });
 });
 
 describe("admin campaign stats", () => {
   it("reads bigint strings as numbers", () => {
-    const s = toCampaignStats(row(), 0.2);
+    const s = toCampaignStats(row());
     assert.equal(s.trackedViews, 250000);
     assert.equal(s.clipCount, 12);
     assert.equal(s.clippers, 5);
     assert.equal(s.trackedClippers, 3);
-  });
-
-  it("prices the brand's cost with the campaign's own fee", () => {
-    assert.equal(toCampaignStats(row({ committed: 800 }), 0.2).brandCost, 1000);
-    assert.equal(toCampaignStats(row({ committed: 90 }), 0.1).brandCost, 100);
-  });
-
-  it("uses the default fee when the campaign has none", () => {
-    assert.equal(toCampaignStats(row({ committed: 800 }), null).brandCost, 1000);
+    assert.equal(s.clipperPayout, 800);
   });
 
   it("shows a campaign with no row as all zeros", () => {
-    assert.deepEqual(toCampaignStats(undefined, 0.2), EMPTY_STATS);
-  });
-
-  it("keeps a campaign with no clips at zero", () => {
-    const s = toCampaignStats(row({ clip_count: 0, clippers: 0, tracked_clippers: 0, tracked_views: 0, committed: 0 }), 0.2);
-    assert.equal(s.clippers, 0);
-    assert.equal(s.clipperPayout, 0);
-    assert.equal(s.brandCost, 0);
+    assert.deepEqual(toCampaignStats(undefined), EMPTY_STATS);
   });
 
   it("treats null columns as zero", () => {
-    const s = toCampaignStats(row({ tracked_views: null, committed: null }), 0.2);
+    const s = toCampaignStats(row({ tracked_views: null, committed: null }));
     assert.equal(s.trackedViews, 0);
     assert.equal(s.clipperPayout, 0);
   });

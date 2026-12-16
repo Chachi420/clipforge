@@ -3,10 +3,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { computeRequest, type CampaignTerms, type OwedClip } from "../lib/payout-request.ts";
 
-// $40 per 100k views, 20% take: $0.00032 a view.
+// $40 per 100k views: $0.0004 a view.
 const terms = (over: Partial<CampaignTerms> = {}): CampaignTerms => ({
   rate: 40,
-  takeRate: 0.2,
   minViewsPerPost: 0,
   minViewsTotal: 0,
   multiplier: 1,
@@ -31,7 +30,7 @@ describe("computeRequest", () => {
       [clip("own"), clip("unproven", { earnsBonus: false })],
       new Map([["A", terms({ multiplier: 1.5 })]])
     );
-    assert.deepEqual(out.clips.map((c) => [c.id, c.payout]), [["own", 48], ["unproven", 32]]);
+    assert.deepEqual(out.clips.map((c) => [c.id, c.payout]), [["own", 60], ["unproven", 40]]);
   });
 
   it("pays the views not yet paid, across campaigns, as one total", () => {
@@ -39,14 +38,14 @@ describe("computeRequest", () => {
       [clip("1"), clip("2", { campaignId: "B", now: 50_000, prev: 20_000, paidViews: 20_000 })],
       new Map([["A", terms()], ["B", terms()]])
     );
-    assert.equal(out.total, 41.6); // $32 + $9.60
+    assert.equal(out.total, 52); // $40 + $12
     assert.deepEqual(out.lines, [
-      { campaignId: "A", amount: 32, views: 100_000, clips: 1 },
-      { campaignId: "B", amount: 9.6, views: 30_000, clips: 1 },
+      { campaignId: "A", amount: 40, views: 100_000, clips: 1 },
+      { campaignId: "B", amount: 12, views: 30_000, clips: 1 },
     ]);
     assert.deepEqual(out.clips, [
-      { id: "1", campaignId: "A", expected: null, paid_views: 100_000, payout: 32 },
-      { id: "2", campaignId: "B", expected: 20_000, paid_views: 50_000, payout: 9.6 },
+      { id: "1", campaignId: "A", expected: null, paid_views: 100_000, payout: 40 },
+      { id: "2", campaignId: "B", expected: 20_000, paid_views: 50_000, payout: 12 },
     ]);
   });
 
@@ -64,7 +63,7 @@ describe("computeRequest", () => {
   it("applies the campaign minimum to the clipper's total views there", () => {
     const t = new Map([["A", terms({ minViewsTotal: 25_000 })]]);
     assert.equal(computeRequest([clip("1", { now: 20_000 })], t).total, 0);
-    assert.equal(computeRequest([clip("1", { now: 20_000 }), clip("2", { now: 10_000 })], t).total, 9.6);
+    assert.equal(computeRequest([clip("1", { now: 20_000 }), clip("2", { now: 10_000 })], t).total, 12);
   });
 
   it("uses the bounty rate and the follower multiplier", () => {
@@ -72,7 +71,7 @@ describe("computeRequest", () => {
       [clip("1", { bountyId: "b1" })],
       new Map([["A", terms({ bountyRates: new Map([["b1", 100]]), multiplier: 1.5 })]])
     );
-    assert.equal(out.total, 120); // 100k views at $100, less 20%, times 1.5
+    assert.equal(out.total, 150); // 100k views at $100, times 1.5
   });
 
   it("skips clips of a campaign that cannot be priced", () => {
@@ -84,12 +83,12 @@ describe("computeRequest", () => {
       [clip("1", { now: 48_200 }), clip("2", { now: 12_600 }), clip("small", { now: 860 })],
       new Map([["A", terms({ minViewsPerPost: 1_000, minViewsTotal: 100_000 })]])
     );
-    assert.deepEqual(out.held, [{ campaignId: "A", views: 60_800, need: 100_000, amount: 19.45 }]);
+    assert.deepEqual(out.held, [{ campaignId: "A", views: 60_800, need: 100_000, amount: 24.32 }]);
     assert.deepEqual([out.total, out.lines, out.clips], [0, [], []]);
   });
 
   it("holds nothing back once the total is reached", () => {
     const out = computeRequest([clip("1")], new Map([["A", terms({ minViewsTotal: 100_000 })]]));
-    assert.deepEqual([out.held, out.total], [[], 32]);
+    assert.deepEqual([out.held, out.total], [[], 40]);
   });
 });

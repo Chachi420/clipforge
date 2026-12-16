@@ -4,7 +4,7 @@ Wondeed is a pay-per-view clipping marketplace at https://wondeed.com.
 
 ## What it is
 
-Brands run clipping campaigns: they set a budget cap and a per-view rate, fund their balance up front (prepay only), and clippers post short clips about the brand. Clippers earn money for every verified view their clips get. Wondeed's platform fee is agreed per campaign (standard rate 20% of brand spend). There are no subscriptions, setup fees, or seat charges.
+Brands run clipping campaigns: they set a budget cap and a per-view rate, fund their balance up front (prepay only), and clippers post short clips about the brand. Clippers earn money for every verified view their clips get. Wondeed takes no cut: clippers earn the full per-view rate. There are no subscriptions, setup fees, or seat charges.
 
 ## For clippers
 
@@ -17,7 +17,7 @@ Brands run clipping campaigns: they set a budget cap and a per-view rate, fund t
 ## For brands
 
 - Request brand access, pick a budget range (under $1K, $1K–$5K, $5K–$25K, $25K+), set a per-view rate and budget cap per campaign.
-- The budget cap includes Wondeed's fee: a $1,000 cap means about $1,000 of total spend, up to $800 of it to clippers at the standard 20%.
+- There is no platform fee: a $1,000 budget cap means up to $1,000 paid to clippers.
 - Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap.
 - Live dashboard shows verified views per clip, spend against cap, and per-clipper reach.
 - Campaigns can set minimum view thresholds per post as a quality filter.

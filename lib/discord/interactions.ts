@@ -584,7 +584,7 @@ async function cmdProfile(uid: string) {
         thumbnail: p.avatarUrl || undefined,
         fields: [
           { name: "Status", value: p.status, inline: true },
-          { name: "Clips submitted", value: num(p.clipsSubmitted), inline: true },
+          { name: "Approved clips", value: num(p.clipsApproved), inline: true },
           { name: "Active days", value: num(p.activeDays), inline: true },
           { name: "Public profile", value: p.publicProfile ? "On" : "Off", inline: true },
         ],

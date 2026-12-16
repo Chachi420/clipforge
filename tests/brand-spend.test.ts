@@ -1,13 +1,12 @@
 /**
- * A budget cap includes the fee (#25): spend = clipper earnings + fee, per
- * campaign, each campaign with its own fee.
+ * Brand spend is exactly what clippers earned: there is no platform fee.
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { brandSpend, campaignSpend } from "../lib/brand-spend.ts";
 
 /** Fake db: campaign rows by id, clipper totals by campaign id. */
-function fakeDb(campaigns: { id: string; brand_id: string; platform_take_rate: number | null }[], earned: Record<string, number>) {
+function fakeDb(campaigns: { id: string; brand_id: string }[], earned: Record<string, number>) {
   return {
     from: () => ({
       select: () => ({
@@ -26,20 +25,20 @@ function fakeDb(campaigns: { id: string; brand_id: string; platform_take_rate: n
 describe("brand spend", () => {
   const db = fakeDb(
     [
-      { id: "a", brand_id: "b1", platform_take_rate: null }, // default 20%
-      { id: "b", brand_id: "b1", platform_take_rate: 0.1 },
-      { id: "c", brand_id: "other", platform_take_rate: 0.2 },
+      { id: "a", brand_id: "b1" },
+      { id: "b", brand_id: "b1" },
+      { id: "c", brand_id: "other" },
     ],
     { a: 800, b: 90, c: 400 }
   );
 
-  it("counts the fee on one campaign", async () => {
-    assert.equal(await campaignSpend(db, "a"), 1000);
+  it("is what clippers earned on one campaign, with nothing added", async () => {
+    assert.equal(await campaignSpend(db, "a"), 800);
   });
 
-  it("uses each campaign's own fee across a brand", async () => {
-    // a: 800 / 0.8 = 1000, b: 90 / 0.9 = 100; c belongs to another brand.
-    assert.equal(await brandSpend(db, "b1"), 1100);
+  it("adds up a brand's campaigns and skips other brands'", async () => {
+    // a: 800 + b: 90; c belongs to another brand.
+    assert.equal(await brandSpend(db, "b1"), 890);
   });
 
   it("is zero for a brand with no campaigns", async () => {

@@ -58,15 +58,15 @@ describe("withEarned", () => {
     assert.equal(withEarned([{ id: "a", payout: 12 }], null)[0].earned, null);
   });
   it("stays the same through a request, and through a rejection", () => {
-    const terms = new Map([["k", { rate: 30, takeRate: 0.2, minViewsPerPost: 0, minViewsTotal: 0, multiplier: 1, bountyRates: new Map() }]]);
+    const terms = new Map([["k", { rate: 30, minViewsPerPost: 0, minViewsTotal: 0, multiplier: 1, bountyRates: new Map() }]]);
     const clip = { id: "a", campaignId: "k", bountyId: null, earnsBonus: true, now: 74_800, prev: 24_800, paidViews: null };
     const before = computeRequest([clip], terms);
-    assert.equal(withEarned([{ id: "a", payout: 0 }], before)[0].earned, 12);
+    assert.equal(withEarned([{ id: "a", payout: 0 }], before)[0].earned, 15);
     // What request_payout does (migration 033): the amount moves onto the clip and its views count as paid.
     const after = computeRequest([{ ...clip, prev: 74_800, paidViews: 74_800 }], terms);
     assert.equal(after.total, 0);
-    assert.equal(withEarned([{ id: "a", payout: before.clips[0].payout }], after)[0].earned, 12);
+    assert.equal(withEarned([{ id: "a", payout: before.clips[0].payout }], after)[0].earned, 15);
     // reject_payout_request moves both back.
-    assert.equal(withEarned([{ id: "a", payout: 0 }], computeRequest([clip], terms))[0].earned, 12);
+    assert.equal(withEarned([{ id: "a", payout: 0 }], computeRequest([clip], terms))[0].earned, 15);
   });
 });

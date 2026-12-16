@@ -51,11 +51,11 @@ const CLIPPER_FAQ: { q: string; a: string }[] = [
 const BRAND_FAQ: { q: string; a: string }[] = [
   {
     q: "How do campaigns get priced?",
-    a: "You set a budget cap and a per-view rate for your campaign. Clippers earn based on verified views at your rate, and Wondeed's platform fee is agreed per campaign (standard rate 20% of spend). There are no setup fees, subscriptions, or seat charges — money only moves when views happen.",
+    a: "You set a budget cap and a per-view rate for your campaign. Clippers earn your full rate for every verified view: Wondeed takes no cut. There are no setup fees, subscriptions, or seat charges — money only moves when views happen.",
   },
   {
     q: "Do I pay before the campaign runs?",
-    a: "Yes — brands top up their balance before a campaign goes live. It's prepay only. Your budget cap includes Wondeed's fee. Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap, so clippers stop earning against it.",
+    a: "Yes — brands top up their balance before a campaign goes live. It's prepay only. Your budget cap is the most clippers can be paid in total. Spend is checked daily and after each payout request, and the campaign pauses at the first check after it reaches the cap, so clippers stop earning against it.",
   },
   {
     q: "How do I know the views are real?",
@@ -71,7 +71,7 @@ const BRAND_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can I pause or stop a campaign?",
-    a: "Yes. Campaigns pause automatically once spend (including the fee) reaches the budget cap, and you can pause manually any time from your dashboard. Remaining budget stays in your balance for future campaigns.",
+    a: "Yes. Campaigns pause automatically once spend reaches the budget cap, and you can pause manually any time from your dashboard. Remaining budget stays in your balance for future campaigns.",
   },
   {
     q: "What do I get in the dashboard?",

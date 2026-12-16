@@ -4,7 +4,6 @@
 import { APPROVED_STATUSES } from "./clip-status";
 import { isLive } from "./db";
 import { parseResourceLinks } from "./resource-links";
-import { takeRateOf } from "./payout-math";
 import { payoutMethodsOf } from "./campaign-payout-methods";
 import type {
   Brand, BrandCampaign, BrandKpis, BrandTopup, CampaignClipperRow, Clip,
@@ -131,7 +130,6 @@ function toBrandCampaign(row: any, agg?: CampaignAgg): BrandCampaign {
     payoutMethods: payoutMethodsOf(row),
     ratePer100k: Number(row.rate_per_100k),
     platformRates: row.platform_rates ?? undefined,
-    platformTakeRate: row.platform_take_rate != null ? Number(row.platform_take_rate) : null,
     minViewsPerPost: row.min_views_per_post,
     minViewsTotal: row.min_views_total,
     daysLeft: row.days_left,
@@ -328,29 +326,14 @@ export async function getCampaignClippers(
 ): Promise<CampaignClipperRow[]> {
   if (!isLive()) return [];
   const supabase = await sb();
-  // Platform take comes from migration 020, which may not be applied live.
-  // Try with it first (keeps negotiated takes); fall back to a take-less
-  // select so a missing column degrades to the default instead of an
-  // empty rollup.
-  const withTake = await supabase
+  const { data: camp } = await supabase
     .from("campaigns")
-    .select("id, rate_per_100k, platform_take_rate")
+    .select("id, rate_per_100k")
     .eq("id", campaignId)
     .eq("brand_id", brandId)
     .single();
-  let camp: any = withTake.data;
-  if (withTake.error) {
-    const fallback = await supabase
-      .from("campaigns")
-      .select("id, rate_per_100k")
-      .eq("id", campaignId)
-      .eq("brand_id", brandId)
-      .single();
-    camp = fallback.data;
-  }
   if (!camp) return [];
   const rate = Number((camp as any).rate_per_100k ?? 0);
-  const takeRate = takeRateOf((camp as any).platform_take_rate);
   // NOTE: clipper emails are deliberately NOT selected — brands get display
   // names only (PII minimization). Admin handles payouts via the admin panel.
   // Names resolve through the PII-safe public_profiles view (a direct join
@@ -397,8 +380,8 @@ export async function getCampaignClippers(
       email: "",
       clips: u.clips,
       views: u.views,
-      // Clippers earn (1 - take) — platform take is per-campaign.
-      earnings: (u.views / 100000) * rate * (1 - takeRate),
+      // Clippers earn the full rate: there is no platform fee.
+      earnings: (u.views / 100000) * rate,
     }))
     .sort((a, b) => b.views - a.views);
 }

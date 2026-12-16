@@ -214,7 +214,7 @@ export const ADMIN_TOOLS: ToolDef[] = [
   {
     name: "admin_list_campaigns",
     title: "List campaigns",
-    description: "All campaigns, including briefs pending approval, with brand, rate, platform take, budget and status.",
+    description: "All campaigns, including briefs pending approval, with brand, rate, budget and status.",
     inputSchema: {
       type: "object",
       properties: {
@@ -235,7 +235,6 @@ export const ADMIN_TOOLS: ToolDef[] = [
       const campaigns = (data ?? []).map((r: any) => ({
         id: r.id, slug: r.slug, name: r.name, brand: one(r.brands)?.name ?? null, status: r.status, type: r.type,
         category: r.category, platforms: r.platforms, ratePer100kViews: num(r.rate_per_100k),
-        platformTakeRate: r.platform_take_rate != null ? num(r.platform_take_rate) : null,
         budgetCap: r.budget_cap ?? null, daysLeft: r.days_left, createdAt: r.created_at,
       }));
       return { campaigns, count: campaigns.length };
