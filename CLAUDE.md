@@ -14,7 +14,7 @@ Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root (created on de
 
 ### Track every gap
 
-When you find something missing, broken, or promised but not built, however small, and you aren't fixing it in the current change, open a GitHub issue for it before you finish. Search open issues first, and include the evidence (`file:line` or the live URL) and what done looks like. The repo is public: never put exploit details, secrets, or personal data in an issue. Tell the maintainer directly instead.
+When you find something missing, broken, or promised but not built, however small, and you aren't fixing it in the current change, open a GitHub issue for it before you finish. Search open issues first, and include the evidence (`file:line` or the live URL) and what done looks like. Never put exploit details for an unfixed problem, secrets, or personal data in an issue. Tell the maintainer directly instead.
 
 ### Public copy must match the product
 
