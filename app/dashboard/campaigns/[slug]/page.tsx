@@ -60,12 +60,16 @@ export default async function CampaignRoute({
           <CampaignBounties bounties={bounties} />
         </div>
         {hasHistory && (
-          <aside className="contents min-w-0 lg:sticky lg:top-28 lg:block lg:space-y-5">
-            {joined && <CampaignFiles campaign={campaign} />}
-            <div className="order-2 lg:order-none">
-              <CampaignMoney campaign={campaign} clips={clips} payouts={payouts} />
-            </div>
-          </aside>
+          // Sticky stops at its parent's edge. This wrapper fills only the top
+          // grid row, so the side cards never slide over "Your clips" below.
+          <div className="contents min-w-0 lg:block lg:self-stretch">
+            <aside className="contents lg:sticky lg:top-28 lg:block lg:space-y-5">
+              {joined && <CampaignFiles campaign={campaign} />}
+              <div className="order-2 lg:order-none">
+                <CampaignMoney campaign={campaign} clips={clips} payouts={payouts} />
+              </div>
+            </aside>
+          </div>
         )}
         {hasHistory && <YourClips campaign={campaign} clips={clips} />}
       </div>
