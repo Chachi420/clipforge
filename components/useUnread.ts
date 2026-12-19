@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { getUnreadNotificationCount } from "@/app/dashboard/notifications/actions";
 
 const RECHECK_MS = 60_000;
+const INBOX = "/dashboard/notifications";
 
 /** A new object on every server render, so a count that went up in the browser
  *  and back down on the server is still noticed. Null: it couldn't be read. */
@@ -28,6 +29,12 @@ export function useUnread(fromServer: Unread): number | null {
   }, [fromServer]);
 
   useEffect(() => {
+    // The inbox marks everything read as it opens (MarkRead), so the bell clears there.
+    if (pathname === INBOX) {
+      setCount(0);
+      checkedAt.current = Date.now();
+      return;
+    }
     const recheck = () => {
       if (document.hidden || Date.now() - checkedAt.current < RECHECK_MS) return;
       checkedAt.current = Date.now();

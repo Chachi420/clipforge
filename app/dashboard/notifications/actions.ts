@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
 import { isLive } from "@/lib/db";
@@ -21,17 +20,18 @@ export async function getUnreadNotificationCount(): Promise<number> {
   return count ?? 0;
 }
 
-/** Mark all of the user's notifications as read. */
+/** Mark all of the user's notifications as read. Runs when the inbox opens:
+ *  the page on screen keeps its "New" markers for this visit, so nothing is
+ *  revalidated, and the bell clears itself there (useUnread). */
 export async function markAllNotificationsRead(): Promise<void> {
   if (!isLive()) return;
   const user = await getSessionUser();
   if (!user) return;
   const supabase = createClient();
-  await supabase
+  const { error } = await supabase
     .from("notifications")
     .update({ is_read: true })
     .eq("user_id", user.id)
     .eq("is_read", false);
-  // The layout holds the count behind the bell.
-  revalidatePath("/dashboard", "layout");
+  if (error) throw new Error(`mark read failed: ${error.message}`);
 }
