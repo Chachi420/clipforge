@@ -2,11 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connectPath } from "@/lib/discord/connect-gate";
 import Header from "@/components/Header";
-import { Badge, Button, Card, EmptyState } from "@/components/ui";
+import { Badge, Card, EmptyState } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
 import { isLive } from "@/lib/db";
-import { markAllNotificationsRead } from "./actions";
+import MarkRead from "./MarkRead";
 
 export const dynamic = "force-dynamic";
 
@@ -58,19 +58,11 @@ export default async function NotificationsPage() {
         title="Notifications"
         subtitle={
           unreadCount > 0
-            ? `${unreadCount} unread`
+            ? `${unreadCount} new`
             : "You're all caught up"
         }
-        action={
-          unreadCount > 0 ? (
-            <form action={markAllNotificationsRead}>
-              <Button type="submit" variant="ghost">
-                Mark all read
-              </Button>
-            </form>
-          ) : undefined
-        }
       />
+      {unreadCount > 0 && <MarkRead />}
       <div className="mt-6 space-y-3">
         {notifications.length === 0 ? (
           <EmptyState
