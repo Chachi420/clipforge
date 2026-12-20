@@ -15,3 +15,13 @@ export function rankCampaigns(campaigns: Campaign[], fundedBrandIds: Set<string>
   const rate = (c: Campaign) => (c.payoutMode === "pot" ? 0 : c.ratePer100k);
   return [...campaigns].sort((a, b) => funded(b) - funded(a) || rate(b) - rate(a));
 }
+
+/**
+ * A campaign as sent to a public page: every money field removed on the
+ * server. Hiding them in the card isn't enough, because a client component's
+ * props ship to the browser in the page data. Rank first: ranking uses the rate.
+ * Product rule (20 Dec 2026): rates and budgets are for signed-in clippers only.
+ */
+export function withoutMoney(c: Campaign): Campaign {
+  return { ...c, ratePer100k: 0, platformRates: undefined, budgetCap: undefined, potValue: undefined, bountyPot: undefined };
+}

@@ -7,7 +7,7 @@ import { GuideLinks } from "@/components/GuideLinks";
 import { JsonLd, breadcrumbSchema } from "@/components/JsonLd";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 import { getFundedBrandIds, getPublicCampaigns } from "@/lib/db";
-import { isJoinable, rankCampaigns } from "@/lib/public-campaigns";
+import { isJoinable, rankCampaigns, withoutMoney } from "@/lib/public-campaigns";
 
 const PATH = "/clipping-jobs-india";
 const TITLE = "Clipping Jobs in India: Paid per View by UPI | Wondeed";
@@ -39,7 +39,7 @@ const STEPS = [
 export default async function ClippingJobsIndiaPage() {
   const all = await getPublicCampaigns();
   const funded = await getFundedBrandIds(all.map((c) => c.brandId).filter((b): b is string => Boolean(b)));
-  const live = rankCampaigns(all.filter(isJoinable), funded);
+  const live = rankCampaigns(all.filter(isJoinable), funded).map(withoutMoney);
 
   return (
     <div className="min-h-screen text-ink">

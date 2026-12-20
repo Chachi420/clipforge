@@ -7,7 +7,7 @@ import { JsonLd, SITE_URL } from "@/components/JsonLd";
 import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
 import { getFundedBrandIds, getPublicCampaigns } from "@/lib/db";
 import { isEnded } from "@/components/campaign-meta";
-import { isJoinable, rankCampaigns } from "@/lib/public-campaigns";
+import { isJoinable, rankCampaigns, withoutMoney } from "@/lib/public-campaigns";
 import type { Campaign } from "@/lib/types";
 import { SignupBrief } from "./signup-brief";
 
@@ -74,8 +74,8 @@ export default async function CampaignsPage() {
   const fundedIds = [...funded];
   // Same "live" as the homepage pill. Private (invite-only) and paused campaigns
   // aren't listed: a visitor can't join them and they aren't finished either.
-  const live = rankCampaigns(all.filter(isJoinable), funded);
-  const past = all.filter(isEnded);
+  const live = rankCampaigns(all.filter(isJoinable), funded).map(withoutMoney);
+  const past = all.filter(isEnded).map(withoutMoney);
 
   return (
     <div className="min-h-screen text-ink">
