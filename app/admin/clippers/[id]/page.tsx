@@ -53,8 +53,13 @@ export default async function AdminClipperDetailPage({
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="p-5">
-          <p className="text-xs uppercase tracking-wider text-ink-faint">Total earned</p>
-          <p className="mt-1 text-2xl font-bold text-ink">{formatMoney(c.totalEarned)}</p>
+          <p className="text-xs uppercase tracking-wider text-ink-faint">Estimated earned</p>
+          <p className="mt-1 text-2xl font-bold text-ink">{c.estimatedEarned == null ? "—" : formatMoney(c.estimatedEarned)}</p>
+          <p className="mt-1 text-xs text-ink-faint">
+            {c.unrequested == null
+              ? "Views could not be priced right now"
+              : `${formatMoney(c.unrequested)} not requested · ${formatMoney(c.totalEarned)} requested or paid`}
+          </p>
         </Card>
         <Card className="p-5">
           <p className="text-xs uppercase tracking-wider text-ink-faint">Approved clips</p>
