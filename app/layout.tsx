@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
-import { Analytics } from "@vercel/analytics/next";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import GlassPointer from "@/components/GlassPointer";
 import { LiquidGlassFilters, refractInit } from "@/components/glass/filters";
@@ -75,7 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Ambient />
         {children}
         <GlassPointer />
-        <Analytics />
+        <SiteAnalytics />
         <SpeedInsights />
       </body>
     </html>
