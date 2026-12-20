@@ -64,3 +64,11 @@ it("blog titles and descriptions fit in search results (#117)", () => {
   });
   assert.deepEqual(tooLong, []);
 });
+
+it("AI-facing fact files carry an as-of date and say where Wondeed operates (#122)", () => {
+  for (const file of ["public/llms.txt", "public/pricing.md"]) {
+    const text = read(file);
+    assert.match(text, /Facts as of \d{1,2} [A-Z][a-z]+ \d{4}\./, `${file}: missing "Facts as of" date`);
+    assert.match(text, /worldwide/, `${file}: missing geography`);
+  }
+});
