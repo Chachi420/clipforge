@@ -18,6 +18,7 @@ const STATIC_ROUTES = [
   "/faq",
   "/trust",
   "/tools/clipping-earnings-calculator",
+  "/clipping-jobs-india",
   "/blog",
   "/docs",
   "/contact",
