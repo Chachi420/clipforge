@@ -45,7 +45,7 @@ export default function EarningsCalculatorPage() {
             <h2 className="display mt-10 text-2xl">How the math works</h2>
             <p className="mt-3 max-w-xl leading-relaxed text-ink-soft">
               Earnings = views ÷ 100,000 × rate per 100K views. For example, 20 clips a month that each get 25,000 views,
-              on a campaign paying $10 per 100K views, earn 20 × $2.50 = $50.
+              at an example rate of $10 per 100K views, earn 20 × $2.50 = $50.
             </p>
 
             <h2 className="display mt-10 text-2xl">What changes the real number</h2>

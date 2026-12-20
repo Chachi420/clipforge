@@ -30,6 +30,7 @@ const PUBLIC_FILES = [
   "app/page.tsx",
   "lib/docs-articles.tsx",
   "lib/blog-posts.tsx",
+  ...walk("lib/blog"),
   ...PUBLIC_DIRS.flatMap((d) => walk(join("app", d))),
   ...readdirSync("components").filter((f) => f.endsWith(".tsx")).map((f) => join("components", f)),
 ];
@@ -184,6 +185,17 @@ const FACTS: Fact[] = [
     contradicts: (line) =>
       /\d+ ?% (platform )?(fee|cut|take)|(platform|standard) (fee|take|cut) (is|of)|before (the |Wondeed['’]s )?(platform )?fee|minus the (platform )?fee|fee (is )?(included|agreed)/i.test(line)
         ? "mentions a platform fee, but Wondeed takes none"
+        : null,
+  },
+  {
+    name: "what live campaigns pay is not public (signed-in clippers only)",
+    evidence: () => {
+      assert.match(read("app/campaigns/page.tsx"), /\.map\(withoutMoney\)/);
+    },
+    contradicts: (line, next) =>
+      /campaigns? (on Wondeed )?(have set|currently pay|pays?|paying) (rates? of )?\$\d/i.test(`${line} ${next}`) &&
+      !/example/i.test(`${line} ${next}`)
+        ? "quotes what a Wondeed campaign pays, but rates are only for signed-in clippers"
         : null,
   },
   {

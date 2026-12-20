@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
+import { h2, p, ul } from "./blog/styles";
+import { post as clippingSePaise } from "./blog/clipping-se-paise-kaise-kamaye";
+import { post as platformsIndiaUpi } from "./blog/clipping-platforms-india-upi";
+import { post as reelsGuide } from "./blog/instagram-reels-clipping-guide";
+import { post as realOrFake } from "./blog/is-clipping-real-or-fake";
+import { post as shortsGuide } from "./blog/youtube-shorts-clipping-guide";
 
-export type BlogCategory = "Getting Started" | "Earnings" | "Platform Guides" | "Tools";
+export type BlogCategory = "Getting Started" | "Earnings" | "Platform Guides" | "Tools" | "For Brands";
 
 export type BlogPost = {
   slug: string;
@@ -31,11 +37,8 @@ export const BLOG_CATEGORIES: BlogCategory[] = [
   "Earnings",
   "Platform Guides",
   "Tools",
+  "For Brands",
 ];
-
-const h2 = "mt-10 text-2xl font-bold text-ink";
-const p = "mt-4 leading-relaxed text-ink-soft";
-const ul = "mt-4 list-disc space-y-2 pl-6 text-ink-soft marker:text-electric-deep";
 
 export const BLOG_POSTS: BlogPost[] = [
   {
@@ -126,10 +129,11 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "how-much-do-clippers-make",
     title: "How Much Do Clippers Actually Make?",
     category: "Earnings",
-    readTime: "7 min read",
+    readTime: "6 min read",
     published: "2026-10-08",
+    updated: "2026-12-20",
     excerpt:
-      "Real industry rate ranges per 100K views, how minimum view thresholds and bounties work, and an honest look at the timeline to your first real payout.",
+      "How per-view rates, minimum view thresholds and bounties decide what you earn, and an honest look at the timeline to your first real payout.",
     content: (
       <>
         <p className={p}>
@@ -139,32 +143,14 @@ export const BLOG_POSTS: BlogPost[] = [
           most of all — how many views those clips get. This guide lays out the real
           mechanics so you can set expectations that match reality.
         </p>
-        <h2 className={h2}>Rate tiers: what campaigns pay per 100K views</h2>
+        <h2 className={h2}>How the rate works</h2>
         <p className={p}>
-          Wondeed campaigns price payouts per 100,000 verified views. Across the
-          industry, rates tend to fall into rough bands. These are <strong className="text-ink">ranges, not promises</strong> — every
-          campaign sets its own rate, and the rate is shown up front before you join:
+          Wondeed campaigns pay a set amount per 100,000 verified views. Each brand picks
+          its own rate, and rates differ a lot between campaigns, so there is no single
+          &ldquo;clipper rate&rdquo; to quote. You see a campaign&apos;s rate after you sign in,
+          before you join it. Other platforms often quote pay per 1,000 views, so convert
+          to the same unit before you compare.
         </p>
-        <ul className={ul}>
-          <li>
-            <strong className="text-ink">$10–30 per 100K views — entry tier.</strong>{" "}
-            High-volume campaigns from smaller brands. Easy briefs, lots of competition.
-          </li>
-          <li>
-            <strong className="text-ink">$30–75 per 100K views — standard tier.</strong>{" "}
-            The most common band. Established brands with real budgets and clear briefs.
-          </li>
-          <li>
-            <strong className="text-ink">$75–150 per 100K views — premium tier.</strong>{" "}
-            Bigger brands, stricter briefs, sometimes niche audiences or specific
-            platforms.
-          </li>
-          <li>
-            <strong className="text-ink">$150–300+ per 100K views — high-paying tier.</strong>{" "}
-            Rare. Usually time-limited pushes, launches, or campaigns that need a very
-            specific style of clip.
-          </li>
-        </ul>
         <h2 className={h2}>Minimum view thresholds</h2>
         <p className={p}>
           Most campaigns set a minimum view threshold — a clip only starts earning after
@@ -199,9 +185,8 @@ export const BLOG_POSTS: BlogPost[] = [
           months two and three as their clip library and instincts grow.
         </p>
         <p className={p}>
-          The math that matters is views × rate. Ten clips averaging 50K views on a
-          $50-per-100K campaign is $250. One clip hitting 2M views on the same campaign
-          is $1,000. Volume gives you more shots on goal; quality raises the ceiling.
+          The math that matters is views × rate. At an example rate of $10 per 100K, ten
+          clips averaging 50K views earn $50, and one clip hitting 2M views earns $200. Volume gives you more shots on goal; quality raises the ceiling.
           Aim for both, but if you&apos;re starting out, volume first — you can&apos;t
           learn what works without reps.
         </p>
@@ -458,6 +443,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: "Getting Started",
     readTime: "6 min read",
     published: "2026-12-12",
+    updated: "2026-12-20",
     excerpt:
       "A side-by-side look at three clipping platforms: what each takes, when clippers get paid, the minimum brand budget, and where each one is stronger.",
     content: (
@@ -465,11 +451,12 @@ export const BLOG_POSTS: BlogPost[] = [
         <p className={p}>
           <strong className="text-ink">Short answer:</strong> Wondeed takes no cut from
           clippers, while Content Rewards takes 10% and lets you withdraw from $1. Wondeed pays by UPI, PayPal or crypto within 24 hours of a request and has no
-          minimum budget for brands. Vyro asks brands for at least $1,000 and doesn&apos;t
-          publish its clipper fees or payout rules on its website.
+          minimum budget for brands. Vyro asks brands for at least $1,000, pays
+          clippers weekly, and doesn&apos;t state a clipper fee.
         </p>
         <p className={p}>
-          We checked every competitor fact on their own websites on 12 December 2026.
+          We checked every competitor fact on their own websites on 12 December 2026, and
+          Vyro&apos;s payout rules on 20 December.
           Pricing and terms change, so follow the links before you decide. Where a site
           doesn&apos;t say something, we write &quot;not published&quot; rather than guess.
         </p>
@@ -495,19 +482,19 @@ export const BLOG_POSTS: BlogPost[] = [
                 <td className="py-2 pr-4 font-semibold text-ink">Minimum withdrawal</td>
                 <td className="py-2 pr-4">$10</td>
                 <td className="py-2 pr-4">$1</td>
-                <td className="py-2">Not published</td>
+                <td className="py-2">$10 on its about page, $25 in its terms</td>
               </tr>
               <tr className="border-b border-line/10">
                 <td className="py-2 pr-4 font-semibold text-ink">When you&apos;re paid</td>
                 <td className="py-2 pr-4">On request, within 24 hours</td>
                 <td className="py-2 pr-4">CPM: rounds of 7 days earning plus a 3-day hold</td>
-                <td className="py-2">Not published</td>
+                <td className="py-2">Once every 7 days at most</td>
               </tr>
               <tr className="border-b border-line/10">
                 <td className="py-2 pr-4 font-semibold text-ink">Payout methods</td>
                 <td className="py-2 pr-4">UPI, PayPal, USDT/USDC on Ethereum</td>
                 <td className="py-2 pr-4">Whop wallet, then your bank</td>
-                <td className="py-2">Not published</td>
+                <td className="py-2">Stripe or PayPal on its about page, Whop in its terms</td>
               </tr>
               <tr className="border-b border-line/10">
                 <td className="py-2 pr-4 font-semibold text-ink">Minimum brand budget</td>
@@ -561,8 +548,15 @@ export const BLOG_POSTS: BlogPost[] = [
           Content Rewards pays CPM campaigns in rounds: seven days of earning, then a
           three-day hold, so a payout lands about every ten days. You can withdraw from
           your Whop wallet from $1; the transfer fee and speed depend on the method you
-          pick. Vyro&apos;s website doesn&apos;t describe its payout minimum, method or
-          timing.
+          pick.
+        </p>
+        <p className={p}>
+          Vyro&apos;s own pages disagree. Its{" "}
+          <a className="underline" href="https://vyro.com/about" rel="noopener noreferrer">about page</a>{" "}
+          says weekly withdrawals from $10 by Stripe or PayPal. Its{" "}
+          <a className="underline" href="https://vyro.com/clipper-terms" rel="noopener noreferrer">clipper terms</a>{" "}
+          say at least $25, through Whop, once in any seven days. Ask Vyro which applies
+          before you rely on either.
         </p>
         <h2 className={h2}>How views are counted</h2>
         <p className={p}>
@@ -692,18 +686,19 @@ export const BLOG_POSTS: BlogPost[] = [
   {
     slug: "what-a-clipping-campaign-costs",
     title: "What a Clipping Campaign Costs (and How Many Views You Get)",
-    category: "Getting Started",
+    category: "For Brands",
     readTime: "4 min read",
     published: "2026-12-12",
+    updated: "2026-12-20",
     excerpt:
-      "For brands: how per-view pricing works on Wondeed, how far a budget goes at real campaign rates, and how the budget cap protects you.",
+      "For brands: how per-view pricing works on Wondeed, how far a budget goes at example rates, and how the budget cap protects you.",
     content: (
       <>
         <p className={p}>
           <strong className="text-ink">Short answer:</strong> on Wondeed you choose a rate per
           100,000 views and a budget cap. You pay only for verified views, Wondeed takes no
           fee, and there is no minimum budget, setup fee or subscription. A
-          $1,000 budget at $40 per 100K views buys about 2.5 million views.
+          $1,000 budget at an example rate of $20 per 100K views buys 5 million views.
         </p>
         <h2 className={h2}>The three numbers you set</h2>
         <ul className={ul}>
@@ -730,34 +725,34 @@ export const BLOG_POSTS: BlogPost[] = [
         </p>
         <h2 className={h2}>How far a budget goes</h2>
         <p className={p}>
-          Views bought = budget ÷ rate × 100,000. Two campaigns on Wondeed have set rates of
-          $3 and $40 per 100K; the middle row is an example. If you give bigger accounts a
+          Views bought = budget ÷ rate × 100,000. The rates below are examples, not what
+          current campaigns pay. If you give bigger accounts a
           higher rate with follower tiers, those views cost more, so the budget buys fewer.
         </p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[480px] text-left text-sm text-ink-soft">
             <thead>
               <tr className="border-b border-line/10 text-ink">
-                <th className="py-2 pr-4 font-semibold">Rate per 100K views</th>
+                <th className="py-2 pr-4 font-semibold">Example rate per 100K views</th>
                 <th className="py-2 pr-4 font-semibold">Per 1,000 views</th>
                 <th className="py-2 font-semibold">Views for $1,000</th>
               </tr>
             </thead>
             <tbody>
               <tr className="border-b border-line/10">
-                <td className="py-2 pr-4">$3</td>
-                <td className="py-2 pr-4">$0.03</td>
-                <td className="py-2">about 33.3 million</td>
-              </tr>
-              <tr className="border-b border-line/10">
-                <td className="py-2 pr-4">$10 (example)</td>
+                <td className="py-2 pr-4">$10</td>
                 <td className="py-2 pr-4">$0.10</td>
                 <td className="py-2">10 million</td>
               </tr>
+              <tr className="border-b border-line/10">
+                <td className="py-2 pr-4">$20</td>
+                <td className="py-2 pr-4">$0.20</td>
+                <td className="py-2">5 million</td>
+              </tr>
               <tr>
-                <td className="py-2 pr-4">$40</td>
-                <td className="py-2 pr-4">$0.40</td>
-                <td className="py-2">2.5 million</td>
+                <td className="py-2 pr-4">$50</td>
+                <td className="py-2 pr-4">$0.50</td>
+                <td className="py-2">2 million</td>
               </tr>
             </tbody>
           </table>
@@ -787,6 +782,11 @@ export const BLOG_POSTS: BlogPost[] = [
       </>
     ),
   },
+  clippingSePaise,
+  realOrFake,
+  platformsIndiaUpi,
+  reelsGuide,
+  shortsGuide,
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {

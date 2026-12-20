@@ -67,8 +67,8 @@ export default function PricingPage() {
             when views do.
           </Reveal>
           <Reveal immediate as="p" className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-ink-soft md:text-lg">
-            Wondeed takes no cut, and there is no subscription or setup cost. On a
-            campaign paying $40 per 100K verified views, the clipper receives $40.
+            Wondeed takes no cut, and there is no subscription or setup cost. At an
+            example rate of $20 per 100K verified views, the clipper receives the full $20.
             Clippers join free and can request a payout from $10.
           </Reveal>
         </section>

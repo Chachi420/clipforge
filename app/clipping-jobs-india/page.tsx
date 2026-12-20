@@ -26,7 +26,7 @@ export const revalidate = 300;
 
 const STEPS = [
   { title: "Sign up free", body: "Sign in with Google. There is no follower minimum to join Wondeed." },
-  { title: "Pick a campaign", body: "Each campaign shows its rules and its rate per 100K views before you join." },
+  { title: "Pick a campaign", body: "Read the rules here. Sign in to see the rate per 100K views before you join." },
   { title: "Post on Reels or Shorts", body: "Cut clips from the brand's content and post them from your own accounts." },
   { title: "Submit the link", body: "Paste each post's link. Verified views count toward your earnings." },
   { title: "Get paid by UPI", body: "Once you have $10, request a payout. It is sent within 24 hours after review." },
@@ -126,7 +126,14 @@ export default async function ClippingJobsIndiaPage() {
 
       <GuideLinks
         title="Guides for new clippers"
-        slugs={["how-to-become-a-clipper", "get-paid-for-clipping-upi-paypal-crypto", "is-wondeed-legit", "best-editing-tools-for-clippers"]}
+        slugs={[
+          "clipping-se-paise-kaise-kamaye",
+          "clipping-platforms-india-upi",
+          "is-clipping-real-or-fake",
+          "get-paid-for-clipping-upi-paypal-crypto",
+          "instagram-reels-clipping-guide",
+          "youtube-shorts-clipping-guide",
+        ]}
       />
 
       <MarketingFooter />
