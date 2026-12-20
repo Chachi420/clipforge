@@ -5,9 +5,18 @@ import { Button, Card, EmptyState, Field, inputCls } from "@/components/ui";
 import { getAllBrands, getRecentTopups, recordTopup } from "@/lib/admin-actions";
 import { formatMoney } from "@/lib/format";
 import { call } from "@/lib/action-result";
+import { SortTh, useSort, type SortColumns } from "@/components/admin/SortableTable";
 
 type Brands = Awaited<ReturnType<typeof getAllBrands>>;
 type Topups = Awaited<ReturnType<typeof getRecentTopups>>;
+
+const COLUMNS = {
+  date: (t) => t.createdAt,
+  brand: (t) => t.brandName,
+  amount: (t) => t.amount,
+  method: (t) => t.method,
+  reference: (t) => t.reference,
+} satisfies SortColumns<Topups[number], string>;
 
 const METHOD_LABELS: Record<string, string> = {
   paypal: "PayPal",
@@ -54,6 +63,7 @@ export default function TopupRecorder({
   const [method, setMethod] = useState("");
   const [reference, setReference] = useState("");
   const [saving, setSaving] = useState(false);
+  const { sorted, th } = useSort(initial, COLUMNS);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const router = useRouter();
@@ -195,15 +205,15 @@ export default function TopupRecorder({
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
                 <tr className="border-b border-line/10 bg-ink/[0.03] text-xs sm:text-[11px] uppercase tracking-wider text-ink-faint">
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Brand</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3">Method</th>
-                  <th className="px-4 py-3">Reference</th>
+                  <SortTh {...th("date")}>Date</SortTh>
+                  <SortTh {...th("brand")}>Brand</SortTh>
+                  <SortTh {...th("amount")} align="right">Amount</SortTh>
+                  <SortTh {...th("method")}>Method</SortTh>
+                  <SortTh {...th("reference")}>Reference</SortTh>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/10">
-                {initial.map((t) => (
+                {sorted.map((t) => (
                   <tr key={t.id} className="transition hover:bg-ink/[0.03]">
                     <td className="px-4 py-3 text-ink-soft">{t.createdAt}</td>
                     <td className="px-4 py-3">

@@ -87,6 +87,34 @@ describe("admin brand ledger", () => {
     }
   });
 
+  it("reuses stats already read and fetches only the missing campaigns", async () => {
+    const db = fakeDb({ campaigns, topups, committed });
+    const known = campaignStatsRows(db, ["a", "b"]); // the admin list already read these
+    const l = await getBrandLedgers(db, ["b1", "b2"], known);
+    assert.deepEqual(l.b1, { funded: 2000, spent: 890, balance: 1110 });
+    assert.deepEqual(l.b2, { funded: 100, spent: 400, balance: -300 });
+    assert.deepEqual(db.rpcCalls.map((c) => c.n), [2, 1]); // "c" only, not a, b, c again
+  });
+
+  it("makes no second stats call when every campaign is known", async () => {
+    const db = fakeDb({ campaigns, topups, committed });
+    await getBrandLedgers(db, ["b1", "b2"], campaignStatsRows(db, ["a", "b", "c"]));
+    assert.equal(db.rpcCalls.length, 1);
+  });
+
+  it("one brand's balance is the same with shared stats as without", async () => {
+    const db = fakeDb({ campaigns, topups, committed });
+    const plain = await getBrandBalance(db, "b1");
+    const shared = await getBrandBalance(db, "b1", campaignStatsRows(db, ["a"]));
+    assert.deepEqual(shared, plain);
+  });
+
+  it("falls back to reading every campaign when the known stats failed", async () => {
+    const db = fakeDb({ campaigns, topups, committed });
+    const l = await getBrandLedgers(db, ["b1"], Promise.reject(new Error("boom")));
+    assert.deepEqual(l.b1, { funded: 2000, spent: 890, balance: 1110 });
+  });
+
   it("gives a brand with nothing a zero wallet, and an empty list no queries", async () => {
     const db = fakeDb({ campaigns, topups, committed });
     assert.deepEqual((await getBrandLedgers(db, ["nobody"])).nobody, { funded: 0, spent: 0, balance: 0 });

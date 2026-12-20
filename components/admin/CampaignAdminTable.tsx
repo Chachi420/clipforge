@@ -10,6 +10,24 @@ import { formatCompact, formatMoney } from "@/lib/format";
 import { call } from "@/lib/action-result";
 import TopupDialog from "./TopupDialog";
 import { estimateFromViews } from "@/lib/admin-campaign-stats";
+import { SortTh, useSort, type SortColumns } from "@/components/admin/SortableTable";
+
+/** Active clippers need a live campaign (the same rule as the overview, 043). */
+const activeClippers = (c: AdminCampaign) => (c.stats ? (c.status === "active" ? c.stats.trackedClippers : 0) : null);
+
+const COLUMNS = {
+  campaign: (c) => c.name,
+  brand: (c) => c.brandName,
+  status: (c) => c.status,
+  rate: (c) => c.ratePer100k,
+  budget: (c) => c.budgetCap,
+  clips: (c) => c.stats?.clipCount ?? null,
+  clippers: (c) => c.stats?.clippers ?? null,
+  active: (c) => activeClippers(c),
+  views: (c) => c.stats?.trackedViews ?? null,
+  payout: (c) => (c.stats ? estimateFromViews(c.stats.trackedViews, c.ratePer100k) : null),
+  created: (c) => c.createdAt,
+} satisfies SortColumns<AdminCampaign, string>;
 
 const STATUS_TONE: Record<string, "green" | "amber" | "red" | "blue" | undefined> = {
   active: "green",
@@ -34,6 +52,7 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
   const [toppingUp, setToppingUp] = useState<AdminCampaign | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const router = useRouter();
+  const { sorted, th } = useSort(initial, COLUMNS);
 
   async function handleApprove(id: string) {
     setBusy(id);
@@ -98,25 +117,26 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
       )}
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1180px] text-left text-sm">
+          <table className="w-full min-w-[1300px] text-left text-sm">
             <thead>
               <tr className="border-b border-line/10 bg-ink/[0.03] text-xs sm:text-[11px] uppercase tracking-wider text-ink-faint">
-                <th className="px-4 py-3">Campaign</th>
-                <th className="px-4 py-3">Brand</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Rate / 100k</th>
-                <th className="px-4 py-3 text-right">Budget cap</th>
-                <th className="px-4 py-3 text-right">Clips</th>
-                <th className="px-4 py-3 text-right">Clippers</th>
-                <th className="px-4 py-3 text-right">Views</th>
-                <th className="px-4 py-3 text-right">Est. payout</th>
+                <SortTh {...th("campaign")}>Campaign</SortTh>
+                <SortTh {...th("brand")}>Brand</SortTh>
+                <SortTh {...th("status")}>Status</SortTh>
+                <SortTh {...th("rate")} align="right">Rate / 100k</SortTh>
+                <SortTh {...th("budget")} align="right">Budget cap</SortTh>
+                <SortTh {...th("clips")} align="right">Clips</SortTh>
+                <SortTh {...th("clippers")} align="right">Clippers</SortTh>
+                <SortTh {...th("active")} align="right">Active clippers</SortTh>
+                <SortTh {...th("views")} align="right">Views</SortTh>
+                <SortTh {...th("payout")} align="right">Est. payout</SortTh>
                 <th className="px-4 py-3">Platforms</th>
-                <th className="px-4 py-3">Created</th>
+                <SortTh {...th("created")}>Created</SortTh>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line/10">
-              {initial.map((c) => (
+              {sorted.map((c) => (
                 <tr key={c.id} className="transition hover:bg-ink/[0.03]">
                   <td className="px-4 py-3">
                     <Link href={`/admin/campaigns/${c.slug}`} className="font-medium text-ink hover:underline">
@@ -181,6 +201,9 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
                   <td className="px-4 py-3 text-right text-ink" title="People who submitted at least one clip">
                     {c.stats ? c.stats.clippers : "—"}
                   </td>
+                  <td className="px-4 py-3 text-right font-semibold text-ink" title="Clippers with at least one tracking clip, while the campaign is live">
+                    {activeClippers(c) ?? "—"}
+                  </td>
                   <td className="px-4 py-3 text-right text-ink" title="Latest views on approved clips">
                     {c.stats ? formatCompact(c.stats.trackedViews) : "—"}
                   </td>
@@ -204,7 +227,7 @@ export default function CampaignAdminTable({ initial }: { initial: AdminCampaign
                       ))}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-ink-soft">{c.createdAt}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{c.createdAt}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-2">
                       <Link

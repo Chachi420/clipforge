@@ -67,6 +67,12 @@ export default async function AdminHome() {
             sub="Accounts awaiting review"
           />
           <Stat dark label="Clippers" value={String(o.clippers)} sub="Registered clippers" />
+          <Stat
+            dark
+            label="Active clippers"
+            value={o.activeClippers == null ? "—" : String(o.activeClippers)}
+            sub={`of ${o.clippers} · tracking clips on live campaigns`}
+          />
           <Stat dark label="Brands" value={String(o.brands)} sub="On the platform" />
           <Stat dark label="Clips" value={String(o.clips)} sub="Approved only" />
           <Stat dark label="Total users" value={String(o.users)} sub="Registered profiles" />

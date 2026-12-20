@@ -8,6 +8,16 @@ import { reviewClip, reviewClipsBulk, setClipHandle, type AdminClip } from "@/li
 import { PLATFORM_LABELS } from "@/lib/types";
 import { formatCompact } from "@/lib/format";
 import { call } from "@/lib/action-result";
+import { SortTh, useSort, type SortColumns } from "@/components/admin/SortableTable";
+
+const COLUMNS = {
+  clip: (c) => c.handle,
+  clipper: (c) => c.clipperName || c.clipperEmail,
+  campaign: (c) => c.campaignName,
+  views: (c) => c.views,
+  status: (c) => c.status,
+  submitted: (c) => c.submittedAt,
+} satisfies SortColumns<AdminClip, string>;
 
 const STATUS_TONE: Record<string, "green" | "amber" | "red" | "blue" | undefined> = {
   tracking: "green",
@@ -91,6 +101,7 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
         .includes(q)
     );
   }, [initial, query]);
+  const { sorted, th } = useSort(rows, COLUMNS);
 
   const pendingRows = useMemo(() => rows.filter((c) => c.status === "pending_review"), [rows]);
   const allPendingSelected =
@@ -274,17 +285,17 @@ export default function ClipReviewQueue({ initial }: { initial: AdminClip[] }) {
                       />
                     </th>
                   )}
-                  <th className="px-4 py-3">Clip</th>
-                  <th className="px-4 py-3">Clipper</th>
-                  <th className="px-4 py-3">Campaign</th>
-                  <th className="px-4 py-3 text-right">Views</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Submitted</th>
+                  <SortTh {...th("clip")}>Clip</SortTh>
+                  <SortTh {...th("clipper")}>Clipper</SortTh>
+                  <SortTh {...th("campaign")}>Campaign</SortTh>
+                  <SortTh {...th("views")} align="right">Views</SortTh>
+                  <SortTh {...th("status")}>Status</SortTh>
+                  <SortTh {...th("submitted")}>Submitted</SortTh>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/10">
-                {rows.map((c) => (
+                {sorted.map((c) => (
                   <tr key={c.id} className="transition hover:bg-ink/[0.03]">
                     {pendingRows.length > 0 && (
                       <td className="px-4 py-3">

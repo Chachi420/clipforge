@@ -20,7 +20,7 @@ export interface CampaignAdminStats {
   clipCount: number;
   /** People who submitted at least one clip. */
   clippers: number;
-  /** Of those, people with at least one approved clip. */
+  /** Of those, people with at least one tracking clip (flagged ones don't count): active clippers. */
   trackedClippers: number;
   /** Latest views on approved clips, added up. */
   trackedViews: number;

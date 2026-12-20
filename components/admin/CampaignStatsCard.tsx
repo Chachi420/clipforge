@@ -44,7 +44,7 @@ export default function CampaignStatsCard({
         <Stat
           label="Active clippers"
           value={String(stats.clippers)}
-          sub={`submitted at least 1 clip · ${stats.trackedClippers} with an approved clip`}
+          sub={`submitted at least 1 clip · ${stats.trackedClippers} with a tracking clip`}
         />
         <Stat
           label="Estimated payout"

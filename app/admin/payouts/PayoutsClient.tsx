@@ -7,11 +7,22 @@ import { markPayoutPaid, rejectPayoutRequest, type PendingPayout } from "@/lib/a
 import { PAYOUT_METHOD_LABELS } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
 import { call } from "@/lib/action-result";
+import { SortTh, useSort, type SortColumns } from "@/components/admin/SortableTable";
+
+const COLUMNS = {
+  user: (p) => p.displayName || p.userEmail,
+  campaign: (p) => p.campaignName,
+  period: (p) => p.periodStart,
+  stats: (p) => p.totalViews,
+  method: (p) => p.method,
+  amount: (p) => p.amount,
+} satisfies SortColumns<PendingPayout, string>;
 
 export default function PayoutsClient({ initial }: { initial: PendingPayout[] }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const { sorted, th } = useSort(initial, COLUMNS);
 
   async function handleMarkPaid(id: string, amount: number) {
     if (
@@ -65,17 +76,17 @@ export default function PayoutsClient({ initial }: { initial: PendingPayout[] })
           <table className="w-full min-w-[860px] text-left text-sm">
           <thead>
             <tr className="border-b border-line/10 bg-ink/[0.03] text-xs sm:text-[11px] uppercase tracking-wider text-ink-faint">
-              <th className="px-4 py-3">User</th>
-              <th className="px-4 py-3">Campaign · Cycle</th>
-              <th className="px-4 py-3">Period</th>
-              <th className="px-4 py-3">Stats</th>
-              <th className="px-4 py-3">Method</th>
-              <th className="px-4 py-3 text-right">Amount</th>
+              <SortTh {...th("user")}>User</SortTh>
+              <SortTh {...th("campaign")}>Campaign · Cycle</SortTh>
+              <SortTh {...th("period")}>Period</SortTh>
+              <SortTh {...th("stats")}>Stats</SortTh>
+              <SortTh {...th("method")}>Method</SortTh>
+              <SortTh {...th("amount")} align="right">Amount</SortTh>
               <th className="px-4 py-3 text-right">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line/10">
-            {initial.map((p) => (
+            {sorted.map((p) => (
               <tr key={p.id} className="transition hover:bg-ink/[0.03]">
                 <td className="px-4 py-3">
                   <div className="font-medium text-ink">{p.displayName}</div>
