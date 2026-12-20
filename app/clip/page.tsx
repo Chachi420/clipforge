@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import MarketingNav from "@/components/MarketingNav";
 import { Faq, MarketingFooter } from "@/components/marketing";
+import { GuideLinks } from "@/components/GuideLinks";
 import { Reveal } from "@/components/motion";
 import { PayoutTimeline } from "@/components/infographics";
 import { ClipWall } from "@/components/showcase";
@@ -196,6 +197,11 @@ export default async function ClipLanding() {
         >
           <Faq items={FAQ_ITEMS} />
         </PinnedSection>
+
+        <GuideLinks
+          title="Clipping guides"
+          slugs={["how-to-become-a-clipper", "how-much-do-clippers-make", "get-paid-for-clipping-upi-paypal-crypto", "is-wondeed-legit"]}
+        />
 
         {/* Final CTA — black */}
         <section className="bg-black py-20 text-center text-white md:py-28">
