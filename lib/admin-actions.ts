@@ -18,6 +18,8 @@ import { isAdminUser, ADMIN_EMAIL } from "./admin";
 import type { Bounty, Campaign, EligibilityType } from "./types";
 import { toCampaignStats, type CampaignAdminStats } from "./admin-campaign-stats";
 import { campaignStatsRows, cleanTopupAmount, getBrandBalance, getBrandLedgers, latestViewsByClip } from "./admin-ledger";
+import { loadOwed, loadOwedByClipper } from "./payout-owed";
+import { roundCents } from "./payout-math";
 
 /** Actor label for panel actions — the gate guarantees this is the admin. */
 const PANEL_ACTOR = ADMIN_EMAIL;
@@ -1023,36 +1025,61 @@ export interface AdminClipper {
   joinedAt: string;
   clipCount: number;
   verifiedAccounts: number;
-  totalEarned: number;
+  /** Paid + requested + not yet requested: the sum of what the clipper's own
+   *  dashboard shows. Null when the unrequested part could not be priced. */
+  estimatedEarned: number | null;
+  /** Earned from views but not requested yet ("Available to request" on their dashboard). */
+  unrequested: number | null;
   pendingPayout: number;
+}
+
+/** Paid + requested + unrequested, or null when the unrequested part is unknown. */
+function estimate(requestedOrPaid: number, unrequested: number | null): number | null {
+  return unrequested == null ? null : roundCents(requestedOrPaid + unrequested);
+}
+
+/** Unrequested earnings are informational on admin pages: a failure shows a dash, not a broken page. */
+function owedOrNull<T>(what: string, read: Promise<T>): Promise<T | null> {
+  return read.catch((e) => {
+    console.error(`[admin] ${what} failed:`, e instanceof Error ? e.message : e);
+    return null;
+  });
 }
 
 export async function getAdminClippers(): Promise<AdminClipper[]> {
   await requireAdmin();
   const db = adminDb();
   // One query: the database counts each clipper's approved clips and verified accounts.
-  const { data: profiles, error } = await db
-    .from("profiles")
-    .select(
-      "id, display_name, email, status, created_at, clips!clips_user_id_fkey(count), social_accounts(count), payouts(estimated_amount, final_amount, status)"
-    )
-    .eq("role", "clipper")
-    .in("clips.tracking_status", APPROVED_STATUSES)
-    .eq("social_accounts.verified", true)
-    .order("created_at", { ascending: false });
+  // Pricing everyone's unrequested views runs alongside it.
+  const [{ data: profiles, error }, owed] = await Promise.all([
+    db
+      .from("profiles")
+      .select(
+        "id, display_name, email, status, created_at, clips!clips_user_id_fkey(count), social_accounts(count), payouts(estimated_amount, final_amount, status)"
+      )
+      .eq("role", "clipper")
+      .in("clips.tracking_status", APPROVED_STATUSES)
+      .eq("social_accounts.verified", true)
+      .order("created_at", { ascending: false }),
+    owedOrNull("unrequested earnings", loadOwedByClipper(db)),
+  ]);
   if (error) throw new Error(error.message);
   const total = (payouts: any[]) => payouts.reduce((sum, r) => sum + Number(r.final_amount ?? r.estimated_amount ?? 0), 0);
-  return (profiles ?? []).map((p: any) => ({
-    id: p.id,
-    displayName: p.display_name ?? "—",
-    email: p.email ?? "",
-    status: p.status ?? "active",
-    joinedAt: (p.created_at ?? "").slice(0, 10),
-    clipCount: p.clips[0]?.count ?? 0,
-    verifiedAccounts: p.social_accounts[0]?.count ?? 0,
-    totalEarned: total(p.payouts),
-    pendingPayout: total(p.payouts.filter((r: any) => r.status === "pending")),
-  }));
+  return (profiles ?? []).map((p: any) => {
+    const unrequested = owed ? roundCents(owed.get(p.id)?.total ?? 0) : null;
+    return {
+      id: p.id,
+      displayName: p.display_name ?? "—",
+      email: p.email ?? "",
+      status: p.status ?? "active",
+      joinedAt: (p.created_at ?? "").slice(0, 10),
+      clipCount: p.clips[0]?.count ?? 0,
+      verifiedAccounts: p.social_accounts[0]?.count ?? 0,
+      estimatedEarned: estimate(total(p.payouts), unrequested),
+      unrequested,
+      pendingPayout: total(p.payouts.filter((r: any) => r.status === "pending")),
+    };
+  });
 }
 
 export interface AdminClipperDetail {
@@ -1062,6 +1089,9 @@ export interface AdminClipperDetail {
   status: string;
   bio: string | null;
   joinedAt: string;
+  /** Same meaning as AdminClipper.estimatedEarned. */
+  estimatedEarned: number | null;
+  unrequested: number | null;
   accounts: { id: string; platform: string; handle: string; verified: boolean; followerCount: number }[];
   clips: AdminClip[];
   payouts: { id: string; campaignName: string; amount: number; status: string; totalViews: number; createdAt: string }[];
@@ -1072,7 +1102,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
   await requireAdmin();
   const db = adminDb();
   // All four reads only need the id, so they run together (the profile used to go first, alone).
-  const [profileRes, accounts, clips, payouts] = await Promise.all([
+  const [profileRes, accounts, clips, payouts, owed] = await Promise.all([
     db.from("profiles").select("id, display_name, email, status, bio, created_at").eq("id", id).maybeSingle(),
     db.from("social_accounts").select("id, platform, handle, verified, follower_count").eq("user_id", id),
     db
@@ -1085,6 +1115,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
       .select("id, estimated_amount, final_amount, status, total_views, created_at, payout_cycles!inner(campaigns!inner(name))")
       .eq("user_id", id)
       .order("created_at", { ascending: false }),
+    owedOrNull("unrequested earnings", loadOwed(db, id)),
   ]);
   const profile = profileRes.data;
   if (!profile) return null;
@@ -1094,6 +1125,7 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
     (s, p) => s + Number(p.final_amount ?? p.estimated_amount ?? 0),
     0
   );
+  const unrequested = owed ? roundCents(owed.total) : null;
   return {
     id: (profile as any).id,
     displayName: (profile as any).display_name ?? "—",
@@ -1101,6 +1133,8 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
     status: (profile as any).status ?? "active",
     bio: (profile as any).bio ?? null,
     joinedAt: ((profile as any).created_at ?? "").slice(0, 10),
+    estimatedEarned: estimate(totalEarned, unrequested),
+    unrequested,
     accounts: ((accounts.data ?? []) as any[]).map((a) => ({
       id: a.id,
       platform: a.platform,

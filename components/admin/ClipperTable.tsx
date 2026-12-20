@@ -14,7 +14,7 @@ const COLUMNS = {
   status: (c) => c.status,
   clips: (c) => c.clipCount,
   accounts: (c) => c.verifiedAccounts,
-  earned: (c) => c.totalEarned,
+  earned: (c) => c.estimatedEarned,
   pending: (c) => c.pendingPayout,
   joined: (c) => c.joinedAt,
 } satisfies SortColumns<AdminClipper, string>;
@@ -79,7 +79,7 @@ export default function ClipperTable({ initial }: { initial: AdminClipper[] }) {
                   <SortTh {...th("status")}>Status</SortTh>
                   <SortTh {...th("clips")} align="right">Approved clips</SortTh>
                   <SortTh {...th("accounts")} align="right">Verified accounts</SortTh>
-                  <SortTh {...th("earned")} align="right">Total earned</SortTh>
+                  <SortTh {...th("earned")} align="right">Estimated earned</SortTh>
                   <SortTh {...th("pending")} align="right">Pending payout</SortTh>
                   <SortTh {...th("joined")}>Joined</SortTh>
                   <th className="px-4 py-3 text-right">Actions</th>
@@ -101,7 +101,15 @@ export default function ClipperTable({ initial }: { initial: AdminClipper[] }) {
                     </td>
                     <td className="px-4 py-3 text-right font-semibold text-ink">{c.clipCount}</td>
                     <td className="px-4 py-3 text-right text-ink-soft">{c.verifiedAccounts}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-ink">{formatMoney(c.totalEarned)}</td>
+                    <td
+                      className="px-4 py-3 text-right"
+                      title="Paid + requested + earned from views but not requested yet: everything on their dashboard"
+                    >
+                      <div className="font-semibold text-ink">{c.estimatedEarned == null ? "—" : formatMoney(c.estimatedEarned)}</div>
+                      {c.unrequested != null && c.unrequested > 0 && (
+                        <div className="text-xs text-ink-faint">{formatMoney(c.unrequested)} not requested</div>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-right text-ink-soft">{formatMoney(c.pendingPayout)}</td>
                     <td className="px-4 py-3 text-ink-soft">{c.joinedAt}</td>
                     <td className="px-4 py-3 text-right">

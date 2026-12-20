@@ -27,18 +27,19 @@ type Db = { from: (table: string) => any; rpc: (name: string, args: object) => a
 
 const NOTHING: Owed = { total: 0, lines: [], clips: [], held: [], counted: {} };
 
-/** Tracking clips matching one column, each priced for its own clipper. */
-async function priceClips(db: Db, column: "user_id" | "campaign_id", value: string): Promise<Map<string, Owed>> {
+/** Tracking clips matching one column (or all of them), each priced for its own clipper. */
+async function priceClips(
+  db: Db,
+  match: { column: "user_id" | "campaign_id"; value: string } | null
+): Promise<Map<string, Owed>> {
   const clips = await readAllById<any>(async (afterId, limit) => {
     let query = db
       .from("clips")
       .select("id, user_id, campaign_id, bounty_id, platform, account_handle, posted_at, submitted_at, freshness_enforced, paid_views")
-      .eq(column, value)
-      .eq("tracking_status", "tracking")
-      .order("id")
-      .limit(limit);
+      .eq("tracking_status", "tracking");
+    if (match) query = query.eq(match.column, match.value);
     if (afterId) query = query.gt("id", afterId);
-    return check<any[]>("clips", await query);
+    return check<any[]>("clips", await query.order("id").limit(limit));
   });
   const byUser = new Map<string, Owed>();
   if (clips.length === 0) return byUser;
@@ -141,11 +142,21 @@ async function priceClips(db: Db, column: "user_id" | "campaign_id", value: stri
 
 /** What one clipper can request now. */
 export async function loadOwed(db: Db, userId: string): Promise<Owed> {
-  return (await priceClips(db, "user_id", userId)).get(userId) ?? NOTHING;
+  return (await priceClips(db, { column: "user_id", value: userId })).get(userId) ?? NOTHING;
 }
 
 /** What a campaign owes its clippers that none of them has requested yet. */
 export async function loadCampaignUnpaid(db: Db, campaignId: string): Promise<number> {
-  const owed = await priceClips(db, "campaign_id", campaignId);
+  const owed = await priceClips(db, { column: "campaign_id", value: campaignId });
   return roundCents([...owed.values()].reduce((sum, o) => sum + o.total, 0));
+}
+
+/**
+ * What every clipper can request now, priced in one pass (the admin Clippers
+ * list). Each clipper's amount is the same as loadOwed gives their dashboard.
+ * ponytail: prices the whole platform on each admin page load; if that gets
+ * slow, store each clipper's amount in the daily scan and read that instead.
+ */
+export async function loadOwedByClipper(db: Db): Promise<Map<string, Owed>> {
+  return priceClips(db, null);
 }
