@@ -4,6 +4,7 @@ import { exchangeCodeForSession, getSessionUser, sessionUserIdFromCookie, signOu
 import { DISCORD_TAKEN, DISCORD_UNPROVEN, syncDiscordIdentity } from "@/lib/discord/link";
 import { failedCallbackPath, isLinkReturn, linkErrorUrl } from "@/lib/auth-callback-error";
 import { later, recordFlow } from "@/lib/flow-log";
+import { SOURCE_COOKIE, cleanSource } from "@/lib/funnel";
 
 const SYNC_WAIT_MS = 6000;
 const SYNC_SLOW = "Discord took too long to answer; the link is finishing in the background";
@@ -55,7 +56,8 @@ export async function GET(request: Request) {
         flow: problem ? "discord_link" : flow,
         error: problem,
         kind: problem === DISCORD_TAKEN || problem === DISCORD_UNPROVEN ? "user" : undefined,
-        detail,
+        // A successful sign-in carries where the person first came from, for /admin/funnel.
+        detail: problem ? detail : withSource(detail),
         userId,
         ms: Date.now() - startedAt,
       });
@@ -90,4 +92,10 @@ export async function GET(request: Request) {
     });
   }
   return NextResponse.redirect(`${origin}${failedCallbackPath(searchParams, exchangeError)}`);
+}
+
+/** "google from instagram": the provider, plus the first-touch source when we have one. */
+function withSource(detail: string): string {
+  const source = cleanSource(cookies().get(SOURCE_COOKIE)?.value);
+  return source ? `${detail} from ${source}` : detail;
 }

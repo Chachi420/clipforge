@@ -20,3 +20,8 @@ test("user mistakes and page crashes are not incidents; Apify failures expire", 
   assert.deepEqual(failingFlows([row("upload", "user", 1), row("page_error", "system", 1), row("apify", "system", 3, "instagram")], NOW), []);
   assert.deepEqual(failingFlows([row("apify", "system", 1, "instagram")], NOW), ["apify:instagram"]);
 });
+
+test("a sign-in that records its source still clears that provider's failure", () => {
+  const rows = [row("sign_in", "system", 3, "google"), row("sign_in", "ok", 1, "google from instagram")];
+  assert.deepEqual(failingFlows(rows, NOW), []);
+});

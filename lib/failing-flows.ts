@@ -17,7 +17,10 @@ export type FlowRow = { flow: Flow; kind: Kind; detail: string | null; created_a
  * Discord one.
  */
 export function failingFlows(rows: FlowRow[], now: number): string[] {
-  const key = (r: FlowRow) => (r.detail ? `${r.flow}:${r.detail}` : r.flow);
+  // A successful sign-in's detail also says where the person came from
+  // ("google from instagram"); only the provider part identifies the flow.
+  const provider = (detail: string) => detail.split(" from ")[0];
+  const key = (r: FlowRow) => (r.detail ? `${r.flow}:${provider(r.detail)}` : r.flow);
   const newest = (kind: Kind) => {
     const m = new Map<string, { at: number; flow: Flow }>();
     for (const r of rows) {
