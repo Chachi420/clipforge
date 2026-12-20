@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   // Same page as `/`, so search engines credit the home page.
   alternates: { canonical: "/" },
   // Without these, /clip inherits the home page's share card from the root layout.
-  openGraph: { title: SEO_TITLE, description: SEO_DESCRIPTION, url: "/clip", images: ["/opengraph-image"] },
+  openGraph: { title: SEO_TITLE, description: SEO_DESCRIPTION, url: "/", images: ["/opengraph-image"] },
   twitter: { card: "summary_large_image", title: SEO_TITLE, description: SEO_DESCRIPTION, images: ["/opengraph-image"] },
 };
 
