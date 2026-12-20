@@ -10,6 +10,8 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
       { href: "/brands", label: "For Brands" },
       { href: "/pricing", label: "Pricing" },
       { href: "/faq", label: "FAQ" },
+      { href: "/tools/clipping-earnings-calculator", label: "Earnings calculator" },
+      { href: "/clipping-jobs-india", label: "Clipping in India" },
     ],
   },
   {

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import CampaignBounties from "@/components/CampaignBounties";
 import { CampaignBrief, CampaignFacts, CampaignFiles, LockedBrief } from "@/components/CampaignBrief";
@@ -92,10 +93,19 @@ function YourClips({ campaign, clips }: { campaign: Campaign; clips: Awaited<Ret
         <Card className="p-5 sm:p-6">
           {phaseOf(campaign) === "active" ? (
             <>
-              <p className="font-semibold text-ink">Post your first clip</p>
-              <p className="mt-1 text-sm text-ink-soft">
-                Post it on {campaign.platforms.map((p) => PLATFORM_LABELS[p]).join(" or ")}, then upload its link here within 24 hours. Older posts are refused. We review it within 24 hours.
-              </p>
+              <p className="font-semibold text-ink">Your first clip, in three steps</p>
+              {/* Most joiners never post (Analytics, Dec 2026): spell out the path. */}
+              <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-ink-soft">
+                <li>Read the brief, and download any source files the brand added.</li>
+                <li>
+                  Post a clip on {campaign.platforms.map((p) => PLATFORM_LABELS[p]).join(" or ")} from your own account.
+                  {campaign.minViewsPerPost > 0 && ` It earns once it passes ${campaign.minViewsPerPost.toLocaleString("en-US")} views.`}
+                </li>
+                <li>Upload its link here within 24 hours of posting. Older posts are refused. We review it within 24 hours.</li>
+              </ol>
+              <Link href="/docs/submit-a-clip" className="mt-3 inline-block text-sm font-semibold text-ink underline underline-offset-2">
+                How submitting works
+              </Link>
             </>
           ) : (
             <p className="text-sm text-ink-soft">You didn&apos;t upload any clips here.</p>

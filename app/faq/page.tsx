@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import MarketingNav from "@/components/MarketingNav";
 import { MarketingFooter } from "@/components/marketing";
+import { GuideLinks } from "@/components/GuideLinks";
 import { Reveal } from "@/components/motion";
 import { JsonLd, faqPageSchema } from "@/components/JsonLd";
 import { FaqGroup } from "./FaqGroup";
@@ -108,6 +109,11 @@ export default function FaqPage() {
           </Reveal>
         </div>
       </main>
+
+      <GuideLinks
+        title="Read more"
+        slugs={["is-wondeed-legit", "get-paid-for-clipping-upi-paypal-crypto", "wondeed-vs-content-rewards-vs-vyro", "what-a-clipping-campaign-costs"]}
+      />
 
       <MarketingFooter />
     </div>

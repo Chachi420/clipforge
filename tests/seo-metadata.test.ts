@@ -18,7 +18,7 @@ function pages(dir: string): string[] {
 }
 
 // Indexable pages; login, dashboards and admin are noindex and need no canonical.
-const PUBLIC_DIRS = ["faq", "clip", "brands", "pricing", "trust", "policies", "campaigns", "contact", "docs", "blog"];
+const PUBLIC_DIRS = ["faq", "clip", "brands", "pricing", "trust", "policies", "campaigns", "contact", "docs", "blog", "tools", "clipping-jobs-india"];
 
 /** True when the page or a layout between it and app/ declares a canonical. */
 function hasCanonical(page: string): boolean {
