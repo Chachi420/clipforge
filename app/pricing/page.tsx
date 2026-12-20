@@ -4,6 +4,7 @@ import { DiscordCta } from "@/components/DiscordCta";
 import { ArrowRight, Coins, Wallet } from "lucide-react";
 import MarketingNav from "@/components/MarketingNav";
 import { MarketingFooter } from "@/components/marketing";
+import { GuideLinks } from "@/components/GuideLinks";
 import { Card, Stat } from "@/components/ui";
 import { Reveal } from "@/components/motion";
 
@@ -113,6 +114,11 @@ export default function PricingPage() {
             </div>
           </div>
         </section>
+
+        <GuideLinks
+          title="Pricing guides"
+          slugs={["what-a-clipping-campaign-costs", "wondeed-vs-content-rewards-vs-vyro", "get-paid-for-clipping-upi-paypal-crypto", "how-much-do-clippers-make"]}
+        />
 
         {/* Brand budget note */}
         <section className="border-t border-ink/10">
