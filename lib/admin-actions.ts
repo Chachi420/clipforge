@@ -142,6 +142,8 @@ export interface PendingPayout {
   campaignName: string;
   cycleNumber: number;
   period: string;
+  /** Cycle start date (YYYY-MM-DD), for sorting by period. */
+  periodStart: string;
   amount: number;
   method: string | null;
   address: string | null;
@@ -169,6 +171,7 @@ export async function getPendingPayouts(): Promise<PendingPayout[]> {
       campaignName: c?.campaigns?.name ?? "",
       cycleNumber: c?.cycle_number ?? 0,
       period: `${c?.period_start ?? ""} → ${c?.period_end ?? ""}`,
+      periodStart: c?.period_start ?? "",
       amount: Number(r.estimated_amount ?? 0),
       method: r.method ?? null,
       address: r.address ?? null,
@@ -463,21 +466,13 @@ export interface BrandOption {
 export async function getAllBrands(): Promise<BrandOption[]> {
   await requireAdmin();
   const db = adminDb();
-  const { data, error } = await db
-    .from("brands")
-    .select("id, name, contact_email, owner_id, created_at")
-    .order("name");
-  if (error) throw new Error(error.message);
-  const rows = (data ?? []) as any[];
-  const ids = rows.map((r) => r.id);
-  const ownerIds = [...new Set(rows.map((r) => r.owner_id).filter(Boolean))];
-  const [owners, campaigns, balances] = await Promise.all([
-    ownerIds.length ? db.from("profiles").select("id, email").in("id", ownerIds) : Promise.resolve({ data: [] as any[] }),
-    ids.length ? db.from("campaigns").select("brand_id, status").in("brand_id", ids) : Promise.resolve({ data: [] as any[] }),
-    getBrandLedgers(db, ids),
-  ]);
-  const emailByOwner: Record<string, string> = {};
-  for (const o of (owners.data ?? []) as any[]) emailByOwner[o.id] = o.email ?? "";
+  // Owner email rides along with the brands read, and campaigns (every brand is
+  // listed, so no id filter) load alongside it; only the balances wait for ids.
+  const brandsRead = db.from("brands").select("id, name, contact_email, owner_id, created_at, profiles(email)").order("name");
+  const [brandsRes, campaigns] = await Promise.all([brandsRead, db.from("campaigns").select("brand_id, status")]);
+  for (const r of [brandsRes, campaigns]) if (r.error) throw new Error(r.error.message);
+  const rows = (brandsRes.data ?? []) as any[];
+  const balances = await getBrandLedgers(db, rows.map((r) => r.id));
   const campCount: Record<string, number> = {};
   const pendingCount: Record<string, number> = {};
   for (const c of (campaigns.data ?? []) as any[]) {
@@ -487,7 +482,7 @@ export async function getAllBrands(): Promise<BrandOption[]> {
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
-    ownerEmail: emailByOwner[r.owner_id] ?? "",
+    ownerEmail: r.profiles?.email ?? "",
     contactEmail: r.contact_email ?? "",
     campaignCount: campCount[r.id] ?? 0,
     pendingCampaigns: pendingCount[r.id] ?? 0,
@@ -506,6 +501,8 @@ export interface AdminOverview {
   pendingCampaigns: number;
   liveCampaigns: number;
   clippers: number;
+  /** Clippers with more than 0 tracking clips on a live campaign (043); null if it could not be read. */
+  activeClippers: number | null;
   brands: number;
   clips: number;
   flaggedClips: number;
@@ -514,7 +511,7 @@ export interface AdminOverview {
 export async function getAdminOverview(): Promise<AdminOverview> {
   await requireAdmin();
   const db = adminDb();
-  const [verifs, payouts, campaigns, users, clipReviews, pendingCamps, liveCamps, clippers, brands, clips, flagged] =
+  const [verifs, payouts, campaigns, users, clipReviews, pendingCamps, liveCamps, clippers, brands, clips, flagged, active] =
     await Promise.all([
       db.from("social_accounts").select("id", { count: "exact", head: true }).eq("verified", false),
       db.from("payouts").select("estimated_amount").eq("status", "pending"),
@@ -527,6 +524,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
       db.from("brands").select("id", { count: "exact", head: true }),
       db.from("clips").select("id", { count: "exact", head: true }).in("tracking_status", APPROVED_STATUSES),
       db.from("clips").select("id", { count: "exact", head: true }).eq("tracking_status", "flagged"),
+      db.rpc("admin_active_clippers"),
     ]);
   if (verifs.error) throw new Error(verifs.error.message);
   if (payouts.error) throw new Error(payouts.error.message);
@@ -539,6 +537,8 @@ export async function getAdminOverview(): Promise<AdminOverview> {
   if (brands.error) throw new Error(brands.error.message);
   if (clips.error) throw new Error(clips.error.message);
   if (flagged.error) throw new Error(flagged.error.message);
+  // Informational: a failure (e.g. 043 not run yet) shows a dash, not a broken page.
+  if (active.error) console.error("[admin] active clippers failed:", active.error.message);
   return {
     pendingVerifications: verifs.count ?? 0,
     pendingPayouts: (payouts.data ?? []).length,
@@ -552,6 +552,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     pendingCampaigns: pendingCamps.count ?? 0,
     liveCampaigns: liveCamps.count ?? 0,
     clippers: clippers.count ?? 0,
+    activeClippers: active.error ? null : Number(active.data ?? 0),
     brands: brands.count ?? 0,
     clips: clips.count ?? 0,
     flaggedClips: flagged.count ?? 0,
@@ -1070,13 +1071,9 @@ export interface AdminClipperDetail {
 export async function getAdminClipperDetail(id: string): Promise<AdminClipperDetail | null> {
   await requireAdmin();
   const db = adminDb();
-  const { data: profile } = await db
-    .from("profiles")
-    .select("id, display_name, email, status, bio, created_at")
-    .eq("id", id)
-    .single();
-  if (!profile) return null;
-  const [accounts, clips, payouts] = await Promise.all([
+  // All four reads only need the id, so they run together (the profile used to go first, alone).
+  const [profileRes, accounts, clips, payouts] = await Promise.all([
+    db.from("profiles").select("id, display_name, email, status, bio, created_at").eq("id", id).maybeSingle(),
     db.from("social_accounts").select("id, platform, handle, verified, follower_count").eq("user_id", id),
     db
       .from("clips")
@@ -1089,6 +1086,9 @@ export async function getAdminClipperDetail(id: string): Promise<AdminClipperDet
       .eq("user_id", id)
       .order("created_at", { ascending: false }),
   ]);
+  const profile = profileRes.data;
+  if (!profile) return null;
+  for (const r of [accounts, clips, payouts]) if (r.error) throw new Error(r.error.message);
   const views = await latestViewsByClip(adminDb(), (clips.data ?? []).map((r: any) => r.id));
   const totalEarned = ((payouts.data ?? []) as any[]).reduce(
     (s, p) => s + Number(p.final_amount ?? p.estimated_amount ?? 0),
@@ -1183,16 +1183,18 @@ export interface AdminBrand {
 export async function getAdminBrands(): Promise<AdminBrand[]> {
   await requireAdmin();
   const db = adminDb();
-  const { data: brands, error } = await db
-    .from("brands")
-    .select("id, name, contact_email, owner_id, status, created_at, profiles!inner(display_name, email)")
-    .order("created_at", { ascending: false });
-  if (error) throw new Error(error.message);
-  const ids = (brands ?? []).map((b: any) => b.id);
-  const [campaigns, topups] = await Promise.all([
-    db.from("campaigns").select("brand_id, status").in("brand_id", ids),
-    db.from("brand_topups").select("brand_id, amount").in("brand_id", ids),
+  // Every brand is listed, so campaigns and top-ups need no id filter and run
+  // alongside the brands read (a long .in() list also risks "URI too long").
+  const [brandsRes, campaigns, topups] = await Promise.all([
+    db
+      .from("brands")
+      .select("id, name, contact_email, owner_id, status, created_at, profiles!inner(display_name, email)")
+      .order("created_at", { ascending: false }),
+    db.from("campaigns").select("brand_id, status"),
+    db.from("brand_topups").select("brand_id, amount"),
   ]);
+  for (const r of [brandsRes, campaigns, topups]) if (r.error) throw new Error(r.error.message);
+  const brands = brandsRes.data;
   const campCount: Record<string, number> = {};
   const liveCount: Record<string, number> = {};
   for (const c of (campaigns.data ?? []) as any[]) {
@@ -1349,12 +1351,14 @@ export async function getAdminCampaigns(statusFilter?: string): Promise<AdminCam
   const brandIds = [...new Set(rows.map((r) => r.brand_id).filter(Boolean))] as string[];
   // Both are informational here (approveCampaign re-checks the balance), so
   // a failure shows dashes instead of taking the whole list down, and is logged.
+  // One stats read serves both the list and the brand balances (it was read twice).
+  const statsRead = campaignStatsRows(db, ids);
   const [stats, ledgers] = await Promise.all([
-    campaignStatsRows(db, ids).catch((e) => {
+    statsRead.catch((e) => {
       console.error("[admin] campaign stats failed:", e instanceof Error ? e.message : e);
       return null;
     }),
-    getBrandLedgers(db, brandIds).catch((e) => {
+    getBrandLedgers(db, brandIds, statsRead).catch((e) => {
       console.error("[admin] brand balances failed:", e instanceof Error ? e.message : e);
       return null;
     }),
@@ -1428,16 +1432,18 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
     minClipsExpected: r.min_clips_expected ?? 1,
     requiresPreapproval: r.requires_preapproval ?? false,
   };
+  // Shared with the brand balance below, so this campaign's stats are read once.
+  const statsRead = campaignStatsRows(db, [campaign.id]);
   const [bountyRes, brandRes, stats, ledger, unpaidRes] = await Promise.all([
     db.from("bounties").select("*").eq("campaign_id", campaign.id).order("rate_per_100k", { ascending: false }),
     campaign.brandId ? db.from("brands").select("name").eq("id", campaign.brandId).maybeSingle() : null,
-    campaignStatsRows(db, [campaign.id]).catch((e) => {
+    statsRead.catch((e) => {
       console.error("[admin] campaign stats failed:", e instanceof Error ? e.message : e);
       return null;
     }),
     // Informational here; approveCampaign re-checks the balance.
     campaign.brandId
-      ? getBrandBalance(db, campaign.brandId).catch((e) => {
+      ? getBrandBalance(db, campaign.brandId, statsRead).catch((e) => {
           console.error("[admin] brand balance failed:", e instanceof Error ? e.message : e);
           return null;
         })

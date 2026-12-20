@@ -6,6 +6,17 @@ import { Badge, Button, Card, Dialog, EmptyState, Field } from "@/components/ui"
 import { setBrandStatus, type AdminBrand } from "@/lib/admin-actions";
 import { formatMoney } from "@/lib/format";
 import { call } from "@/lib/action-result";
+import { SortTh, useSort, type SortColumns } from "@/components/admin/SortableTable";
+
+const COLUMNS = {
+  brand: (b) => b.name,
+  owner: (b) => b.ownerName || b.ownerEmail,
+  status: (b) => b.status,
+  campaigns: (b) => b.campaignCount,
+  live: (b) => b.liveCampaigns,
+  topups: (b) => b.totalTopups,
+  created: (b) => b.createdAt,
+} satisfies SortColumns<AdminBrand, string>;
 
 export default function BrandTable({ initial }: { initial: AdminBrand[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -22,6 +33,7 @@ export default function BrandTable({ initial }: { initial: AdminBrand[] }) {
       [b.name, b.contactEmail, b.ownerName, b.ownerEmail].join(" ").toLowerCase().includes(q)
     );
   }, [initial, query]);
+  const { sorted, th } = useSort(rows, COLUMNS);
 
   async function act(id: string, status: "active" | "suspended", r?: string) {
     setBusy(id);
@@ -64,18 +76,18 @@ export default function BrandTable({ initial }: { initial: AdminBrand[] }) {
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead>
                 <tr className="border-b border-line/10 bg-ink/[0.03] text-xs sm:text-[11px] uppercase tracking-wider text-ink-faint">
-                  <th className="px-4 py-3">Brand</th>
-                  <th className="px-4 py-3">Owner</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Campaigns</th>
-                  <th className="px-4 py-3 text-right">Live</th>
-                  <th className="px-4 py-3 text-right">Total top-ups</th>
-                  <th className="px-4 py-3">Created</th>
+                  <SortTh {...th("brand")}>Brand</SortTh>
+                  <SortTh {...th("owner")}>Owner</SortTh>
+                  <SortTh {...th("status")}>Status</SortTh>
+                  <SortTh {...th("campaigns")} align="right">Campaigns</SortTh>
+                  <SortTh {...th("live")} align="right">Live</SortTh>
+                  <SortTh {...th("topups")} align="right">Total top-ups</SortTh>
+                  <SortTh {...th("created")}>Created</SortTh>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/10">
-                {rows.map((b) => (
+                {sorted.map((b) => (
                   <tr key={b.id} className="transition hover:bg-ink/[0.03]">
                     <td className="px-4 py-3">
                       <div className="font-medium text-ink">{b.name}</div>

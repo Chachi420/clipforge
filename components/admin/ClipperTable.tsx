@@ -7,6 +7,17 @@ import { Badge, Button, Card, Dialog, EmptyState } from "@/components/ui";
 import { setClipperStatus, type AdminClipper } from "@/lib/admin-actions";
 import { formatMoney } from "@/lib/format";
 import { call } from "@/lib/action-result";
+import { SortTh, useSort, type SortColumns } from "./SortableTable";
+
+const COLUMNS = {
+  clipper: (c) => c.displayName,
+  status: (c) => c.status,
+  clips: (c) => c.clipCount,
+  accounts: (c) => c.verifiedAccounts,
+  earned: (c) => c.totalEarned,
+  pending: (c) => c.pendingPayout,
+  joined: (c) => c.joinedAt,
+} satisfies SortColumns<AdminClipper, string>;
 
 export default function ClipperTable({ initial }: { initial: AdminClipper[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -22,6 +33,7 @@ export default function ClipperTable({ initial }: { initial: AdminClipper[] }) {
       [c.displayName, c.email].join(" ").toLowerCase().includes(q)
     );
   }, [initial, query]);
+  const { sorted, th } = useSort(rows, COLUMNS);
 
   async function act(id: string, status: "active" | "suspended") {
     setBusy(id);
@@ -63,18 +75,18 @@ export default function ClipperTable({ initial }: { initial: AdminClipper[] }) {
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead>
                 <tr className="border-b border-line/10 bg-ink/[0.03] text-xs sm:text-[11px] uppercase tracking-wider text-ink-faint">
-                  <th className="px-4 py-3">Clipper</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Approved clips</th>
-                  <th className="px-4 py-3 text-right">Verified accounts</th>
-                  <th className="px-4 py-3 text-right">Total earned</th>
-                  <th className="px-4 py-3 text-right">Pending payout</th>
-                  <th className="px-4 py-3">Joined</th>
+                  <SortTh {...th("clipper")}>Clipper</SortTh>
+                  <SortTh {...th("status")}>Status</SortTh>
+                  <SortTh {...th("clips")} align="right">Approved clips</SortTh>
+                  <SortTh {...th("accounts")} align="right">Verified accounts</SortTh>
+                  <SortTh {...th("earned")} align="right">Total earned</SortTh>
+                  <SortTh {...th("pending")} align="right">Pending payout</SortTh>
+                  <SortTh {...th("joined")}>Joined</SortTh>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/10">
-                {rows.map((c) => (
+                {sorted.map((c) => (
                   <tr key={c.id} className="transition hover:bg-ink/[0.03]">
                     <td className="px-4 py-3">
                       <Link href={`/admin/clippers/${c.id}`} className="font-medium text-ink underline decoration-line hover:decoration-ink">

@@ -5,6 +5,14 @@ import { Search } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState } from "@/components/ui";
 import { updateUserRole, type AdminUser } from "@/lib/admin-actions";
 import { call } from "@/lib/action-result";
+import { SortTh, useSort, type SortColumns } from "@/components/admin/SortableTable";
+
+const COLUMNS = {
+  user: (u) => u.displayName,
+  status: (u) => u.status,
+  role: (u) => u.role,
+  joined: (u) => u.joinedAt,
+} satisfies SortColumns<AdminUser, string>;
 
 const ROLES = ["clipper", "brand"] as const;
 
@@ -22,6 +30,7 @@ export default function UserTable({ initial }: { initial: AdminUser[] }) {
       [u.displayName, u.email, u.role].join(" ").toLowerCase().includes(q)
     );
   }, [initial, query]);
+  const { sorted, th } = useSort(rows, COLUMNS);
 
   async function changeRole(id: string, role: string) {
     setBusy(id);
@@ -63,14 +72,14 @@ export default function UserTable({ initial }: { initial: AdminUser[] }) {
             <table className="w-full min-w-[800px] text-left text-sm">
               <thead>
                 <tr className="border-b border-line/10 bg-ink/[0.03] text-xs sm:text-[11px] uppercase tracking-wider text-ink-faint">
-                  <th className="px-4 py-3">User</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Joined</th>
+                  <SortTh {...th("user")}>User</SortTh>
+                  <SortTh {...th("status")}>Status</SortTh>
+                  <SortTh {...th("role")}>Role</SortTh>
+                  <SortTh {...th("joined")}>Joined</SortTh>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/10">
-                {rows.map((u) => (
+                {sorted.map((u) => (
                   <tr key={u.id} className="transition hover:bg-ink/[0.03]">
                     <td className="px-4 py-3">
                       <div className="font-medium text-ink">{u.displayName}</div>

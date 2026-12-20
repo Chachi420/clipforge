@@ -66,7 +66,12 @@ export interface BrandLedger {
  * funded = sum(brand_topups.amount); spent = what each campaign owes clippers
  * (no fee on top, the same rule as lib/brand-spend.ts).
  */
-export async function getBrandLedgers(db: Db, brandIds: string[]): Promise<Record<string, BrandLedger>> {
+export async function getBrandLedgers(
+  db: Db,
+  brandIds: string[],
+  /** Stats the caller is already reading (the admin campaign list): only campaigns missing from it are fetched. */
+  known?: Promise<Map<string, StatsRow>>
+): Promise<Record<string, BrandLedger>> {
   const totals = new Map(brandIds.map((id) => [id, { funded: 0, spent: 0 }]));
   if (brandIds.length > 0) {
     const [topups, campaigns] = await Promise.all([
@@ -78,7 +83,10 @@ export async function getBrandLedgers(db: Db, brandIds: string[]): Promise<Recor
       ),
     ]);
     for (const t of topups) totals.get(t.brand_id)!.funded += Number(t.amount ?? 0);
-    const stats = await campaignStatsRows(db, campaigns.map((c) => c.id));
+    // A failed `known` read is the caller's to report; here it just means fetch everything.
+    const have = (await known?.catch(() => undefined)) ?? new Map<string, StatsRow>();
+    const missing = campaigns.map((c) => c.id).filter((id) => !have.has(id));
+    const stats = missing.length ? new Map([...have, ...(await campaignStatsRows(db, missing))]) : have;
     for (const c of campaigns) {
       totals.get(c.brand_id)!.spent += Number(stats.get(c.id)?.committed ?? 0);
     }
@@ -88,8 +96,8 @@ export async function getBrandLedgers(db: Db, brandIds: string[]): Promise<Recor
   );
 }
 
-export async function getBrandBalance(db: Db, brandId: string): Promise<BrandLedger> {
-  return (await getBrandLedgers(db, [brandId]))[brandId];
+export async function getBrandBalance(db: Db, brandId: string, known?: Promise<Map<string, StatsRow>>): Promise<BrandLedger> {
+  return (await getBrandLedgers(db, [brandId], known))[brandId];
 }
 
 /** A top-up amount in whole cents, or an error saying what is wrong with it. */

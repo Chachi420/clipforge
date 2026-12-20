@@ -6,12 +6,21 @@ import { Badge, Button, Card, EmptyState, PlatformDot, inputCls } from "@/compon
 import { approveAccount, rejectAccount, type PendingVerification } from "@/lib/admin-actions";
 import { PLATFORM_LABELS } from "@/lib/types";
 import { call } from "@/lib/action-result";
+import { SortTh, useSort, type SortColumns } from "@/components/admin/SortableTable";
+
+const COLUMNS = {
+  account: (v) => v.handle,
+  user: (v) => v.displayName || v.userEmail,
+  connected: (v) => v.connectedAt,
+  followers: (v) => v.followerCount,
+} satisfies SortColumns<PendingVerification, string>;
 
 export default function VerificationsClient({ initial }: { initial: PendingVerification[] }) {
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const { sorted, th } = useSort(initial, COLUMNS);
 
   async function handleApprove(id: string) {
     const n = Number(counts[id] ?? "");
@@ -59,16 +68,16 @@ export default function VerificationsClient({ initial }: { initial: PendingVerif
           <table className="w-full min-w-[800px] text-left text-sm">
           <thead>
             <tr className="border-b border-line/10 bg-ink/[0.03] text-xs sm:text-[11px] uppercase tracking-wider text-ink-faint">
-              <th className="px-4 py-3">Account</th>
-              <th className="px-4 py-3">User</th>
+              <SortTh {...th("account")}>Account</SortTh>
+              <SortTh {...th("user")}>User</SortTh>
               <th className="px-4 py-3">Code</th>
-              <th className="px-4 py-3">Connected</th>
-              <th className="px-4 py-3">Followers</th>
+              <SortTh {...th("connected")}>Connected</SortTh>
+              <SortTh {...th("followers")}>Followers</SortTh>
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line/10">
-            {initial.map((v) => (
+            {sorted.map((v) => (
               <tr key={v.id} className="transition hover:bg-ink/[0.03]">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2 font-medium text-ink">
