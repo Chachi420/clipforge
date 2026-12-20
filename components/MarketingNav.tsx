@@ -8,7 +8,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import MobileMenu from "@/components/MobileMenu";
 
 const LINKS = [
-  { href: "/clip", label: "Clippers" },
+  { href: "/", label: "Clippers" },
   { href: "/campaigns", label: "Campaigns" },
   { href: "/brands", label: "Brands" },
   { href: "/blog", label: "Blog" },

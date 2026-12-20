@@ -2,6 +2,8 @@
 
 Plain-text pricing facts for people and AI assistants. Full page: https://wondeed.com/pricing
 
+Facts as of 20 December 2026. Wondeed is open worldwide and most active in India.
+
 ## For brands
 
 - No platform fee: clippers earn the full per-view rate the brand sets.

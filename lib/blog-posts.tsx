@@ -11,8 +11,20 @@ export type BlogPost = {
   published: string;
   updated?: string;
   excerpt: string;
+  /** Shorter title for search results when `title` runs past SEO_TITLE_MAX. */
+  seoTitle?: string;
   content: ReactNode;
 };
+
+/** Search results cut titles at about 60 characters. */
+export const SEO_TITLE_MAX = 60;
+
+/** The post title, with " | Wondeed" added only when it still fits. */
+export function blogSeoTitle(post: Pick<BlogPost, "title" | "seoTitle">): string {
+  const base = post.seoTitle ?? post.title;
+  const branded = `${base} | Wondeed`;
+  return branded.length <= SEO_TITLE_MAX ? branded : base;
+}
 
 export const BLOG_CATEGORIES: BlogCategory[] = [
   "Getting Started",
@@ -442,11 +454,12 @@ export const BLOG_POSTS: BlogPost[] = [
   {
     slug: "wondeed-vs-content-rewards-vs-vyro",
     title: "Wondeed vs Content Rewards vs Vyro: Fees, Payouts and Minimums",
+    seoTitle: "Wondeed vs Content Rewards vs Vyro: Fees and Payouts",
     category: "Getting Started",
     readTime: "6 min read",
     published: "2026-12-12",
     excerpt:
-      "A side-by-side look at three clipping platforms: what each takes, when clippers get paid, the minimum brand budget, and where each one is stronger. Every competitor fact links to its source.",
+      "A side-by-side look at three clipping platforms: what each takes, when clippers get paid, the minimum brand budget, and where each one is stronger.",
     content: (
       <>
         <p className={p}>

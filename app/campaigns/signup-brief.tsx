@@ -66,7 +66,7 @@ export function SignupBrief() {
       </Reveal>
       <p className="mt-4 text-sm text-ink-faint">
         Free, no following needed.{" "}
-        <Link href="/clip" className="font-semibold text-ink-soft underline-offset-2 hover:underline">
+        <Link href="/" className="font-semibold text-ink-soft underline-offset-2 hover:underline">
           How clipping works
         </Link>{" "}
         ·{" "}

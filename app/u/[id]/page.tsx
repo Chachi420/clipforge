@@ -21,8 +21,11 @@ export async function generateMetadata({
   params: { id: string };
 }): Promise<Metadata> {
   const profile = await getPublicProfile(params.id).catch(() => null);
-  if (!profile?.displayName) return { title: "Clipper — Wondeed" };
+  // Shareable, but kept out of search: personal data and no search demand (#116).
+  const robots = { index: false, follow: true };
+  if (!profile?.displayName) return { title: "Clipper — Wondeed", robots };
   return {
+    robots,
     title: `${profile.displayName} — Clipper on Wondeed`,
     description: `Clips and verified-view stats from ${profile.displayName}, a clipper on the Wondeed pay-per-view marketplace.`,
     alternates: { canonical: `/u/${params.id}` },

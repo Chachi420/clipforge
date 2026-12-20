@@ -1,6 +1,8 @@
 # Wondeed
 
-Wondeed is a pay-per-view clipping marketplace at https://wondeed.com.
+Wondeed is a pay-per-view clipping marketplace at https://wondeed.com, open worldwide and most active in India. Clippers can be paid by UPI, PayPal or crypto.
+
+Facts as of 20 December 2026.
 
 ## What it is
 

@@ -6,7 +6,7 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
   {
     heading: "Product",
     links: [
-      { href: "/clip", label: "For Clippers" },
+      { href: "/", label: "For Clippers" },
       { href: "/brands", label: "For Brands" },
       { href: "/pricing", label: "Pricing" },
       { href: "/faq", label: "FAQ" },

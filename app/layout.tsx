@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
-import { Analytics } from "@vercel/analytics/next";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import GlassPointer from "@/components/GlassPointer";
 import { LiquidGlassFilters, refractInit } from "@/components/glass/filters";
@@ -31,7 +31,8 @@ export const metadata: Metadata = {
   title: "Wondeed — The Pay-Per-View Clipping Marketplace",
   description:
     "Brands run pay-per-view clipping campaigns; clippers post clips and earn per verified view. Real rates up front, hard budget caps, no minimum followers to verify.",
-  alternates: { canonical: "/" },
+  // No canonical here: a page that forgets its own would otherwise point search
+  // engines at the home page (#115). Each public page sets its own.
   // No title/description/url here: pages without their own share card then use
   // their own title and description instead of the home page's.
   openGraph: {
@@ -74,7 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Ambient />
         {children}
         <GlassPointer />
-        <Analytics />
+        <SiteAnalytics />
         <SpeedInsights />
       </body>
     </html>
