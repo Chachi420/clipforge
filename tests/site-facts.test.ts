@@ -23,7 +23,7 @@ function walk(dir: string): string[] {
 }
 
 // Pages anyone (or any crawler) can read without logging in.
-const PUBLIC_DIRS = ["faq", "clip", "brands", "pricing", "trust", "policies", "campaigns", "onboard", "contact", "docs", "blog"];
+const PUBLIC_DIRS = ["faq", "clip", "brands", "pricing", "trust", "policies", "campaigns", "onboard", "contact", "docs", "blog", "tools"];
 const PUBLIC_FILES = [
   "public/llms.txt",
   "public/pricing.md",

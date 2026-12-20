@@ -4,17 +4,12 @@ import { useState } from "react";
 import { Card } from "@/components/ui";
 import { CountUp } from "@/components/motion";
 import GlassSlider from "@/components/glass/GlassSlider";
-import GlassSegmented, { type Segment } from "@/components/glass/GlassSegmented";
+
+/** Starting example rate, per 100K views. Each campaign sets its own. */
+const DEFAULT_RATE = 10;
 
 /** Slider-maximum earnings: 1M views/clip × $300/100K × 100 clips. */
 const MAX_EARNINGS = 240_000;
-
-const PLATFORMS: Segment<string>[] = [
-  { value: "TikTok", label: "TikTok" },
-  { value: "Instagram Reels", label: "Instagram Reels", short: "Reels" },
-  { value: "YouTube Shorts", label: "YouTube Shorts", short: "Shorts" },
-  { value: "X", label: "X" },
-];
 
 /** Result scale is logarithmic ($1 → $240K) so it visibly moves with every
  *  slider; a linear bar sat at ~0% for any realistic estimate. */
@@ -36,13 +31,13 @@ function fmt(n: number) {
 }
 
 /**
- * Earnings calculator — monochrome reskin. Same math, same sliders.
+ * Earnings calculator, used on /tools/clipping-earnings-calculator.
  * The rate is explicitly an example; the result is explicitly an estimate.
  * Views slider is logarithmic (1K–1M) so the whole track stays useful.
+ * No platform picker: the rate is set per campaign, so it didn't change the math.
  */
 export function EarningsCalculator() {
-  const [platform, setPlatform] = useState(PLATFORMS[0].value);
-  const [ratePer100k, setRatePer100k] = useState(50);
+  const [ratePer100k, setRatePer100k] = useState(DEFAULT_RATE);
   // log10 of views: 3 → 1K, 6 → 1M
   const [viewsExp, setViewsExp] = useState(Math.log10(25_000));
   const [clipsPerMonth, setClipsPerMonth] = useState(20);
@@ -53,24 +48,15 @@ export function EarningsCalculator() {
 
   return (
     <Card className="p-6 md:p-8">
-      <div>
-        <span className="text-sm font-semibold text-ink" id="calc-platform">
-          Platform
-        </span>
-        <div className="mt-3">
-          <GlassSegmented options={PLATFORMS} value={platform} onChange={setPlatform} labelledBy="calc-platform" />
-        </div>
-      </div>
-
-      <div className="mt-8 space-y-7">
+      <div className="space-y-7">
         <GlassSlider
           label="Example rate"
           display={`$${ratePer100k} / 100K views`}
-          min={10}
+          min={1}
           max={300}
-          step={5}
+          step={1}
           value={ratePer100k}
-          minLabel="$10"
+          minLabel="$1"
           maxLabel="$300"
           onChange={setRatePer100k}
           ariaLabel="Example rate per 100K views"

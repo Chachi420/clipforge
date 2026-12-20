@@ -17,6 +17,7 @@ const STATIC_ROUTES = [
   "/pricing",
   "/faq",
   "/trust",
+  "/tools/clipping-earnings-calculator",
   "/blog",
   "/docs",
   "/contact",
