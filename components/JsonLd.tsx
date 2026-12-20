@@ -80,6 +80,7 @@ export function blogPostingSchema(post: {
     mainEntityOfPage: `${SITE_URL}/blog/${post.slug}`,
     datePublished: post.published,
     dateModified: post.updated ?? post.published,
+    image: `${SITE_URL}/opengraph-image`,
     author: organization,
     publisher: organization,
   };

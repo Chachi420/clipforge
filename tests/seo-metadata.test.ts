@@ -45,3 +45,22 @@ it("/clip redirects to / and nothing links to /clip (#114)", () => {
     .filter((f) => /href[:=]\s*"\/clip"/.test(read(f)));
   assert.deepEqual(linking, []);
 });
+
+it("blog titles and descriptions fit in search results (#117)", () => {
+  const src = read("lib/blog-posts.tsx");
+  const posts = src.split(/\n  \{\n    slug: /).slice(1);
+  assert.ok(posts.length >= 8, "expected to find the blog posts");
+  const str = (block: string, key: string) => {
+    const m = block.match(new RegExp(`\\n    ${key}:\\s*("(?:[^"\\\\]|\\\\.)*")`));
+    return m ? (JSON.parse(m[1]) as string) : undefined;
+  };
+  const tooLong = posts.flatMap((block) => {
+    const title = str(block, "seoTitle") ?? str(block, "title") ?? "";
+    const excerpt = str(block, "excerpt") ?? "";
+    return [
+      ...(title.length > 60 ? [`title ${title.length}: ${title}`] : []),
+      ...(excerpt.length > 160 ? [`excerpt ${excerpt.length}: ${excerpt.slice(0, 40)}…`] : []),
+    ];
+  });
+  assert.deepEqual(tooLong, []);
+});

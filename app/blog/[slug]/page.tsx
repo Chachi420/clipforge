@@ -7,7 +7,7 @@ import MarketingNav from "@/components/MarketingNav";
 import { MarketingFooter } from "@/components/marketing";
 import { Badge } from "@/components/ui";
 import { JsonLd, blogPostingSchema, breadcrumbSchema } from "@/components/JsonLd";
-import { BLOG_POSTS, getBlogPost } from "@/lib/blog-posts";
+import { BLOG_POSTS, blogSeoTitle, getBlogPost } from "@/lib/blog-posts";
 
 export function generateStaticParams() {
   return BLOG_POSTS.map((p) => ({ slug: p.slug }));
@@ -23,10 +23,21 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const post = getBlogPost(params.slug);
   if (!post) return { title: "Post not found — Wondeed" };
+  const title = blogSeoTitle(post);
   return {
-    title: `${post.title} — Wondeed Blog`,
+    title: { absolute: title },
     description: post.excerpt,
     alternates: { canonical: `/blog/${post.slug}` },
+    // A page's openGraph replaces the root one, so the image is restated here.
+    openGraph: {
+      type: "article",
+      title,
+      description: post.excerpt,
+      url: `/blog/${post.slug}`,
+      publishedTime: post.published,
+      modifiedTime: post.updated ?? post.published,
+      images: ["/opengraph-image"],
+    },
   };
 }
 
