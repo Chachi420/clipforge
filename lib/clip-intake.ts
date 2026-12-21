@@ -9,6 +9,9 @@ import { alreadyOwnedMessage, verifiedByAnotherUser } from "./account-ownership"
 import type { Platform } from "./types";
 import type { PostStats, ScrapedPlatform } from "./apify";
 
+/** Shown when a campaign has reached its budget cap (lib/actions.ts uploadClips). */
+export const CAMPAIGN_ENDED = "This campaign has ended: its budget has been reached, so it is not accepting more clips.";
+
 export const ALREADY_SUBMITTED =
   "One of these posts has already been submitted. Each post can only be submitted once, so none of these links were added.";
 

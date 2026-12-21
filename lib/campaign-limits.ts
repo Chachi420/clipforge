@@ -56,13 +56,22 @@ export async function enforceLimits(
     await attempt(c.id, async () => {
       const reason = await limitReached(db, c, brandSpent);
       if (!reason) return;
-      // days_left 0 marks it ended, so clipper cards show "Closed".
-      check("pause", await db.from("campaigns").update({ status: "paused", days_left: 0 }).eq("id", c.id));
+      await endCampaign(db, c, reason);
       paused.push(c.id);
-      await tellBrand(db, c, reason);
     });
   }
   return { paused, errors };
+}
+
+/**
+ * How a campaign ends when it reaches its budget or its brand's funds: paused,
+ * with days_left 0 so every clipper screen says "Ended", and the brand told.
+ * The brand can resume it later (add funds or raise the cap, add days).
+ * Shared by the daily check and the upload check (lib/actions.ts).
+ */
+export async function endCampaign(db: Db, campaign: { id: string; name?: string; brand_id?: string | null }, reason: string): Promise<void> {
+  check("end campaign", await db.from("campaigns").update({ status: "paused", days_left: 0 }).eq("id", campaign.id));
+  await tellBrand(db, campaign, reason);
 }
 
 // A $1,000 cap means clippers are paid at most $1,000: there is no fee on top.
@@ -83,7 +92,7 @@ async function limitReached(db: Db, campaign: any, brandSpent: Map<string, Promi
   return null;
 }
 
-async function tellBrand(db: Db, campaign: any, reason: string): Promise<void> {
+async function tellBrand(db: Db, campaign: { id: string; name?: string; brand_id?: string | null }, reason: string): Promise<void> {
   if (!campaign.brand_id) return;
   const brand = check<any>("brand fetch", await db.from("brands").select("owner_id").eq("id", campaign.brand_id).maybeSingle());
   if (!brand?.owner_id) return;
@@ -91,6 +100,6 @@ async function tellBrand(db: Db, campaign: any, reason: string): Promise<void> {
     brand.owner_id,
     "campaign_paused",
     `Campaign "${campaign.name}" paused`,
-    `The campaign's ${reason}. It now shows as closed to clippers. To reopen it, add funds or raise the cap, add days in the campaign's Settings, then resume it.`
+    `The campaign's ${reason}. It now shows as ended to clippers. To reopen it, add funds or raise the cap, add days in the campaign's Settings, then resume it.`
   );
 }

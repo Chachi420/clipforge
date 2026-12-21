@@ -6,7 +6,7 @@ import { tracked } from "./flow-log";
 import { detectPlatform } from "./clip-platform";
 import { classifyFreshness, freshnessRejection, parsePostedAt } from "./clip-freshness";
 import { mediaKey } from "./media-key";
-import { ALREADY_SUBMITTED, oneLinkPerPost, refuseAlreadySubmitted, refuseOthersChannel, refuseOthersPage, sharedPostLookup } from "./clip-intake";
+import { ALREADY_SUBMITTED, CAMPAIGN_ENDED, oneLinkPerPost, refuseAlreadySubmitted, refuseOthersChannel, refuseOthersPage, sharedPostLookup } from "./clip-intake";
 import { revalidatePath } from "next/cache";
 import { waitUntil } from "@vercel/functions";
 import { redirect } from "next/navigation";
@@ -17,7 +17,8 @@ import { isUniqueViolation } from "./account-ownership";
 import { verifyPendingAccount, type PendingAccount, type VerifyResult } from "./verification";
 export type { VerifyResult } from "./verification";
 import { extractYouTubeVideoId, resolveChannelHandle, resolveVideoOwner } from "./youtube";
-import { brandSpend } from "./brand-spend";
+import { brandSpend, campaignSpend } from "./brand-spend";
+import { formatMoney } from "./format";
 import { cleanPayoutAddress, inPayoutOrder, maskIdentifier } from "./payout-methods";
 
 async function authed() {
@@ -138,6 +139,27 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   const svc = createServiceClient();
   if (!svc) {
     throw new Error("Upload verification unavailable — please try again in a moment.");
+  }
+  // Budget gate: a campaign at its budget cap has ended. The daily check would
+  // pause it later; this stops clips the moment the cap is reached. Real money
+  // against the real cap (never the admin preview ratio).
+  const budgetCap = Number((campaign as any).budget_cap ?? 0);
+  if (budgetCap > 0) {
+    let committed: number;
+    try {
+      committed = await campaignSpend(svc, (campaign as any).id);
+    } catch {
+      throw new Error("We couldn't check this campaign's budget. Please try again.");
+    }
+    if (committed >= budgetCap) {
+      try {
+        const { endCampaign } = await import("./campaign-limits");
+        await endCampaign(svc, campaign as any, `spend (${formatMoney(committed)}) reached the budget cap (${formatMoney(budgetCap)})`);
+      } catch (e) {
+        console.error("[upload] could not end the campaign at its cap:", (campaign as any).id, e);
+      }
+      throw new Error(CAMPAIGN_ENDED);
+    }
   }
   {
     const { data: topups } = await svc.from("brand_topups").select("amount").eq("brand_id", (campaign as any).brand_id);
