@@ -1,6 +1,6 @@
 import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
-import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
+import { discordGo } from "@/lib/discord-invite";
 
 const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] = [
   {
@@ -21,7 +21,7 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
       { href: "/trust", label: "Trust & Safety" },
       { href: "/blog", label: "Blog" },
       { href: "/docs", label: "Docs" },
-      { href: DISCORD_INVITE_URL, label: "Join our Discord" },
+      { href: discordGo("footer"), label: "Join our Discord" },
     ],
   },
   {
@@ -70,7 +70,7 @@ export default function MarketingFooter() {
               <ul className="mt-4 space-y-0 sm:space-y-3">
                 {col.links.map((l) => (
                   <li key={l.href}>
-                    {l.href.startsWith("http") ? (
+                    {l.href.startsWith("http") || l.href.startsWith("/go/") ? (
                       <a
                         href={l.href}
                         target="_blank"

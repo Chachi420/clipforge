@@ -1,5 +1,5 @@
 import { DiscordLogo } from "@/components/DiscordLogo";
-import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
+import { discordGo } from "@/lib/discord-invite";
 
 type DiscordCtaProps = {
   /** Button styling; defaults to the secondary glass button used next to primary CTAs. */
@@ -16,7 +16,7 @@ export function DiscordCta({
 }: DiscordCtaProps) {
   return (
     <a
-      href={DISCORD_INVITE_URL}
+      href={discordGo("cta")}
       target="_blank"
       rel="noopener noreferrer"
       className={`inline-flex items-center gap-2 ${className}`}

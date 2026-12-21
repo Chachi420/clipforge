@@ -8,7 +8,7 @@ import WarmLink from "./WarmLink";
 import { DiscordLogo } from "./DiscordLogo";
 import { useDashboardMenu } from "./DashboardChrome";
 import { useDiscordLink, type DiscordState } from "./useDiscordLink";
-import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
+import { discordGo } from "@/lib/discord-invite";
 
 const orbCls =
   "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line/15 text-ink transition-colors hover:bg-ink/5";
@@ -98,7 +98,7 @@ function DiscordButton({ linked }: DiscordState) {
           <DiscordLogo /> {busy === "link" ? "Opening Discord…" : "Link Discord"}
         </button>
       ) : !invited ? (
-        <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer" onClick={() => setInvited(true)} className={discordCls}>
+        <a href={discordGo("header")} target="_blank" rel="noreferrer" onClick={() => setInvited(true)} className={discordCls}>
           <DiscordLogo /> Join server
         </a>
       ) : (

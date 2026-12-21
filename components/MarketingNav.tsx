@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { DiscordLogo } from "@/components/DiscordLogo";
-import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
+import { discordGo } from "@/lib/discord-invite";
 import { usePathname } from "next/navigation";
 import ThemeToggle from "@/components/ThemeToggle";
 import MobileMenu from "@/components/MobileMenu";
@@ -82,7 +82,7 @@ export default function MarketingNav({
           <ThemeToggle />
           {!bookCallHref && (
             <a
-              href={DISCORD_INVITE_URL}
+              href={discordGo("nav")}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Join the Wondeed Discord"

@@ -69,8 +69,10 @@ export function num(n: number): string {
   return Number(n || 0).toLocaleString("en-US");
 }
 
+/** Every link the bot posts is tagged, so Analytics can tell bot clicks from the Discord login return. */
 export function site(path: string): string {
-  return `${siteUrl()}${path}`;
+  const join = path.includes("?") ? "&" : "?";
+  return `${siteUrl()}${path}${join}utm_source=discord&utm_medium=bot`;
 }
 
 /** The admin's two choices on one waiting payout. */

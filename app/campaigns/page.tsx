@@ -4,7 +4,7 @@ import { MarketingFooter } from "@/components/marketing";
 import { Reveal } from "@/components/motion";
 import CampaignGrid from "@/components/CampaignGrid";
 import { JsonLd, SITE_URL } from "@/components/JsonLd";
-import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
+import { discordGo } from "@/lib/discord-invite";
 import { getFundedBrandIds, getPublicCampaigns } from "@/lib/db";
 import { isEnded } from "@/components/campaign-meta";
 import { isJoinable, rankCampaigns, withoutMoney } from "@/lib/public-campaigns";
@@ -110,7 +110,7 @@ export default async function CampaignsPage() {
               <CampaignGrid
                 campaigns={live}
                 fundedBrandIds={fundedIds}
-                joinHref={DISCORD_INVITE_URL}
+                joinHref={discordGo("campaigns")}
                 columns="sm:grid-cols-2 2xl:grid-cols-3"
               />
             ) : (
@@ -133,7 +133,7 @@ export default async function CampaignsPage() {
             </div>
             <p className="mt-2 text-ink-soft">Campaigns that have finished. New ones drop in our Discord first.</p>
             <div className="mt-8">
-              <CampaignGrid campaigns={past} fundedBrandIds={fundedIds} joinHref={DISCORD_INVITE_URL} />
+              <CampaignGrid campaigns={past} fundedBrandIds={fundedIds} joinHref={discordGo("campaigns-past")} />
             </div>
           </section>
         )}

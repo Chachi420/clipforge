@@ -233,7 +233,7 @@ describe("someone whose Discord isn't connected", () => {
       const reply = await command(name);
       assert.equal(buttons(reply).length, 1);
       assert.equal(buttons(reply)[0].label, "Start clipping");
-      assert.match(buttons(reply)[0].url, /\/dashboard\/connect-discord\?start=1$/);
+      assert.match(buttons(reply)[0].url, /\/dashboard\/connect-discord\?start=1&utm_source=discord&utm_medium=bot$/);
       assert.doesNotMatch(text(reply), /Sign in (to Wondeed )?with Discord/);
     });
   }
