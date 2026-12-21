@@ -1541,16 +1541,17 @@ async function setBudgetRatio__impl(id: string, ratio: number | null) {
     .eq("id", id)
     .single();
   if (readError || !camp) throw new Error("Campaign not found.");
-  if (next !== null && !hasBudget((camp as any).budget_cap)) throw new Error("Set a budget cap on this campaign first.");
+  const row = camp as { name?: string; budget_cap?: unknown; budget_display_ratio?: unknown };
+  if (next !== null && !hasBudget(row.budget_cap)) throw new Error("Set a budget cap on this campaign first.");
   const { error } = await db.from("campaigns").update({ budget_display_ratio: next }).eq("id", id);
   if (error) throw new Error(error.message);
-  const from = (camp as any).budget_display_ratio == null ? null : Number((camp as any).budget_display_ratio);
+  const from = row.budget_display_ratio == null ? null : Number(row.budget_display_ratio);
   await logAdminActionInternal({
     actor: PANEL_ACTOR,
     action: "campaign.budget_ratio_change",
     targetType: "campaign",
     targetId: id,
-    summary: `Budget preview ratio on “${(camp as any).name ?? id}”: ${from == null ? "off" : `1:${from}`} → ${next == null ? "off" : `1:${next}`} (admin view only)`,
+    summary: `Budget preview ratio on “${row.name ?? id}”: ${from == null ? "off" : `1:${from}`} → ${next == null ? "off" : `1:${next}`} (admin view only)`,
     metadata: { from, to: next },
   });
   revalidatePath("/admin/campaigns");

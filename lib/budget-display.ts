@@ -40,13 +40,14 @@ export const hasBudgetRatio = (cap: unknown, ratio: unknown): boolean =>
  */
 export function forViewer(campaign: Campaign, viewerIsAdmin: boolean): Campaign {
   const { budgetRatio: ratio, ...real } = campaign;
-  if (!canSeeBudgetRatio(viewerIsAdmin) || !hasBudgetRatio(real.budgetCap, ratio)) return real;
-  const scale = (usd: number) => roundCents(usd * (ratio as number));
+  const cap = real.budgetCap;
+  if (!canSeeBudgetRatio(viewerIsAdmin) || typeof ratio !== "number" || typeof cap !== "number" || !hasBudgetRatio(cap, ratio)) return real;
+  const scale = (usd: number) => roundCents(usd * ratio);
   const progress = real.budgetProgress;
   return {
     ...real,
-    budgetCap: scale(real.budgetCap as number),
+    budgetCap: scale(cap),
     budgetProgress: progress && { ...progress, earned: progress.earned == null ? undefined : scale(progress.earned) },
-    ratioPreview: { ratio: ratio as number, realCap: real.budgetCap as number },
+    ratioPreview: { ratio, realCap: cap },
   };
 }

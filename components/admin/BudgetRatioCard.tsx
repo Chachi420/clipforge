@@ -44,7 +44,7 @@ export default function BudgetRatioCard({ campaignId, budgetCap, ratio }: {
           Show this campaign&apos;s budget and earned money scaled by 1:N
           <span className="mt-0.5 block text-xs font-normal text-ink-faint">
             {canUse
-              ? `Real budget ${formatMoney(budgetCap as number)}. Only admin accounts see the scaled numbers, tagged as a preview. Clippers and brands always see the real ones, and nothing that pays or limits reads it.`
+              ? `Real budget ${formatMoney(Number(budgetCap))}. Only admin accounts see the scaled numbers, tagged as a preview. Clippers and brands always see the real ones, and nothing that pays or limits reads it.`
               : "Set a budget cap on this campaign first."}
           </span>
         </span>

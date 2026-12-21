@@ -87,8 +87,15 @@ describe("where the ratio can and cannot go", () => {
     assert.equal((db.match(/finishCampaigns\(/g) ?? []).length >= 4, true, "three loaders and the helper itself");
     assert.match(db, /isAdminUser\(/);
   });
+  it("the Discord bot read drops the ratio too", () => {
+    assert.match(readFileSync("lib/discord/interactions.ts", "utf8"), /forViewer\(toCampaign\(r\), false\)/);
+  });
   it("nothing that moves money reads it", () => {
-    for (const f of ["campaign-limits", "brand-spend", "payout-math", "payout-request", "payout-owed", "payout-views", "campaign-overview", "earned-totals"]) {
+    for (const f of [
+      "campaign-limits", "brand-spend", "payout-math", "payout-request", "payout-owed", "payout-views",
+      "payout-actions", "payout-history", "clipper-money", "clips-overview", "campaign-overview",
+      "campaign-overview-math", "earned-totals", "brand-actions", "brand-db",
+    ]) {
       assert.doesNotMatch(readFileSync(`lib/${f}.ts`, "utf8"), /budget_display_ratio|budgetRatio|ratioPreview|budget-display/i, f);
     }
   });

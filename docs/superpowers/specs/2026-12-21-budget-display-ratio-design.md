@@ -55,6 +55,14 @@ A source test asserts these files never mention the ratio: `campaign-limits`, `b
 - `tests/budget-progress.test.ts`: pop-up old line hidden when bar or preview is on.
 - 542/542 tests and `tsc` clean. Visual check done with demo data (card, pop-up, page).
 
+## Known limits (reviewed, accepted for a preview)
+- **Mixed figures for an admin.** The scaled bar and budget tile sit above figures that are still real (top earners in the pop-up, clip and payout figures on the campaign page). Every scaled figure is tagged as a preview, and the real budget is printed next to it.
+- **Paid line.** With a ratio set, the pop-up's older "paid to clippers so far" line is hidden even when the brand's bar is off, so a scaled cap never sits next to a real paid figure.
+- **Stored value readable.** The campaigns table is publicly readable (migration 021 policy), so the ratio number itself (not any scaled money) can be read through the API like every other column. It is not a secret, and it changes nothing a viewer sees. Fixing it would mean a column-level grant, a separate change.
+- **Removing the cap** leaves the stored ratio in place; `hasBudgetRatio` ignores it without a cap, so nothing is shown.
+- **Callers.** For an admin, `getCampaign` and `getCampaigns` return a scaled `budgetCap`. Today's callers (dashboard, public profile, Discord bot) never use it for money, and the Discord bot read goes through `forViewer(…, false)`. A test keeps the money files from reading the ratio, but a new caller must not use `budgetCap` for money.
+- `lib/admin-actions.ts` was already over the 800-line ceiling (about 1,720 lines); this change adds about 30. Splitting that file is a separate refactor.
+
 ## Open questions
 1. Is an admin-only preview enough for the owner's testing, or is something else needed (for example a "view as clipper" admin tool)?
 2. Run migration 046 on production before deploying; deploying first would make the new `budget_display_ratio` select fail.
