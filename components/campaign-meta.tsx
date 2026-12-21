@@ -20,19 +20,19 @@ export function isEnded(c: Campaign): boolean {
 }
 
 export function statusLabel(c: Campaign): string {
-  return isEnded(c) ? "Closed" : CAMPAIGN_STATUS_LABELS[c.status];
+  return isEnded(c) ? "Ended" : CAMPAIGN_STATUS_LABELS[c.status];
 }
 
 /** Reward line. Legacy pot rows never fall back to a $0 rate. */
 export function rewardText(c: Campaign, per = "/100K"): string {
-  if (isEnded(c)) return "Closed";
+  if (isEnded(c)) return "Ended";
   if (c.payoutMode === "pot")
     return c.potValue ? `$${formatCompact(c.potValue)} pot` : "TBA";
   return `$${formatCompact(c.ratePer100k)}${per}`;
 }
 
 export function budgetText(c: Campaign): string {
-  if (isEnded(c)) return "Closed";
+  if (isEnded(c)) return "Ended";
   if (!(c.budgetCap != null && c.budgetCap > 0)) return "No cap";
   return formatMoney(c.budgetCap);
 }

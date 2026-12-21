@@ -48,7 +48,7 @@ export default function CampaignCard({
               {statusLabel(campaign)}
             </span>
           )}
-          {campaign.status === "private" && ended && <span className={coverChipCls}>Closed</span>}
+          {campaign.status === "private" && ended && <span className={coverChipCls}>Ended</span>}
           {funded && !ended && (
             <span className={coverChipCls} title="This brand has deposited funds — payouts are backed by real money">
               <BadgeCheck size={11} aria-hidden /> Verified funds

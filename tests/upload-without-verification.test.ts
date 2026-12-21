@@ -17,7 +17,8 @@ const STUBBED: Record<string, string[]> = {
   "./apify": ["fetchPostStats", "fetchProfile"],
   "./admin-email": ["notifyClipsSubmitted", "notifyAccountVerification"],
   "./discord/link": ["ensureCanPost"],
-  "./brand-spend": ["brandSpend"],
+  "./brand-spend": ["brandSpend", "campaignSpend"],
+  "./campaign-limits": ["endCampaign"],
 };
 registerHooks({
   resolve(spec: string, ctx: any, next: any) {
@@ -49,6 +50,10 @@ let author: string | null;
 let channelHandle: string | null;
 let campaign: Row;
 let campaignError: Row | null;
+let committed: number | Error;
+let endedCalls: Row[];
+let endFails: boolean;
+let spendChecks: number;
 
 function query(table: string) {
   const filters: ((r: Row) => boolean)[] = [];
@@ -97,6 +102,15 @@ const justNow = () => new Date(Date.now() - 60_000).toISOString();
   createServiceClient: () => db,
   ensureCanPost: async () => {},
   brandSpend: async () => 0,
+  campaignSpend: async () => {
+    spendChecks += 1;
+    if (committed instanceof Error) throw committed;
+    return committed;
+  },
+  endCampaign: async (_db: unknown, c: Row, reason: string) => {
+    endedCalls.push({ id: c.id, reason });
+    if (endFails) throw new Error("update failed");
+  },
   notifyClipsSubmitted: async (clips: Row[]) => { emailed = clips; },
   extractYouTubeVideoId: (u: string) => new URL(u).searchParams.get("v"),
   resolveVideoOwner: async () => ({ channelId: "UC1", publishedAt: justNow() }),
@@ -120,6 +134,10 @@ beforeEach(() => {
   author = "Fan.Page";
   channelHandle = "@fanchannel";
   campaignError = null;
+  committed = 0;
+  endedCalls = [];
+  endFails = false;
+  spendChecks = 0;
   campaign = { id: "c1", status: "active", brand_id: "b1", platforms: null, name: "Launch", eligibility_type: "open" };
 });
 
@@ -227,4 +245,53 @@ it("a clipper can't queue the same post twice while it waits for review", async 
   assert.equal(res.ok, false);
   assert.match(res.error, /already been submitted/);
   assert.match(duplicateFilter, /and\(tracking_status\.eq\.pending_review,user_id\.eq\.u1\)/);
+});
+
+describe("a campaign that has reached its budget cap", () => {
+  it("refuses the clip, ends the campaign, and says why", async () => {
+    campaign = { ...campaign, budget_cap: 100 };
+    committed = 100;
+    const res = await upload(REEL);
+    assert.equal(res.ok, false);
+    assert.match(res.error, /This campaign has ended/);
+    assert.equal(saved.length, 0);
+    assert.equal(endedCalls.length, 1);
+    assert.equal(endedCalls[0].id, "c1");
+    assert.match(endedCalls[0].reason, /budget cap/);
+  });
+
+  it("still refuses when over the cap, even if ending it fails", async () => {
+    campaign = { ...campaign, budget_cap: 100 };
+    committed = 130.5;
+    endFails = true;
+    const res = await upload(REEL);
+    assert.equal(res.ok, false);
+    assert.match(res.error, /This campaign has ended/);
+    assert.equal(saved.length, 0);
+  });
+
+  it("accepts a clip while there is budget left", async () => {
+    campaign = { ...campaign, budget_cap: 100 };
+    committed = 99.99;
+    const res = await upload(REEL);
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.equal(saved.length, 1);
+    assert.equal(endedCalls.length, 0);
+  });
+
+  it("does not check spend at all when there is no cap", async () => {
+    campaign = { ...campaign, budget_cap: null };
+    const res = await upload(REEL);
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.equal(spendChecks, 0);
+  });
+
+  it("fails closed when the spend can't be read", async () => {
+    campaign = { ...campaign, budget_cap: 100 };
+    committed = new Error("rpc down");
+    const res = await upload(REEL);
+    assert.equal(res.ok, false);
+    assert.match(res.error, /couldn't check this campaign's budget/);
+    assert.equal(saved.length, 0);
+  });
 });

@@ -476,7 +476,7 @@ async function resumeCampaign__impl(campaignId: string) {
   const { supabase, brandId } = await requireBrand();
   const id = await ownCampaign(supabase, brandId, campaignId);
   // 0 days = ended (time or budget ran out). Resuming would make it "active"
-  // while clipper cards still read Closed, so ask for more days first.
+  // while clipper cards still read Ended, so ask for more days first.
   const { data: row, error: readError } = await supabase
     .from("campaigns")
     .select("days_left, budget_cap")
