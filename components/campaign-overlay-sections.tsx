@@ -36,8 +36,8 @@ export function PaidOut({ campaign, overview, ended }: { campaign: Campaign; ove
   const { target, pct, fullyPaid } = paidProgress(stats, cap);
   return (
     <section className="space-y-3" aria-label="Campaign stats">
-      {/* The budget bar above says the same thing, so it replaces this block when it's on. */}
-      {!campaign.budgetProgress && (
+      {/* The budget bar above says the same thing, so it replaces this block when it's on (and a preview ratio would make it disagree with the card). */}
+      {!campaign.budgetProgress && !campaign.ratioPreview && (
       <div>
         <ProgressBar pct={pct} />
         <div className="tnum mt-1.5 flex flex-wrap justify-between gap-x-3 text-sm">

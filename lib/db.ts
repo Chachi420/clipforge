@@ -4,6 +4,9 @@
 import { cache } from "react";
 import { parseResourceLinks } from "./resource-links";
 import { withBudgetProgress } from "./budget-progress";
+import { forViewer } from "./budget-display";
+import { getSessionUser } from "./auth";
+import { isAdminUser } from "./admin";
 import { capForViewer } from "./view-cap";
 import { payoutMethodsOf } from "./campaign-payout-methods";
 import { inPayoutOrder } from "./payout-methods";
@@ -38,6 +41,7 @@ export function toCampaign(row: any, joinedIds?: Set<string>): Campaign {
     maxPaidViewsPerClip: capForViewer(row.max_paid_views_per_clip, isJoined),
     daysLeft: row.days_left, startDate: row.start_date,
     showBudgetProgress: row.show_budget_progress ?? false,
+    budgetRatio: row.budget_display_ratio ?? null,
     budgetCap: row.budget_cap ?? undefined, durationMode: row.duration_mode,
     payoutMode: row.payout_mode, potValue: row.pot_value ?? undefined,
     bountyPot: row.bounty_pot ?? undefined, accountLimit: row.account_limit ?? undefined,
@@ -121,6 +125,13 @@ async function sb() {
 const addBudgetProgress = (campaigns: Campaign[]) =>
   withBudgetProgress(async () => (await import("./supabase/service")).createServiceClient(), campaigns);
 
+/** Last step of every campaign read: the budget bars, then the viewer gate that decides who sees the ratio preview. */
+async function finishCampaigns(campaigns: Campaign[], isAdmin: boolean): Promise<Campaign[]> {
+  return (await addBudgetProgress(campaigns)).map((c) => forViewer(c, isAdmin));
+}
+
+const viewerIsAdmin = async (): Promise<boolean> => isAdminUser(await getSessionUser());
+
 /** Campaigns this clipper may see, newest first. `complete` is false when part
  *  of the read failed, so the list or its "joined" marks can't be trusted. */
 async function loadCampaigns(userId?: string): Promise<{ campaigns: Campaign[]; complete: boolean }> {
@@ -135,13 +146,15 @@ async function loadCampaigns(userId?: string): Promise<{ campaigns: Campaign[]; 
   if (members?.error) console.error("[db] joined campaigns failed:", userId, members.error.message);
   const complete = !error && !members?.error;
   const joined = members ? new Set<string>((members.data ?? []).map((r: any) => r.campaign_id)) : undefined;
+  const isAdmin = await viewerIsAdmin();
   const campaigns = (data ?? []).map((r) => toCampaign(r, joined));
   // Skip the follower read unless some campaign this clipper hasn't joined uses the rule.
-  if (!userId || !campaigns.some((c) => c.visibilityMinFollowers && !c.isJoined)) return { campaigns: await addBudgetProgress(campaigns), complete };
+  if (!userId || !campaigns.some((c) => c.visibilityMinFollowers && !c.isJoined)) return { campaigns: await finishCampaigns(campaigns, isAdmin), complete };
   const best = await readBestFollowers(supabase, userId);
   return {
-    campaigns: await addBudgetProgress(
-      campaigns.filter((c) => !isHiddenFrom(c.visibilityMinFollowers, best ?? 0, Boolean(c.isJoined)))
+    campaigns: await finishCampaigns(
+      campaigns.filter((c) => !isHiddenFrom(c.visibilityMinFollowers, best ?? 0, Boolean(c.isJoined))),
+      isAdmin
     ),
     complete: complete && best !== null,
   };
@@ -176,7 +189,8 @@ export async function getPublicCampaigns(): Promise<Campaign[]> {
   // Throw rather than return []: ISR then keeps serving the last good page
   // instead of caching "no live campaigns" for the next 5 minutes.
   if (error) throw new Error(`[db] getPublicCampaigns failed: ${error.message}`);
-  return addBudgetProgress((data ?? []).map((r) => toCampaign(r)));
+  // Cookie-less (static pages): nobody is an admin here.
+  return finishCampaigns((data ?? []).map((r) => toCampaign(r)), false);
 }
 
 /** One campaign, null when there is none a clipper may see. Throws when it, or
@@ -206,7 +220,7 @@ export async function getCampaign(slug: string, userId?: string, includePending 
     if (followers === null) throw new Error(`[db] getCampaign failed: ${slug}: follower count`);
     if (isHiddenFrom(campaign.visibilityMinFollowers, followers, false)) return null;
   }
-  return (await addBudgetProgress([campaign]))[0];
+  return (await finishCampaigns([campaign], await viewerIsAdmin()))[0];
 }
 
 /** A campaign's bounties; null when the read failed. */

@@ -25,5 +25,5 @@ export function rankCampaigns(campaigns: Campaign[], fundedBrandIds: Set<string>
  */
 export function withoutMoney(c: Campaign): Campaign {
   const budgetProgress = c.budgetProgress && { pct: c.budgetProgress.pct };
-  return { ...c, budgetProgress, ratePer100k: 0, platformRates: undefined, budgetCap: undefined, potValue: undefined, bountyPot: undefined, maxPaidViewsPerClip: undefined };
+  return { ...c, budgetProgress, budgetRatio: undefined, ratioPreview: undefined, ratePer100k: 0, platformRates: undefined, budgetCap: undefined, potValue: undefined, bountyPot: undefined, maxPaidViewsPerClip: undefined };
 }

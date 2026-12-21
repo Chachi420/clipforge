@@ -73,7 +73,7 @@ it("the refresh button updates the earned totals after the scan", () => {
 
 it("the bar says paid to clippers (the owner's wording), and replaces the pop-up's own paid line", () => {
   assert.match(readFileSync("components/BudgetProgress.tsx", "utf8"), /paid to clippers of/);
-  assert.match(readFileSync("components/campaign-overlay-sections.tsx", "utf8"), /\{!campaign\.budgetProgress && \(/);
+  assert.match(readFileSync("components/campaign-overlay-sections.tsx", "utf8"), /\{!campaign\.budgetProgress && !campaign\.ratioPreview && \(/);
 });
 
 describe("the switch needs a budget", () => {
