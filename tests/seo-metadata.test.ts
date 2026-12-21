@@ -48,10 +48,11 @@ it("/clip redirects to / and nothing links to /clip (#114)", () => {
 
 it("blog titles and descriptions fit in search results (#117)", () => {
   const src = read("lib/blog-posts.tsx");
-  const posts = src.split(/\n  \{\n    slug: /).slice(1);
+  const ownFiles = readdirSync("lib/blog").filter((f) => f.endsWith(".tsx")).map((f) => read(join("lib/blog", f)));
+  const posts = [...src.split(/\n  \{\n    slug: /).slice(1), ...ownFiles];
   assert.ok(posts.length >= 8, "expected to find the blog posts");
   const str = (block: string, key: string) => {
-    const m = block.match(new RegExp(`\\n    ${key}:\\s*("(?:[^"\\\\]|\\\\.)*")`));
+    const m = block.match(new RegExp(`\\n {2,4}${key}:\\s*("(?:[^"\\\\]|\\\\.)*")`));
     return m ? (JSON.parse(m[1]) as string) : undefined;
   };
   const tooLong = posts.flatMap((block) => {
@@ -63,6 +64,18 @@ it("blog titles and descriptions fit in search results (#117)", () => {
     ];
   });
   assert.deepEqual(tooLong, []);
+});
+
+it("every post in lib/blog is published, and every /blog link has a post", () => {
+  const index = read("lib/blog-posts.tsx");
+  const names = readdirSync("lib/blog").filter((f) => f.endsWith(".tsx")).map((f) => f.replace(/\.tsx$/, ""));
+  const unlisted = names.filter((n) => !index.includes(`from "./blog/${n}"`));
+  assert.deepEqual(unlisted, []);
+
+  const all = [index, read("app/clipping-jobs-india/page.tsx"), ...names.map((n) => read(`lib/blog/${n}.tsx`))].join("\n");
+  const slugs = new Set([...all.matchAll(/\bslug: "([^"]+)"/g)].map((m) => m[1]));
+  const dead = [...all.matchAll(/href="\/blog\/([^"]+)"/g)].map((m) => m[1]).filter((s) => !slugs.has(s));
+  assert.deepEqual(dead, []);
 });
 
 it("AI-facing fact files carry an as-of date and say where Wondeed operates (#122)", () => {
