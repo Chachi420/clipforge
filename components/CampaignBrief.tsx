@@ -21,9 +21,13 @@ export function CampaignFacts({ campaign: c }: { campaign: Campaign }) {
       value: formatCompact(c.minViewsPerPost),
       sub: c.minViewsTotal > 0 ? `per post, ${formatTight(c.minViewsTotal)} in total` : "per post",
     },
-    c.budgetCap != null
-      ? { label: "Budget", value: formatMoney(c.budgetCap), sub: c.ratioPreview ? `admin preview 1:${c.ratioPreview.ratio} (real ${formatMoney(c.ratioPreview.realCap)})` : "for the whole campaign" }
-      : { label: "Budget", value: "Open", sub: "no cap set" },
+  c.budgetCap != null
+  ? {
+      label: "Budget",
+      value: formatMoney(c.budgetCap),
+      sub: "for the whole campaign",
+    }
+  : { label: "Budget", value: "Open", sub: "no cap set" },
     {
       label: "Time left",
       value: ended ? "Ended" : `${c.daysLeft} day${c.daysLeft === 1 ? "" : "s"}`,
