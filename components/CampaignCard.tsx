@@ -3,6 +3,7 @@ import WarmLink from "@/components/WarmLink";
 import { ArrowUpRight, BadgeCheck, Lock } from "lucide-react";
 import { ProgressBar } from "./ui";
 import { PLATFORM_LABELS, type Campaign } from "@/lib/types";
+import BudgetProgress from "./BudgetProgress";
 import CampaignCover from "./CampaignCover";
 import { PlatformChips, budgetText, coverChipCls, isEnded, rewardText, statusLabel } from "./campaign-meta";
 
@@ -73,7 +74,9 @@ export default function CampaignCard({
         </dl>
         )}
 
-        {/* Spend isn't loaded per card (keeps the list fast), so the bar only shows once a campaign is done. */}
+        {/* Only when the brand turned it on; ended campaigns get the bar below instead. */}
+        <BudgetProgress campaign={campaign} />
+
         {ended && (
           <div>
             <div className="mb-1.5 flex justify-between text-xs text-ink-soft">
@@ -125,6 +128,7 @@ function CompactBody({ campaign, funded, hideMoney, joined, ended }: BodyProps) 
           <span className="text-ink-faint">{campaign.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}</span>
         </p>
         <h3 className="line-clamp-1 text-base font-bold text-ink">{campaign.name}</h3>
+        <BudgetProgress campaign={campaign} className="mt-1" />
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-line/10 px-4 py-3">
         {!hideMoney && (

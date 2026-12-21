@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import CampaignBounties from "@/components/CampaignBounties";
 import { CampaignBrief, CampaignFacts, CampaignFiles, LockedBrief } from "@/components/CampaignBrief";
+import BudgetProgress from "@/components/BudgetProgress";
 import CampaignDetail from "@/components/CampaignDetail";
 import CampaignMoney from "@/components/CampaignMoney";
 import EarnedClipTable from "@/components/EarnedClipTable";
@@ -55,6 +56,11 @@ export default async function CampaignRoute({
       openUpload={searchParams.upload === "1"}
     >
       <CampaignFacts campaign={campaign} />
+      {campaign.budgetProgress && (
+        <Card className="p-4 sm:px-6">
+          <BudgetProgress campaign={campaign} />
+        </Card>
+      )}
       {/* Phones read brief, files, clips, payouts; the side column dissolves to allow it. */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start lg:gap-5">
         <div className={`min-w-0 space-y-4 lg:space-y-5 ${hasHistory ? "lg:col-span-2" : "lg:col-span-3"}`}>

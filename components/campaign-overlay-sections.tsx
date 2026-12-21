@@ -36,6 +36,8 @@ export function PaidOut({ campaign, overview, ended }: { campaign: Campaign; ove
   const { target, pct, fullyPaid } = paidProgress(stats, cap);
   return (
     <section className="space-y-3" aria-label="Campaign stats">
+      {/* The budget bar above says the same thing, so it replaces this block when it's on. */}
+      {!campaign.budgetProgress && (
       <div>
         <ProgressBar pct={pct} />
         <div className="tnum mt-1.5 flex flex-wrap justify-between gap-x-3 text-sm">
@@ -46,6 +48,7 @@ export function PaidOut({ campaign, overview, ended }: { campaign: Campaign; ove
           {fullyPaid && <span className="font-semibold text-ink">Fully paid out</span>}
         </div>
       </div>
+      )}
       <div className="flex flex-wrap gap-1.5">
         <span className={chipCls}><Users size={12} aria-hidden /> {formatCompact(stats.clipCount)} clips</span>
         <span className={chipCls}><Eye size={12} aria-hidden /> {formatCompact(stats.totalViews)} views</span>

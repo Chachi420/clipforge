@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Check, Lock, X } from "lucide-react";
+import BudgetProgress from "./BudgetProgress";
 import CampaignCover from "./CampaignCover";
 import { PaidOut, PrimaryAction, PublicJoin, TopEarners, type OverviewState } from "./campaign-overlay-sections";
 import { cardEl, isEnded, requirementLines, statusLabel } from "./campaign-meta";
@@ -145,6 +146,7 @@ export default function CampaignOverlay({
               <h2 id={titleId} className="display text-2xl font-bold text-ink sm:text-3xl">{campaign.name}</h2>
               <p className="text-sm text-ink-soft">{blurb}</p>
             </header>
+            <BudgetProgress campaign={campaign} />
             {!joinHref && <PaidOut campaign={campaign} overview={overview} ended={ended} />}
             <Requirements campaign={campaign} ended={ended} titleId={titleId} />
             {!joinHref && <TopEarners overview={overview} ended={ended} />}

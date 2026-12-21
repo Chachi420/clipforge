@@ -3,6 +3,7 @@
 // so pages never care which backend is active.
 import { cache } from "react";
 import { parseResourceLinks } from "./resource-links";
+import { withBudgetProgress } from "./budget-progress";
 import { capForViewer } from "./view-cap";
 import { payoutMethodsOf } from "./campaign-payout-methods";
 import { inPayoutOrder } from "./payout-methods";
@@ -36,6 +37,7 @@ export function toCampaign(row: any, joinedIds?: Set<string>): Campaign {
     // Clippers see the cap only after joining: it never reaches the browser for other campaigns.
     maxPaidViewsPerClip: capForViewer(row.max_paid_views_per_clip, isJoined),
     daysLeft: row.days_left, startDate: row.start_date,
+    showBudgetProgress: row.show_budget_progress ?? false,
     budgetCap: row.budget_cap ?? undefined, durationMode: row.duration_mode,
     payoutMode: row.payout_mode, potValue: row.pot_value ?? undefined,
     bountyPot: row.bounty_pot ?? undefined, accountLimit: row.account_limit ?? undefined,
@@ -115,6 +117,10 @@ async function sb() {
 
 // ---------- campaigns ----------
 
+/** Budget bars for the campaigns that show one. Payout totals need the service role. */
+const addBudgetProgress = (campaigns: Campaign[]) =>
+  withBudgetProgress(async () => (await import("./supabase/service")).createServiceClient(), campaigns);
+
 /** Campaigns this clipper may see, newest first. `complete` is false when part
  *  of the read failed, so the list or its "joined" marks can't be trusted. */
 async function loadCampaigns(userId?: string): Promise<{ campaigns: Campaign[]; complete: boolean }> {
@@ -131,10 +137,12 @@ async function loadCampaigns(userId?: string): Promise<{ campaigns: Campaign[]; 
   const joined = members ? new Set<string>((members.data ?? []).map((r: any) => r.campaign_id)) : undefined;
   const campaigns = (data ?? []).map((r) => toCampaign(r, joined));
   // Skip the follower read unless some campaign this clipper hasn't joined uses the rule.
-  if (!userId || !campaigns.some((c) => c.visibilityMinFollowers && !c.isJoined)) return { campaigns, complete };
+  if (!userId || !campaigns.some((c) => c.visibilityMinFollowers && !c.isJoined)) return { campaigns: await addBudgetProgress(campaigns), complete };
   const best = await readBestFollowers(supabase, userId);
   return {
-    campaigns: campaigns.filter((c) => !isHiddenFrom(c.visibilityMinFollowers, best ?? 0, Boolean(c.isJoined))),
+    campaigns: await addBudgetProgress(
+      campaigns.filter((c) => !isHiddenFrom(c.visibilityMinFollowers, best ?? 0, Boolean(c.isJoined)))
+    ),
     complete: complete && best !== null,
   };
 }
@@ -168,7 +176,7 @@ export async function getPublicCampaigns(): Promise<Campaign[]> {
   // Throw rather than return []: ISR then keeps serving the last good page
   // instead of caching "no live campaigns" for the next 5 minutes.
   if (error) throw new Error(`[db] getPublicCampaigns failed: ${error.message}`);
-  return (data ?? []).map((r) => toCampaign(r));
+  return addBudgetProgress((data ?? []).map((r) => toCampaign(r)));
 }
 
 /** One campaign, null when there is none a clipper may see. Throws when it, or
@@ -198,7 +206,7 @@ export async function getCampaign(slug: string, userId?: string, includePending 
     if (followers === null) throw new Error(`[db] getCampaign failed: ${slug}: follower count`);
     if (isHiddenFrom(campaign.visibilityMinFollowers, followers, false)) return null;
   }
-  return campaign;
+  return (await addBudgetProgress([campaign]))[0];
 }
 
 /** A campaign's bounties; null when the read failed. */

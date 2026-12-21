@@ -20,8 +20,10 @@ export function rankCampaigns(campaigns: Campaign[], fundedBrandIds: Set<string>
  * A campaign as sent to a public page: every money field removed on the
  * server. Hiding them in the card isn't enough, because a client component's
  * props ship to the browser in the page data. Rank first: ranking uses the rate.
+ * The budget bar keeps its percent, which the brand chose to show.
  * Product rule (20 Dec 2026): rates and budgets are for signed-in clippers only.
  */
 export function withoutMoney(c: Campaign): Campaign {
-  return { ...c, ratePer100k: 0, platformRates: undefined, budgetCap: undefined, potValue: undefined, bountyPot: undefined, maxPaidViewsPerClip: undefined };
+  const budgetProgress = c.budgetProgress && { pct: c.budgetProgress.pct };
+  return { ...c, budgetProgress, ratePer100k: 0, platformRates: undefined, budgetCap: undefined, potValue: undefined, bountyPot: undefined, maxPaidViewsPerClip: undefined };
 }

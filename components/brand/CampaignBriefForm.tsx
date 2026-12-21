@@ -13,6 +13,8 @@ import EligibilitySection, {
   visibilityValue,
   type EligibilityState,
 } from "./EligibilitySection";
+import BudgetProgressField from "./BudgetProgressField";
+import { hasBudget, wantsBudgetProgress } from "@/lib/budget-progress";
 import CoverUrlField from "./CoverUrlField";
 import ContentRequirementsSection, { emptyContentRequirements, type ContentRequirementsState } from "./ContentRequirementsSection";
 import { call } from "@/lib/action-result";
@@ -34,6 +36,7 @@ export default function CampaignBriefForm() {
   const [platforms, setPlatforms] = useState<Platform[]>([]);
   const [ratePer100k, setRatePer100k] = useState("");
   const [budgetCap, setBudgetCap] = useState("");
+  const [showBudgetProgress, setShowBudgetProgress] = useState(false);
   const [durationMode, setDurationMode] = useState<"deadline" | "budget">("deadline");
   const [daysLeft, setDaysLeft] = useState("30");
   const [minViewsPerPost, setMinViewsPerPost] = useState("1000");
@@ -82,6 +85,7 @@ export default function CampaignBriefForm() {
         platforms,
         ratePer100k: rate,
         budgetCap: budgetCap.trim() === "" ? null : Number(budgetCap) || null,
+        showBudgetProgress: wantsBudgetProgress(showBudgetProgress, budgetCap),
         durationMode,
         daysLeft: Number(daysLeft) || 30,
         minViewsPerPost: Number(minViewsPerPost) || 0,
@@ -202,6 +206,7 @@ export default function CampaignBriefForm() {
               />
             </Field>
           </div>
+          <BudgetProgressField checked={showBudgetProgress} onChange={setShowBudgetProgress} hasBudget={hasBudget(budgetCap)} />
         </Card>
 
         {/* Timing & rules */}

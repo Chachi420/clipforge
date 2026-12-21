@@ -16,6 +16,8 @@ import ContentRequirementsSection, {
   emptyContentRequirements,
   type ContentRequirementsState,
 } from "@/components/brand/ContentRequirementsSection";
+import BudgetProgressField from "@/components/brand/BudgetProgressField";
+import { hasBudget, wantsBudgetProgress } from "@/lib/budget-progress";
 import CoverUrlField from "@/components/brand/CoverUrlField";
 import PayoutMethodsField from "@/components/brand/PayoutMethodsField";
 import { CONNECTABLE_PLATFORMS, PLATFORM_LABELS, type BrandCampaign, type EligibilityType, type PayoutMethod, type Platform } from "@/lib/types";
@@ -29,6 +31,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
   const [ratePer100k, setRatePer100k] = useState(String(campaign.ratePer100k));
   const isLive = campaign.status !== "pending";
   const [budgetCap, setBudgetCap] = useState(campaign.budgetCap ? String(campaign.budgetCap) : "");
+  const [showBudgetProgress, setShowBudgetProgress] = useState(campaign.showBudgetProgress ?? false);
   const [minViewsPerPost, setMinViewsPerPost] = useState(String(campaign.minViewsPerPost));
   const [minViewsTotal, setMinViewsTotal] = useState(String(campaign.minViewsTotal));
   const savedCap = campaign.maxPaidViewsPerClip ?? null;
@@ -131,6 +134,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
         return;
       }
     }
+    const nextProgress = wantsBudgetProgress(showBudgetProgress, budgetCap);
     const patch: CampaignSettingsPatch = {
       name,
       // Only sent when changed, so unrelated edits never touch cover_url.
@@ -140,6 +144,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       // whole save.
       ...(isLive ? {} : { ratePer100k: Number(ratePer100k) }),
       budgetCap: budgetCap.trim() === "" ? null : Number(budgetCap),
+      ...(nextProgress !== (campaign.showBudgetProgress ?? false) ? { showBudgetProgress: nextProgress } : {}),
       minViewsPerPost: Number(minViewsPerPost),
       minViewsTotal: Number(minViewsTotal),
       ...(capChanged ? { maxPaidViews: capText } : {}),
@@ -222,6 +227,9 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
             placeholder="No cap"
           />
         </Field>
+        <div className="sm:col-span-2">
+          <BudgetProgressField checked={showBudgetProgress} onChange={setShowBudgetProgress} hasBudget={hasBudget(budgetCap)} />
+        </div>
         <Field label="Min views per post">
           <input
             className={inputCls}

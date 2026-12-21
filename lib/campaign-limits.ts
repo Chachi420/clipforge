@@ -10,7 +10,7 @@
  */
 import { insertNotificationInternal } from "@/lib/admin-internal";
 import { formatMoney } from "@/lib/format";
-import { loadCampaignUnpaid } from "./payout-owed";
+import { refreshEarnedTotals } from "./earned-totals";
 import { readAllById } from "./payout-views";
 import { brandSpend, campaignSpend, type Db } from "./brand-spend";
 
@@ -46,15 +46,7 @@ export async function enforceLimits(
   });
 
   // All totals first: a brand's total spans several campaigns.
-  for (const c of campaigns) {
-    await attempt(c.id, async () => {
-      const amount = await loadCampaignUnpaid(db, c.id);
-      check(
-        "unpaid total write",
-        await db.from("campaign_unpaid").upsert({ campaign_id: c.id, amount, updated_at: new Date().toISOString() })
-      );
-    });
-  }
+  errors.push(...(await refreshEarnedTotals(db, campaigns.map((c) => c.id))));
 
   const paused: string[] = [];
   // One spend total per brand per run, however many of its campaigns are checked.

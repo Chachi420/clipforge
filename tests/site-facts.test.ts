@@ -173,6 +173,19 @@ const FACTS: Fact[] = [
         : null,
   },
   {
+    name: "public pages show a campaign's budget use as a percent only, never dollars",
+    evidence: () => {
+      // The brand's bar reaches public pages through withoutMoney, which keeps
+      // the percent and drops the dollars (tests/budget-progress.test.ts).
+      assert.match(read("lib/public-campaigns.ts"), /budgetProgress = c\.budgetProgress && \{ pct: c\.budgetProgress\.pct \}/);
+      assert.match(read("components/BudgetProgress.tsx"), /"Budget used"/);
+    },
+    contradicts: (line, next) =>
+      /budget (bar|progress)|how much of the budget/i.test(`${line} ${next}`) && /\$\d/.test(`${line} ${next}`) && !/example/i.test(`${line} ${next}`)
+        ? "quotes budget progress in dollars, but public pages show only a percent"
+        : null,
+  },
+  {
     name: "there is no platform fee: clippers earn the full rate",
     evidence: () => {
       // No fee anywhere in the money code: payouts use the rate as-is, and
