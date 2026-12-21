@@ -1,5 +1,16 @@
-import { Instagram, Music2, Twitter, Youtube, type LucideIcon } from "lucide-react";
-import { CAMPAIGN_STATUS_LABELS, PLATFORM_LABELS, type Campaign, type Platform } from "@/lib/types";
+import {
+  Instagram,
+  Music2,
+  Twitter,
+  Youtube,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  CAMPAIGN_STATUS_LABELS,
+  PLATFORM_LABELS,
+  type Campaign,
+  type Platform,
+} from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
 import { formatPayoutMethods } from "@/lib/campaign-payout-methods";
 
@@ -15,14 +26,15 @@ export function statusLabel(c: Campaign): string {
 /** Reward line. Legacy pot rows never fall back to a $0 rate. */
 export function rewardText(c: Campaign, per = "/100K"): string {
   if (isEnded(c)) return "Closed";
-  if (c.payoutMode === "pot") return c.potValue ? `$${formatCompact(c.potValue)} pot` : "TBA";
+  if (c.payoutMode === "pot")
+    return c.potValue ? `$${formatCompact(c.potValue)} pot` : "TBA";
   return `$${formatCompact(c.ratePer100k)}${per}`;
 }
 
 export function budgetText(c: Campaign): string {
   if (isEnded(c)) return "Closed";
   if (!(c.budgetCap != null && c.budgetCap > 0)) return "No cap";
-  return c.ratioPreview ? `${formatMoney(c.budgetCap)} · 1:${c.ratioPreview.ratio} preview` : formatMoney(c.budgetCap);
+  return formatMoney(c.budgetCap);
 }
 
 const PLATFORM_ICON: Record<Platform, LucideIcon> = {
@@ -56,20 +68,33 @@ export function PlatformChips({ platforms }: { platforms: Platform[] }) {
 
 /** Requirement lines for the overlay checklist, built from campaign fields. */
 export function requirementLines(c: Campaign): string[] {
-  const lines = [`Post on ${c.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}`];
+  const lines = [
+    `Post on ${c.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}`,
+  ];
   lines.push(
-    c.minViewsTotal > 0 ? `Min ${formatCompact(c.minViewsTotal)} total views to qualify` : "No minimum views to qualify"
+    c.minViewsTotal > 0
+      ? `Min ${formatCompact(c.minViewsTotal)} total views to qualify`
+      : "No minimum views to qualify",
   );
-  if (c.minViewsPerPost > 0) lines.push(`Each post needs ${formatCompact(c.minViewsPerPost)}+ views to count`);
+  if (c.minViewsPerPost > 0)
+    lines.push(
+      `Each post needs ${formatCompact(c.minViewsPerPost)}+ views to count`,
+    );
   if (c.minDurationSec || c.maxDurationSec) {
     const min = c.minDurationSec ? `${c.minDurationSec}s` : null;
     const max = c.maxDurationSec ? `${c.maxDurationSec}s` : null;
-    lines.push(`Clip length ${min && max ? `${min}–${max}` : min ? `${min}+` : `up to ${max}`}`);
+    lines.push(
+      `Clip length ${min && max ? `${min}–${max}` : min ? `${min}+` : `up to ${max}`}`,
+    );
   }
   const tags = [...(c.requiredHashtags ?? []), ...(c.requiredTags ?? [])];
   if (tags.length > 0) lines.push(`Include ${tags.join(" ")}`);
-  if (c.eligibilityType === "followers" && c.minFollowers) lines.push(`${formatCompact(c.minFollowers)}+ followers on a verified account`);
-  if (c.eligibilityType === "engagement" && c.minAvgViews) lines.push(`${formatCompact(c.minAvgViews)}+ average views per clip`);
+  if (c.eligibilityType === "followers" && c.minFollowers)
+    lines.push(
+      `${formatCompact(c.minFollowers)}+ followers on a verified account`,
+    );
+  if (c.eligibilityType === "engagement" && c.minAvgViews)
+    lines.push(`${formatCompact(c.minAvgViews)}+ average views per clip`);
   if (c.eligibilityType === "invite_only") lines.push("Invite only");
   lines.push(`Paid by ${formatPayoutMethods(c.payoutMethods)}`);
   return lines;
@@ -77,5 +102,7 @@ export function requirementLines(c: Campaign): string[] {
 
 /** The card (button, or link once joined) for a slug (CampaignGrid morphs it, the overlay refocuses it). */
 export function cardEl(slug: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-campaign-card="${CSS.escape(slug)}"]`);
+  return document.querySelector<HTMLElement>(
+    `[data-campaign-card="${CSS.escape(slug)}"]`,
+  );
 }
