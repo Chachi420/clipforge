@@ -74,7 +74,7 @@ export default async function ClipLanding() {
   const liveCount = (await getPublicCampaigns()).filter(isJoinable).length;
   return (
     <div className="min-h-screen text-ink">
-      <MarketingNav />
+      <MarketingNav ctaLabel="Start clip & earn" />
 
       <main>
         {/* Hero — real clips drifting behind the headline (same wall as home) */}
@@ -99,7 +99,7 @@ export default async function ClipLanding() {
               href="/login"
               className="group glass-btn-primary min-h-[52px] px-9 py-4 text-base"
             >
-              Start clipping{" "}
+              Start clip & earn{" "}
               <ArrowRight
                 size={18}
                 aria-hidden
@@ -145,7 +145,7 @@ export default async function ClipLanding() {
           intro="From sign-up to money in your account, with payouts whenever you ask for them."
           aside={
             <Link href="/login" className="glass-btn-primary min-h-[48px] px-7 py-3 text-sm">
-              Start clipping <ArrowRight size={16} aria-hidden />
+              Start clip & earn <ArrowRight size={16} aria-hidden />
             </Link>
           }
         >
@@ -217,7 +217,7 @@ export default async function ClipLanding() {
                 href="/login"
                 className="group glass-btn-primary glass-light min-h-[52px] px-9 py-4 text-base"
               >
-                Start clipping{" "}
+                Start clip & earn{" "}
                 <ArrowRight
                   size={18}
                   aria-hidden
