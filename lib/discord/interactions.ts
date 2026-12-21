@@ -39,6 +39,7 @@ import { call } from "../action-result";
 import { cleanHandle, ilikeExact } from "../handle";
 import { detectPlatform } from "../clip-platform";
 import { dropHidden } from "../campaign-visibility";
+import { forViewer } from "../budget-display";
 import { reviewPromise, reviewReason } from "../clip-status";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -327,7 +328,8 @@ async function loadPublicCampaigns(userId: string | null) {
   if (!svc) return [];
   const { toCampaign } = await db();
   const { data } = await svc.from("campaigns").select("*").eq("status", "active");
-  const campaigns = (data ?? []).map((r: any) => toCampaign(r));
+  // Bot replies are never an admin preview: forViewer(…, false) also drops the stored ratio.
+  const campaigns = (data ?? []).map((r: any) => forViewer(toCampaign(r), false));
   return userId ? dropHidden(svc, userId, campaigns) : campaigns;
 }
 

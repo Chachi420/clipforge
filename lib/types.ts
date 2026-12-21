@@ -38,6 +38,10 @@ export interface Campaign {
   showBudgetProgress?: boolean;
   /** Set only when the bar shows (lib/budget-progress.ts). `earned` is real USD, absent on public pages. */
   budgetProgress?: { earned?: number; pct: number };
+  /** Stored admin-preview ratio (migration 046). Server only: lib/budget-display.ts drops it from every read. */
+  budgetRatio?: number | null;
+  /** Set only for admin viewers: budgetCap and budgetProgress.earned are already scaled by 1:ratio. */
+  ratioPreview?: { ratio: number; realCap: number };
   durationMode: "deadline" | "budget";
   payoutMode: "payrate" | "pot";
   potValue?: number;

@@ -24,6 +24,11 @@ export default function BudgetProgress({ campaign, className = "" }: { campaign:
         <span className="font-semibold text-ink">{pct}%</span>
       </div>
       <ProgressBar pct={pct} label="Campaign budget paid to clippers" />
+      {campaign.ratioPreview && (
+        <p className="mt-1 text-xs text-ink-faint">
+          Admin preview 1:{campaign.ratioPreview.ratio}. Real budget {formatMoney(campaign.ratioPreview.realCap)}.
+        </p>
+      )}
     </div>
   );
 }

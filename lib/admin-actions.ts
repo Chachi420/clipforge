@@ -10,6 +10,8 @@ import { payoutMethodsOf } from "./campaign-payout-methods";
 import { planUpdate, statusLabel, type AdminFeedbackItem, type FeedbackStatus } from "./feedback";
 import { announceCampaign, announceClipApproved } from "./discord/notify";
 import { adminDb } from "./admin-db";
+import { cleanBudgetRatio } from "./budget-display";
+import { hasBudget } from "./budget-progress";
 import { alreadyOwnedMessage, isUniqueViolation, verifiedByAnotherUser } from "./account-ownership";
 import { insertNotificationInternal, logAdminActionInternal } from "./admin-internal";
 import { revalidatePath } from "next/cache";
@@ -1448,7 +1450,7 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
     minViewsPerPost: r.min_views_per_post, minViewsTotal: r.min_views_total,
     maxPaidViewsPerClip: r.max_paid_views_per_clip ?? null,
     daysLeft: r.days_left, startDate: r.start_date,
-    budgetCap: r.budget_cap ?? undefined, durationMode: r.duration_mode,
+    budgetCap: r.budget_cap ?? undefined, budgetRatio: r.budget_display_ratio ?? null, durationMode: r.duration_mode,
     payoutMode: r.payout_mode, potValue: r.pot_value ?? undefined,
     bountyPot: r.bounty_pot ?? undefined, accountLimit: r.account_limit ?? undefined,
     rules: r.rules, isJoined: false,
@@ -1526,6 +1528,34 @@ async function updateCampaignRate__impl(id: string, ratePer100k: number) {
   revalidatePath("/admin/campaigns");
   revalidatePath("/admin");
   revalidatePath("/brand", "layout");
+}
+
+/** Admin-only preview of the budget bar scaled by 1:N (lib/budget-display.ts). Null turns it off. */
+async function setBudgetRatio__impl(id: string, ratio: number | null) {
+  await requireAdmin();
+  const next = cleanBudgetRatio(ratio);
+  const db = adminDb();
+  const { data: camp, error: readError } = await db
+    .from("campaigns")
+    .select("name, budget_cap, budget_display_ratio")
+    .eq("id", id)
+    .single();
+  if (readError || !camp) throw new Error("Campaign not found.");
+  const row = camp as { name?: string; budget_cap?: unknown; budget_display_ratio?: unknown };
+  if (next !== null && !hasBudget(row.budget_cap)) throw new Error("Set a budget cap on this campaign first.");
+  const { error } = await db.from("campaigns").update({ budget_display_ratio: next }).eq("id", id);
+  if (error) throw new Error(error.message);
+  const from = row.budget_display_ratio == null ? null : Number(row.budget_display_ratio);
+  await logAdminActionInternal({
+    actor: PANEL_ACTOR,
+    action: "campaign.budget_ratio_change",
+    targetType: "campaign",
+    targetId: id,
+    summary: `Budget preview ratio on “${row.name ?? id}”: ${from == null ? "off" : `1:${from}`} → ${next == null ? "off" : `1:${next}`} (admin view only)`,
+    metadata: { from, to: next },
+  });
+  revalidatePath("/admin/campaigns");
+  revalidatePath("/dashboard", "layout");
 }
 
 // ── Support ──────────────────────────────────────────────────
@@ -1715,6 +1745,10 @@ export async function updateUserRole(...args: Parameters<typeof updateUserRole__
 
 export async function updateCampaignRate(...args: Parameters<typeof updateCampaignRate__impl>) {
   return attempt(() => updateCampaignRate__impl(...args));
+}
+
+export async function setBudgetRatio(...args: Parameters<typeof setBudgetRatio__impl>) {
+  return attempt(() => setBudgetRatio__impl(...args));
 }
 
 export async function updateFeedback(...args: Parameters<typeof updateFeedback__impl>) {

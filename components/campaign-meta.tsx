@@ -21,7 +21,8 @@ export function rewardText(c: Campaign, per = "/100K"): string {
 
 export function budgetText(c: Campaign): string {
   if (isEnded(c)) return "Closed";
-  return c.budgetCap != null && c.budgetCap > 0 ? formatMoney(c.budgetCap) : "No cap";
+  if (!(c.budgetCap != null && c.budgetCap > 0)) return "No cap";
+  return c.ratioPreview ? `${formatMoney(c.budgetCap)} · 1:${c.ratioPreview.ratio} preview` : formatMoney(c.budgetCap);
 }
 
 const PLATFORM_ICON: Record<Platform, LucideIcon> = {

@@ -5,6 +5,7 @@ import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
 import CampaignCover from "@/components/CampaignCover";
 import { safeHref } from "@/lib/safe-url";
 import CampaignDetailActions from "@/components/admin/CampaignDetailActions";
+import BudgetRatioCard from "@/components/admin/BudgetRatioCard";
 import { Badge, Card } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
 import CampaignStatsCard from "@/components/admin/CampaignStatsCard";
@@ -65,6 +66,8 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
         brandId={campaign.brandId ?? null}
         budgetCap={campaign.budgetCap ?? null}
       />
+
+      <BudgetRatioCard campaignId={campaign.id} budgetCap={campaign.budgetCap ?? null} ratio={campaign.budgetRatio ?? null} />
 
       {campaign.coverUrl && (
         // Brand-supplied image shown to every clipper: check it before approving.
