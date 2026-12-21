@@ -1,4 +1,5 @@
 "use client";
+import { DEFAULT_MAX_PAID_VIEWS, formatViewCap } from "@/lib/view-cap";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Field, FieldGroup, inputCls, chipStateCls } from "@/components/ui";
@@ -37,6 +38,7 @@ export default function CampaignBriefForm() {
   const [daysLeft, setDaysLeft] = useState("30");
   const [minViewsPerPost, setMinViewsPerPost] = useState("1000");
   const [minViewsTotal, setMinViewsTotal] = useState("");
+  const [maxPaidViews, setMaxPaidViews] = useState(formatViewCap(DEFAULT_MAX_PAID_VIEWS));
   const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(DEFAULT_PAYOUT_METHODS);
   const [rules, setRules] = useState("");
   const [eligibility, setEligibility] = useState<EligibilityState>(emptyEligibility);
@@ -84,6 +86,7 @@ export default function CampaignBriefForm() {
         daysLeft: Number(daysLeft) || 30,
         minViewsPerPost: Number(minViewsPerPost) || 0,
         minViewsTotal: Number(minViewsTotal) || 0,
+        maxPaidViews: maxPaidViews.trim(),
         payoutMethods,
         rules: rules.trim(),
         eligibilityType: eligibility.type,
@@ -247,6 +250,19 @@ export default function CampaignBriefForm() {
                 onChange={(e) => setMinViewsTotal(e.target.value)}
                 placeholder="None"
               />
+            </Field>
+            <Field label="Max paid views per post">
+              <input
+                className={inputCls}
+                type="text"
+                inputMode="text"
+                value={maxPaidViews}
+                onChange={(e) => setMaxPaidViews(e.target.value)}
+                placeholder="e.g. 1M or 200K"
+              />
+              <span className="mt-1 block text-xs text-ink-faint">
+                Each post is paid for up to this many views. Views above it earn nothing. You can change it later.
+              </span>
             </Field>
           </div>
 

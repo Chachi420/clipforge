@@ -13,6 +13,7 @@ import {
 } from "./payout-views.ts";
 import { computeRequest, type CampaignTerms, type Owed, type OwedClip } from "./payout-request.ts";
 import { roundCents } from "./payout-math.ts";
+import { usableCap } from "./view-cap.ts";
 
 // An ended campaign pays views up to the day it ended. The scan that runs out
 // its last day stores its readings seconds after ending it.
@@ -25,7 +26,7 @@ function check<T>(what: string, res: { data: T | null; error: { message: string 
 
 type Db = { from: (table: string) => any; rpc: (name: string, args: object) => any };
 
-const NOTHING: Owed = { total: 0, lines: [], clips: [], held: [], counted: {} };
+const NOTHING: Owed = { total: 0, lines: [], clips: [], held: [], counted: {}, capped: {} };
 
 /** Tracking clips matching one column (or all of them), each priced for its own clipper. */
 async function priceClips(
@@ -35,7 +36,7 @@ async function priceClips(
   const clips = await readAllById<any>(async (afterId, limit) => {
     let query = db
       .from("clips")
-      .select("id, user_id, campaign_id, bounty_id, platform, account_handle, posted_at, submitted_at, freshness_enforced, paid_views")
+      .select("id, user_id, campaign_id, bounty_id, platform, account_handle, posted_at, submitted_at, freshness_enforced, paid_views, cap_kept_views")
       .eq("tracking_status", "tracking");
     if (match) query = query.eq(match.column, match.value);
     if (afterId) query = query.gt("id", afterId);
@@ -54,7 +55,7 @@ async function priceClips(
     rowsFor(
       campaignIds,
       "campaigns",
-      "id, status, ended_at, rate_per_100k, min_views_per_post, min_views_total",
+      "id, status, ended_at, rate_per_100k, min_views_per_post, min_views_total, max_paid_views_per_clip",
       "id"
     ),
     rowsFor(campaignIds, "bounties", "id, campaign_id, rate_per_100k", "campaign_id"),
@@ -109,6 +110,7 @@ async function priceClips(
         now: v.now,
         prev: v.prev,
         paidViews: paidViews(c),
+        keptViews: Number(c.cap_kept_views ?? 0),
       });
     }
   }
@@ -127,6 +129,7 @@ async function priceClips(
         rate: Number(campaign.rate_per_100k ?? 0),
         minViewsPerPost: Number(campaign.min_views_per_post ?? 0),
         minViewsTotal: Number(campaign.min_views_total ?? 0),
+        maxViewsPerClip: usableCap(campaign.max_paid_views_per_clip),
         multiplier: followers > 0 && tier ? Number(tier.multiplier) : 1,
         bountyRates: new Map(
           bounties

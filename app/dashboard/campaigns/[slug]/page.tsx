@@ -1,3 +1,4 @@
+import { formatViewCap } from "@/lib/view-cap";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CampaignBounties from "@/components/CampaignBounties";
@@ -100,6 +101,7 @@ function YourClips({ campaign, clips }: { campaign: Campaign; clips: Awaited<Ret
                 <li>
                   Post a clip on {campaign.platforms.map((p) => PLATFORM_LABELS[p]).join(" or ")} from your own account.
                   {campaign.minViewsPerPost > 0 && ` It earns once it passes ${campaign.minViewsPerPost.toLocaleString("en-US")} views.`}
+                  {campaign.isJoined && campaign.maxPaidViewsPerClip ? ` Each post is paid for up to ${formatViewCap(campaign.maxPaidViewsPerClip)} views.` : ""}
                 </li>
                 <li>Upload its link here within 24 hours of posting. Older posts are refused. We review it within 24 hours.</li>
               </ol>

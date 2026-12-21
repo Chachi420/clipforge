@@ -3,6 +3,7 @@ import { formatPayoutMethods } from "./campaign-payout-methods.ts";
 import { reviewReason } from "./clip-status.ts";
 import { PROMO_FORMATS } from "./content-options.ts";
 import { formatTight } from "./format.ts";
+import { formatViewCap } from "./view-cap.ts";
 import type { Owed } from "./payout-request.ts";
 import { PLATFORM_LABELS, type Campaign, type Clip } from "./types.ts";
 
@@ -54,6 +55,8 @@ export function briefRows(c: Campaign): BriefRow[] {
     { label: "Tag", value: withMark("@", c.requiredTags), copy: "Copy tags" },
     { label: "Format", value: [...formats, ...shapes].join(", ") },
     { label: "Length", value: lengthText(c) },
+    // After joining only: BEFORE_JOINING leaves it out of what visitors see.
+    { label: "Max paid views", value: c.maxPaidViewsPerClip ? `${formatViewCap(c.maxPaidViewsPerClip)} per post` : "" },
     { label: "How many", value: `At least ${clips} clip${clips === 1 ? "" : "s"}` },
     { label: "Accounts", value: c.accountLimit ? `Up to ${c.accountLimit}` : "" },
     { label: "Upload by", value: "24 hours after you post" },
@@ -89,7 +92,7 @@ export function rulesOf(raw: string | null | undefined): { list: string[] } | { 
 export function clipNotes(
   c: Pick<Campaign, "id" | "minViewsPerPost" | "status" | "daysLeft">,
   clips: readonly Pick<Clip, "id" | "trackingStatus" | "views" | "payout" | "reviewNote">[],
-  owed: Pick<Owed, "held" | "counted"> | null
+  owed: (Pick<Owed, "held" | "counted"> & Partial<Pick<Owed, "capped">>) | null
 ): Record<string, string> {
   const phase = phaseOf(c);
   const held = owed?.held.find((h) => h.campaignId === c.id);
@@ -98,6 +101,8 @@ export function clipNotes(
     const reason = reviewReason(clip.trackingStatus, clip.reviewNote);
     if (reason) return clip.trackingStatus === "flagged" ? `Not counted for pay. ${reason.body}` : reason.body;
     if (clip.trackingStatus !== "tracking") return "";
+    const cap = owed?.capped?.[clip.id];
+    if (cap) return `Paid for the first ${formatViewCap(cap)} views. Views above that earn nothing`;
     const views = owed?.counted[clip.id] ?? clip.views;
     const paid = clip.payout > 0;
     if (!paid && views < c.minViewsPerPost) {

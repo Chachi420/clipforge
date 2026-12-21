@@ -132,6 +132,7 @@ function toBrandCampaign(row: any, agg?: CampaignAgg): BrandCampaign {
     platformRates: row.platform_rates ?? undefined,
     minViewsPerPost: row.min_views_per_post,
     minViewsTotal: row.min_views_total,
+    maxPaidViewsPerClip: row.max_paid_views_per_clip ?? null,
     daysLeft: row.days_left,
     startDate: row.start_date,
     budgetCap: row.budget_cap ?? undefined,

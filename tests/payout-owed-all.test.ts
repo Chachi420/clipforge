@@ -79,3 +79,33 @@ describe("loadOwedByClipper", () => {
     assert.equal(all.has("cat"), false);
   });
 });
+
+describe("a campaign's max paid views per post", () => {
+  const capDb = (cap: number | null, kept: number | null) =>
+    fakeDb(
+      {
+        clips: [clip("v", "ana", "capped", { cap_kept_views: kept })],
+        campaigns: [{ id: "capped", status: "active", ended_at: null, rate_per_100k: 40, min_views_per_post: 0, min_views_total: 0, max_paid_views_per_clip: cap }],
+        bounties: [],
+        campaign_rate_tiers: [],
+        social_accounts: [],
+      },
+      { v: { latest: 3_000_000, earliest: 0 } }
+    );
+
+  it("stops pay at the cap, and tags the clip", async () => {
+    const owed = await loadOwed(capDb(2_000_000, null), "ana");
+    assert.equal(owed.total, 800);
+    assert.deepEqual(owed.capped, { v: 2_000_000 });
+  });
+
+  it("keeps the views a lowered cap protected", async () => {
+    assert.equal((await loadOwed(capDb(1_000_000, 2_000_000), "ana")).total, 800);
+  });
+
+  it("pays everything when the campaign has no cap", async () => {
+    const owed = await loadOwed(capDb(null, null), "ana");
+    assert.equal(owed.total, 1200);
+    assert.deepEqual(owed.capped, {});
+  });
+});
