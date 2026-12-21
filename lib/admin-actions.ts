@@ -1446,6 +1446,7 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
     ratePer100k: Number(r.rate_per_100k),
     platformRates: r.platform_rates ?? undefined,
     minViewsPerPost: r.min_views_per_post, minViewsTotal: r.min_views_total,
+    maxPaidViewsPerClip: r.max_paid_views_per_clip ?? null,
     daysLeft: r.days_left, startDate: r.start_date,
     budgetCap: r.budget_cap ?? undefined, durationMode: r.duration_mode,
     payoutMode: r.payout_mode, potValue: r.pot_value ?? undefined,

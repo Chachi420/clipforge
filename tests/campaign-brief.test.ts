@@ -2,6 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { briefRows, clipNotes, joinRows, phaseOf, rulesOf } from "../lib/campaign-brief.ts";
+import { withoutMoney } from "../lib/public-campaigns.ts";
 import type { Campaign } from "../lib/types.ts";
 
 const base = {
@@ -74,6 +75,21 @@ describe("joinRows", () => {
   });
 });
 
+describe("max paid views", () => {
+  it("is a row after joining, in the short form, and absent when not set", () => {
+    assert.equal(row({ maxPaidViewsPerClip: 2_000_000 }, "Max paid views")?.value, "2M per post");
+    assert.equal(row({ maxPaidViewsPerClip: 200_000 }, "Max paid views")?.value, "200K per post");
+    assert.equal(row({ maxPaidViewsPerClip: null }, "Max paid views"), undefined);
+  });
+  it("is left out of what visitors see before joining", () => {
+    const labels = joinRows({ ...base, maxPaidViewsPerClip: 2_000_000 }).map((r) => r.label);
+    assert.deepEqual(labels, ["Post on", "Who can join", "Paid by"]);
+  });
+  it("is stripped from campaigns sent to public pages", () => {
+    assert.equal(withoutMoney({ ...base, maxPaidViewsPerClip: 2_000_000 }).maxPaidViewsPerClip, undefined);
+  });
+});
+
 describe("clipNotes", () => {
   const c = { id: "A", minViewsPerPost: 1_000, status: "active", daysLeft: 5 } as const;
   const clip = (id: string, views: number, over = {}) => ({ id, trackingStatus: "tracking" as const, views, payout: 0, ...over });
@@ -81,6 +97,11 @@ describe("clipNotes", () => {
   const clips = [small, big, clip("waiting", 0, { trackingStatus: "pending_review" })];
   const held = [{ campaignId: "A", views: 48_200, need: 100_000, amount: 15.42 }];
   const none = { held: [], counted: {} };
+
+  it("tells a clip at its cap that the views above it earn nothing", () => {
+    const out = clipNotes(c, [clip("viral", 3_000_000, { payout: 800 })], { held: [], counted: { viral: 3_000_000 }, capped: { viral: 2_000_000 } });
+    assert.equal(out.viral, "Paid for the first 2M views. Views above that earn nothing");
+  });
 
   it("explains a $0.00 on approved clips only", () => {
     assert.deepEqual(clipNotes(c, clips, { held, counted: {} }), {

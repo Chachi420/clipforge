@@ -23,5 +23,5 @@ export function rankCampaigns(campaigns: Campaign[], fundedBrandIds: Set<string>
  * Product rule (20 Dec 2026): rates and budgets are for signed-in clippers only.
  */
 export function withoutMoney(c: Campaign): Campaign {
-  return { ...c, ratePer100k: 0, platformRates: undefined, budgetCap: undefined, potValue: undefined, bountyPot: undefined };
+  return { ...c, ratePer100k: 0, platformRates: undefined, budgetCap: undefined, potValue: undefined, bountyPot: undefined, maxPaidViewsPerClip: undefined };
 }

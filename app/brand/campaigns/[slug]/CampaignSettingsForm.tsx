@@ -1,5 +1,6 @@
 "use client";
 
+import { formatViewCap, parseViewCount } from "@/lib/view-cap";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, Card, Field, inputCls } from "@/components/ui";
@@ -30,6 +31,8 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
   const [budgetCap, setBudgetCap] = useState(campaign.budgetCap ? String(campaign.budgetCap) : "");
   const [minViewsPerPost, setMinViewsPerPost] = useState(String(campaign.minViewsPerPost));
   const [minViewsTotal, setMinViewsTotal] = useState(String(campaign.minViewsTotal));
+  const savedCap = campaign.maxPaidViewsPerClip ?? null;
+  const [maxPaidViews, setMaxPaidViews] = useState(savedCap ? formatViewCap(savedCap) : "");
   const [daysLeft, setDaysLeft] = useState(String(campaign.daysLeft));
   const [category, setCategory] = useState(campaign.category);
   const [platforms, setPlatforms] = useState<Platform[]>(
@@ -110,6 +113,24 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
         text: `This campaign is live, so view minimums can only be lowered: at most ${campaign.minViewsPerPost} per post and ${campaign.minViewsTotal} total.`,
       });
     }
+    // Only sent when changed; a blank box on a campaign that has a cap is a mistake, not "no cap".
+    const capText = maxPaidViews.trim();
+    const parsedCap = capText === "" ? null : parseViewCount(capText);
+    const capChanged = capText === "" ? savedCap !== null : parsedCap === null || parsedCap !== savedCap;
+    if (capChanged) {
+      if (capText === "") {
+        setBusy(false);
+        return setMessage({ tone: "err", text: "Write the max paid views like 1M or 200K." });
+      }
+      const next = parseViewCount(capText);
+      if (
+        savedCap && next && next > savedCap &&
+        !window.confirm(`Raise the max paid views from ${formatViewCap(savedCap)} to ${formatViewCap(next)}? Posts above the old limit start earning on the extra views, and this can't be undone for views already counted.`)
+      ) {
+        setBusy(false);
+        return;
+      }
+    }
     const patch: CampaignSettingsPatch = {
       name,
       // Only sent when changed, so unrelated edits never touch cover_url.
@@ -121,6 +142,7 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
       budgetCap: budgetCap.trim() === "" ? null : Number(budgetCap),
       minViewsPerPost: Number(minViewsPerPost),
       minViewsTotal: Number(minViewsTotal),
+      ...(capChanged ? { maxPaidViews: capText } : {}),
       platforms,
       payoutMethods,
       category,
@@ -224,6 +246,18 @@ export default function CampaignSettingsForm({ campaign }: { campaign: BrandCamp
             onChange={(e) => setMinViewsTotal(e.target.value)}
           />
         </Field>
+        <Field label="Max paid views per post">
+          <input
+            className={inputCls}
+            type="text"
+            value={maxPaidViews}
+            onChange={(e) => setMaxPaidViews(e.target.value)}
+            placeholder="e.g. 1M or 200K"
+          />
+        </Field>
+        <p className="-mt-3 text-xs text-ink-faint sm:col-span-2">
+          Views above this earn nothing on a post. Lower it any time: posts keep the views they have already earned. Clippers see it after they join.
+        </p>
         {isLive && (
           <p id="min-views-note" className="-mt-3 text-xs text-ink-faint sm:col-span-2">
             Live campaign: view minimums can only be lowered, since clippers joined under the current ones.

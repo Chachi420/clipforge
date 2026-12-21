@@ -17,6 +17,8 @@ import { cleanResourceLinks } from "./resource-links";
 import { cleanPayoutMethods, payoutMethodColumns } from "./campaign-payout-methods";
 import { cleanVisibilityMinFollowers } from "./campaign-visibility";
 import { brandSpend, campaignSpend } from "./brand-spend";
+import { enforceLimits } from "./campaign-limits";
+import { cleanViewCap, DEFAULT_MAX_PAID_VIEWS } from "./view-cap";
 
 /** A campaign can only ask for platforms clippers can post from. */
 function checkPlatforms(platforms: Platform[]): Platform[] {
@@ -130,6 +132,8 @@ export interface CampaignBriefInput {
   daysLeft: number;
   minViewsPerPost: number;
   minViewsTotal: number;
+  /** Most views one post is paid for, as typed ("1M", "200K") or a number; blank = 2M. */
+  maxPaidViews?: string | number | null;
   payoutMethods: PayoutMethod[];
   rules: string;
   bountyPot?: number | null;
@@ -163,7 +167,9 @@ function resourceLinksError(message: string): string {
 function settingsSaveError(message: string): string {
   return /view minimums can only be lowered/.test(message)
     ? "This campaign is live, so view minimums can only be lowered, not raised. Nothing was saved."
-    : resourceLinksError(message);
+    : /campaigns_max_paid_views_min/.test(message)
+      ? "Max paid views must be at least 1,000. Nothing was saved."
+      : resourceLinksError(message);
 }
 
 /** Sales-led brief: creates the campaign as status='pending' for admin review. */
@@ -207,6 +213,10 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
       days_left: Math.max(1, Math.min(365, Math.floor(input.daysLeft) || 30)),
       min_views_per_post: Math.max(0, Math.floor(input.minViewsPerPost) || 0),
       min_views_total: Math.max(0, Math.floor(input.minViewsTotal) || 0),
+      max_paid_views_per_clip: cleanViewCap(
+        input.maxPaidViews == null || input.maxPaidViews === "" ? DEFAULT_MAX_PAID_VIEWS : input.maxPaidViews,
+        Math.max(0, Math.floor(input.minViewsPerPost) || 0)
+      ),
       bounty_pot: input.bountyPot ?? null,
       rules: input.rules ?? "",
       eligibility_type: input.eligibilityType ?? "open",
@@ -292,6 +302,8 @@ export interface CampaignSettingsPatch {
   budgetCap?: number | null;
   minViewsPerPost?: number;
   minViewsTotal?: number;
+  /** As typed ("1M", "200K") or a number. Sent only when changed. */
+  maxPaidViews?: string | number;
   platforms?: Platform[];
   rules?: string;
   category?: string;
@@ -335,6 +347,16 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
     update.min_views_per_post = Math.max(0, Math.floor(patch.minViewsPerPost));
   if (patch.minViewsTotal !== undefined)
     update.min_views_total = Math.max(0, Math.floor(patch.minViewsTotal));
+  if (patch.maxPaidViews !== undefined || patch.minViewsPerPost !== undefined) {
+    // The cap can't sit below the per-post minimum, whichever of the two is edited.
+    const { data: saved } = await supabase.from("campaigns").select("min_views_per_post, max_paid_views_per_clip").eq("id", id).single();
+    const minPerPost = update.min_views_per_post ?? Number(saved?.min_views_per_post ?? 0);
+    const cap = patch.maxPaidViews ?? saved?.max_paid_views_per_clip;
+    if (cap != null) {
+      const clean = cleanViewCap(cap, minPerPost);
+      if (patch.maxPaidViews !== undefined) update.max_paid_views_per_clip = clean;
+    }
+  }
   if (patch.platforms !== undefined) {
     update.platforms = checkPlatforms(patch.platforms);
   }
@@ -382,6 +404,16 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
       ({ error } = Object.keys(update).length > 0 ? await supabase.from("campaigns").update(update).eq("id", id) : { error: null });
     }
     if (error) throw new Error(settingsSaveError(error.message));
+  }
+  // A new cap changes what is owed now: refresh the owed total the budget checks read
+  // (and pause the campaign if it is over budget) instead of waiting for the daily scan.
+  if (update.max_paid_views_per_clip !== undefined) {
+    try {
+      const { errors } = await enforceLimits(adminDb(), [id]);
+      if (errors.length > 0) console.error("[brand-actions] limits after cap change:", id, errors.join("; "));
+    } catch (e) {
+      console.error("[brand-actions] limits after cap change failed:", id, e);
+    }
   }
   // Replace rate tiers wholesale (simplest correct semantics for an edit form).
   if (patch.rateTiers !== undefined) {

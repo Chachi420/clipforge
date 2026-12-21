@@ -29,6 +29,8 @@ export interface Campaign {
   platformRates?: Partial<Record<Platform, number>>;
   minViewsPerPost: number;
   minViewsTotal: number;
+  /** Most views one post is paid for; null/undefined = no cap (migration 044). Shown to clippers only after they join. */
+  maxPaidViewsPerClip?: number | null;
   daysLeft: number;
   startDate: string;
   budgetCap?: number;
@@ -132,6 +134,8 @@ export interface Clip {
   payout: number;
   /** Requested, paid and owed together (withEarned); null when it couldn't be worked out. */
   earned?: number | null;
+  /** The max paid views per post this clip has reached; set by withEarned. Absent = not at its cap. */
+  maxReached?: number | null;
   submittedAt: string;
   /** Why the clip was flagged or not approved, for its own clipper. */
   reviewNote?: string | null;

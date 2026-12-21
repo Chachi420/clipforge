@@ -1,3 +1,4 @@
+import { formatViewCap } from "@/lib/view-cap";
 import CampaignResources from "@/components/CampaignResources";
 import { allCampaignLinks } from "@/lib/resource-links";
 import { Badge, Card, PlatformDot } from "@/components/ui";
@@ -81,6 +82,9 @@ export default function CampaignBriefDisplay({
             {campaign.minViewsPerPost.toLocaleString("en-US")} per post
             {campaign.minViewsTotal > 0 && ` · ${campaign.minViewsTotal.toLocaleString("en-US")} total`}
           </Row>
+          {campaign.maxPaidViewsPerClip ? (
+            <Row label="Max paid views">{formatViewCap(campaign.maxPaidViewsPerClip)} per post</Row>
+          ) : null}
           {campaign.budgetCap != null && (
             <Row label="Budget cap">{formatMoney(campaign.budgetCap)}</Row>
           )}

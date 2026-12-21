@@ -54,6 +54,7 @@ export default function ClipperTermsPage() {
       <h2 className={h2Cls}>5. Payouts</h2>
       <ul className={listCls}>
         <li>You earn the campaign&apos;s stated rate per 100K verified views.</li>
+        <li>A campaign can limit how many views one post is paid for. The limit is in the campaign brief, and views above it earn nothing.</li>
         <li>Once you have at least $10, you can request a payout at any time.</li>
         <li>We review every request and send the money within 24 hours, unless it is held for a fraud investigation.</li>
         <li>Payouts may be held while fraud is investigated; fraudulent earnings are forfeited.</li>

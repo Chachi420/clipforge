@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { BadgeCheck, Search } from "lucide-react";
 import { Badge, Button, Card, Dialog, EmptyState, inputCls } from "./ui";
 import { PLATFORM_LABELS, type Clip, type Platform, type TrackingStatus } from "@/lib/types";
+import { formatViewCap } from "@/lib/view-cap";
 import { APPROVED_STATUSES, CLIP_STATUS, reviewPromise, reviewReason } from "@/lib/clip-status";
 import { matchesQuery, showFilters, summarizeClips } from "@/lib/clips-overview";
 import { formatCompact, formatMoneyExact } from "@/lib/format";
@@ -26,12 +27,15 @@ type SortKey = (typeof SORTS)[number]["v"];
 
 const STATUS_KEYS = Object.keys(CLIP_STATUS) as TrackingStatus[];
 
-function StatusBadge({ status }: { status: TrackingStatus }) {
+function StatusBadge({ status, maxReached }: { status: TrackingStatus; maxReached?: number | null }) {
   return (
-    <Badge tone={CLIP_STATUS[status].tone}>
-      {status === "tracking" && <BadgeCheck size={12} className="mr-1" aria-hidden />}
-      {CLIP_STATUS[status].label}
-    </Badge>
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <Badge tone={CLIP_STATUS[status].tone}>
+        {status === "tracking" && <BadgeCheck size={12} className="mr-1" aria-hidden />}
+        {CLIP_STATUS[status].label}
+      </Badge>
+      {maxReached ? <Badge tone="blue">Max reached · {formatViewCap(maxReached)}</Badge> : null}
+    </span>
   );
 }
 
@@ -253,7 +257,7 @@ function ClipRows({ clips, notes, campaignNames, onOpen }: {
                 <span className="block break-words text-ink-faint">{when(c)}</span>
                 {note(c)}
               </th>
-              <td className="py-3 pr-4"><StatusBadge status={c.trackingStatus} /></td>
+              <td className="py-3 pr-4"><StatusBadge status={c.trackingStatus} maxReached={c.maxReached} /></td>
               <td className="tnum py-3 text-right text-ink">{views(c)}</td>
               <td className="tnum py-3 pl-4 text-right text-ink-soft">{counted(c) ? formatCompact(c.likes) : "—"}</td>
               <td className="tnum py-3 pl-4 text-right text-base font-semibold text-ink">{earnedText(c)}</td>
@@ -271,7 +275,7 @@ function ClipRows({ clips, notes, campaignNames, onOpen }: {
               </span>
               <span className="block break-words">{when(c)}</span>
               <span className="flex items-center justify-between gap-3">
-                <StatusBadge status={c.trackingStatus} />
+                <StatusBadge status={c.trackingStatus} maxReached={c.maxReached} />
                 <span className="tnum">{counted(c) ? `${formatCompact(c.views)} views, ${formatCompact(c.likes)} likes` : views(c)}</span>
               </span>
               {note(c)}
@@ -323,12 +327,17 @@ function ClipDetailDialog({ clip, campaignName, onClose }: { clip: Clip; campaig
         <div className="col-span-2 rounded-card border border-line/10 p-4">
           <div className="flex items-center justify-between">
             <span className="text-sm text-ink-soft">Status</span>
-            <StatusBadge status={clip.trackingStatus} />
+            <StatusBadge status={clip.trackingStatus} maxReached={clip.maxReached} />
           </div>
           <div className="tnum mt-2 text-xs text-ink-faint">Submitted <LocalTime iso={clip.submittedAt} to="day" /></div>
           {clip.trackingStatus === "pending_review" && (
             <p className="mt-3 text-sm text-ink-soft">{reviewPromise(1)}</p>
           )}
+          {clip.maxReached ? (
+            <p className="mt-3 text-sm text-ink-soft">
+              This post is paid for its first {formatViewCap(clip.maxReached)} views. Views above that earn nothing, though they still show here.
+            </p>
+          ) : null}
           {clip.trackingStatus === "tracking" && clip.earned === 0 && (
             <p className="mt-3 text-sm text-ink-soft">
               Nothing earned yet. Views are checked once a day, and some campaigns only pay once a clip passes their minimum views.

@@ -3,6 +3,7 @@
 // so pages never care which backend is active.
 import { cache } from "react";
 import { parseResourceLinks } from "./resource-links";
+import { capForViewer } from "./view-cap";
 import { payoutMethodsOf } from "./campaign-payout-methods";
 import { inPayoutOrder } from "./payout-methods";
 import { withApprovedPages } from "./approved-accounts";
@@ -23,6 +24,7 @@ export function isLive() {
 }
 
 export function toCampaign(row: any, joinedIds?: Set<string>): Campaign {
+  const isJoined = joinedIds ? joinedIds.has(row.id) : (row.is_joined ?? false);
   return {
     id: row.id, slug: row.slug, name: row.name, iconUrl: row.icon_url ?? "",
     coverUrl: row.cover_url ?? null,
@@ -31,11 +33,13 @@ export function toCampaign(row: any, joinedIds?: Set<string>): Campaign {
     ratePer100k: Number(row.rate_per_100k),
     platformRates: row.platform_rates ?? undefined,
     minViewsPerPost: row.min_views_per_post, minViewsTotal: row.min_views_total,
+    // Clippers see the cap only after joining: it never reaches the browser for other campaigns.
+    maxPaidViewsPerClip: capForViewer(row.max_paid_views_per_clip, isJoined),
     daysLeft: row.days_left, startDate: row.start_date,
     budgetCap: row.budget_cap ?? undefined, durationMode: row.duration_mode,
     payoutMode: row.payout_mode, potValue: row.pot_value ?? undefined,
     bountyPot: row.bounty_pot ?? undefined, accountLimit: row.account_limit ?? undefined,
-    rules: row.rules, isJoined: joinedIds ? joinedIds.has(row.id) : (row.is_joined ?? false),
+    rules: row.rules, isJoined,
     brandId: row.brand_id ?? undefined,
     eligibilityType: (row.eligibility_type as EligibilityType) ?? "open",
     minFollowers: row.min_followers ?? undefined,
