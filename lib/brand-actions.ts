@@ -18,6 +18,7 @@ import { cleanPayoutMethods, payoutMethodColumns } from "./campaign-payout-metho
 import { cleanVisibilityMinFollowers } from "./campaign-visibility";
 import { brandSpend, campaignSpend } from "./brand-spend";
 import { enforceLimits } from "./campaign-limits";
+import { wantsBudgetProgress } from "./budget-progress";
 import { cleanViewCap, DEFAULT_MAX_PAID_VIEWS } from "./view-cap";
 
 /** A campaign can only ask for platforms clippers can post from. */
@@ -128,6 +129,8 @@ export interface CampaignBriefInput {
   ratePer100k: number;
   platformRates?: Partial<Record<Platform, number>>;
   budgetCap?: number | null;
+  /** Show clippers how much of the budget has been earned. */
+  showBudgetProgress?: boolean;
   durationMode: "deadline" | "budget";
   daysLeft: number;
   minViewsPerPost: number;
@@ -208,6 +211,8 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
       rate_per_100k: input.ratePer100k,
       platform_rates: input.platformRates ?? null,
       budget_cap: input.budgetCap ?? null,
+      // Only sent when on, so other briefs never touch the column.
+      ...(wantsBudgetProgress(input.showBudgetProgress, input.budgetCap) ? { show_budget_progress: true } : {}),
       duration_mode: input.durationMode,
       payout_mode: "payrate",
       days_left: Math.max(1, Math.min(365, Math.floor(input.daysLeft) || 30)),
@@ -300,6 +305,7 @@ export interface CampaignSettingsPatch {
   coverUrl?: string | null;
   ratePer100k?: number;
   budgetCap?: number | null;
+  showBudgetProgress?: boolean;
   minViewsPerPost?: number;
   minViewsTotal?: number;
   /** As typed ("1M", "200K") or a number. Sent only when changed. */
@@ -343,6 +349,16 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
     update.rate_per_100k = patch.ratePer100k;
   }
   if (patch.budgetCap !== undefined) update.budget_cap = patch.budgetCap;
+  if (patch.showBudgetProgress !== undefined || patch.budgetCap !== undefined) {
+    // The switch needs a budget: clearing the cap turns it off, so adding one
+    // later never brings the bar back by itself. A database without 045 reads
+    // as "off, unchanged" here and is left alone.
+    const { data: saved } = await supabase.from("campaigns").select("budget_cap, show_budget_progress").eq("id", id).single();
+    const cap = patch.budgetCap !== undefined ? patch.budgetCap : saved?.budget_cap;
+    const show = patch.showBudgetProgress ?? saved?.show_budget_progress;
+    const next = wantsBudgetProgress(show, cap);
+    if (next !== Boolean(saved?.show_budget_progress)) update.show_budget_progress = next;
+  }
   if (patch.minViewsPerPost !== undefined)
     update.min_views_per_post = Math.max(0, Math.floor(patch.minViewsPerPost));
   if (patch.minViewsTotal !== undefined)

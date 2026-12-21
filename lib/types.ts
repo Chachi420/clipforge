@@ -34,6 +34,10 @@ export interface Campaign {
   daysLeft: number;
   startDate: string;
   budgetCap?: number;
+  /** Brand's switch for the budget bar (migration 045). */
+  showBudgetProgress?: boolean;
+  /** Set only when the bar shows (lib/budget-progress.ts). `earned` is real USD, absent on public pages. */
+  budgetProgress?: { earned?: number; pct: number };
   durationMode: "deadline" | "budget";
   payoutMode: "payrate" | "pot";
   potValue?: number;

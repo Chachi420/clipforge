@@ -136,6 +136,7 @@ function toBrandCampaign(row: any, agg?: CampaignAgg): BrandCampaign {
     daysLeft: row.days_left,
     startDate: row.start_date,
     budgetCap: row.budget_cap ?? undefined,
+    showBudgetProgress: row.show_budget_progress ?? false,
     durationMode: row.duration_mode,
     payoutMode: row.payout_mode,
     potValue: row.pot_value ?? undefined,
