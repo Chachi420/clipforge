@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Badge, Button, Card } from "@/components/ui";
 import { DiscordLogo } from "@/components/DiscordLogo";
 import { useDiscordLink } from "@/components/useDiscordLink";
-import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
+import { discordGo } from "@/lib/discord-invite";
 import { explainDiscordLinkError } from "@/lib/auth-callback-error";
 
 /**
@@ -62,7 +62,7 @@ export default function DiscordConnectCard({
             </Button>
           )}
           {linked && !inGuild && (
-            <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer" className="glass-btn-primary inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold">
+            <a href={discordGo("connect-card")} target="_blank" rel="noreferrer" className="glass-btn-primary inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold">
               Join server
             </a>
           )}
@@ -72,7 +72,7 @@ export default function DiscordConnectCard({
             </Button>
           )}
           {ready && (
-            <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer" className="glass-btn inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold">
+            <a href={discordGo("connect-card")} target="_blank" rel="noreferrer" className="glass-btn inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold">
               Open server
             </a>
           )}

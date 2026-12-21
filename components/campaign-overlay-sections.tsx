@@ -6,7 +6,7 @@ import { ProgressBar } from "./ui";
 import { PlatformChips, chipCls } from "./campaign-meta";
 import { paidProgress, type CampaignOverview } from "@/lib/campaign-overview-math";
 import { joinCampaignInPlace } from "@/lib/eligibility";
-import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
+import { discordGo } from "@/lib/discord-invite";
 import { call } from "@/lib/action-result";
 import { formatCompact, formatMoney } from "@/lib/format";
 import type { Campaign } from "@/lib/types";
@@ -153,7 +153,7 @@ function JoinedNotice({ onDismiss }: { onDismiss: () => void }) {
       </p>
       <p className="mt-1 leading-relaxed text-ink-soft">
         Open the campaign to read the brief and upload your clips, or submit them in our{" "}
-        <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline underline-offset-2">
+        <a href={discordGo("overlay")} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline underline-offset-2">
           Discord
         </a>{" "}
         with <code className="rounded bg-ink/[0.06] px-1 py-0.5 text-xs">/submit</code>.

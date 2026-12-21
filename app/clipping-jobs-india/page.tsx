@@ -5,7 +5,7 @@ import { MarketingFooter } from "@/components/marketing";
 import CampaignGrid from "@/components/CampaignGrid";
 import { GuideLinks } from "@/components/GuideLinks";
 import { JsonLd, breadcrumbSchema } from "@/components/JsonLd";
-import { DISCORD_INVITE_URL } from "@/lib/discord-invite";
+import { discordGo } from "@/lib/discord-invite";
 import { getFundedBrandIds, getPublicCampaigns } from "@/lib/db";
 import { isJoinable, rankCampaigns, withoutMoney } from "@/lib/public-campaigns";
 
@@ -81,7 +81,7 @@ export default async function ClippingJobsIndiaPage() {
           </h2>
           <div className="mt-8">
             {live.length > 0 ? (
-              <CampaignGrid campaigns={live} fundedBrandIds={[...funded]} joinHref={DISCORD_INVITE_URL} columns="sm:grid-cols-2 lg:grid-cols-3" />
+              <CampaignGrid campaigns={live} fundedBrandIds={[...funded]} joinHref={discordGo("india")} columns="sm:grid-cols-2 lg:grid-cols-3" />
             ) : (
               <p className="rounded-card border border-line/10 px-6 py-10 text-center text-ink-soft">
                 No live campaigns this minute. New ones are announced in our Discord first.
