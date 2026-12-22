@@ -1,7 +1,7 @@
 /**
  * Saves what each campaign has earned but not yet requested
  * (campaign_unpaid, migration 033). Written by the daily budget check and by
- * the admin "Refresh views now" button; read by budget limits and the bar.
+ * the admin "Refresh views now" button (both through enforceLimits); read by budget limits and the bar.
  */
 import { loadCampaignUnpaid } from "./payout-owed.ts";
 import type { Db } from "./brand-spend.ts";
@@ -25,11 +25,4 @@ export async function refreshEarnedTotals(
     }
   }
   return errors;
-}
-
-/** Active campaigns only: new views never change what an ended one owes. */
-export async function refreshActiveEarnedTotals(db: Db): Promise<string[]> {
-  const { data, error } = await db.from("campaigns").select("id").eq("status", "active");
-  if (error) return [`earned totals not updated: ${error.message}`];
-  return refreshEarnedTotals(db, (data ?? []).map((c: any) => c.id));
 }

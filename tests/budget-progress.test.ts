@@ -39,6 +39,11 @@ describe("withBudgetProgress", () => {
     assert.deepEqual(db.calls, [{ fn: "campaigns_earned", args: { p_campaigns: ["a", "b"] } }]);
     assert.deepEqual(out.map((c) => c.budgetProgress), [{ earned: 1400, pct: 70 }, undefined, undefined, undefined, undefined]);
   });
+  it("never shows clippers more than the budget (admins see the real overshoot elsewhere)", async () => {
+    const db = dbWith({ data: [{ campaign_id: "a", earned: "2694.40" }], error: null });
+    const out = await withBudgetProgress(() => db, [camp("a", { budgetCap: 2600 })]);
+    assert.deepEqual(out[0].budgetProgress, { earned: 2600, pct: 100 });
+  });
   it("makes no query when no campaign uses it", async () => {
     const list = [camp("a", { showBudgetProgress: false })];
     assert.equal(await withBudgetProgress(() => assert.fail("no client needed"), list), list);
@@ -66,9 +71,11 @@ it("refreshEarnedTotals saves each campaign's total, and one failure doesn't sto
   assert.deepEqual(errors, ["campaign bad: read failed"]);
 });
 
-it("the refresh button updates the earned totals after the scan", () => {
+it("the refresh button updates the earned totals after the scan, and ends campaigns that reached their cap", () => {
   const src = readFileSync("lib/admin-refresh-views.ts", "utf8");
-  assert.ok(src.indexOf("refreshActiveEarnedTotals(db)") > src.indexOf("scanViews(db)"));
+  // enforceLimits refreshes the totals and then ends any campaign at its cap,
+  // so the bar can never say 100% while the campaign still reads Active.
+  assert.ok(src.indexOf("await enforceLimits(db,") > src.indexOf("scanViews(db)"));
 });
 
 it("the bar says paid to clippers (the owner's wording), and replaces the pop-up's own paid line", () => {
