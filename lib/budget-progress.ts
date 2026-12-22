@@ -38,7 +38,10 @@ export async function withBudgetProgress(getDb: () => Rpc | null | Promise<Rpc |
     );
     return campaigns.map((c) => {
       const earned = earnedById.get(c.id);
-      return earned === undefined ? c : { ...c, budgetProgress: { earned, pct: budgetPct(earned, c.budgetCap!) } };
+      if (earned === undefined) return c;
+      // Views gained between two checks can push spend past the cap; clippers
+      // see the budget as fully used, never more. Admin screens show the real total.
+      return { ...c, budgetProgress: { earned: Math.min(earned, c.budgetCap!), pct: budgetPct(earned, c.budgetCap!) } };
     });
   } catch (e) {
     console.error("[budget-progress] read failed:", e instanceof Error ? e.message : e);
