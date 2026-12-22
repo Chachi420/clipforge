@@ -30,7 +30,8 @@ const num = (v: number | string | null) => Number(v ?? 0) || 0;
 /** Same rule as lib/admin-export.ts: final amount once set, else the estimate. */
 const amountOf = (r: PayoutRow) => num(r.final_amount ?? r.estimated_amount);
 
-const TOP_EARNERS = 3;
+// Only the single top earner is shown (owner's call, 22 Dec 2026).
+const TOP_EARNERS = 1;
 
 /** Earned from views but not requested yet, per clipper (lib/payout-owed.ts). */
 export type Unrequested = Map<string, { amount: number; views: number }>;
@@ -61,6 +62,14 @@ export function summarisePayouts(
     .slice(0, TOP_EARNERS)
     .map((u, i) => ({ rank: i + 1, views: u.views, amount: roundCents(u.amount) }));
   return { paidOut: roundCents(paidOut), totalEarned: roundCents(totalEarned), topEarners };
+}
+
+/** 0 days left means ended: the same rule as isEnded in components/campaign-meta.tsx. */
+export const hasEnded = (daysLeft: number | null | undefined): boolean => Number(daysLeft ?? 0) <= 0;
+
+/** The top earner is a final result: shown only once the campaign has ended. */
+export function topEarnersFor(daysLeft: number | null | undefined, top: TopEarner[]): TopEarner[] {
+  return hasEnded(daysLeft) ? top : [];
 }
 
 /**

@@ -59,12 +59,13 @@ export function PaidOut({ campaign, overview, ended }: { campaign: Campaign; ove
 }
 
 export function TopEarners({ overview, ended }: { overview: OverviewState; ended: boolean }) {
-  if (overview.status !== "ready" || overview.data.topEarners.length === 0) return null;
+  // Final results only: the server sends none for a live campaign either.
+  if (!ended || overview.status !== "ready" || overview.data.topEarners.length === 0) return null;
   return (
-    <section aria-label="Top earners">
+    <section aria-label="Top earner">
       <div className="mb-2 flex items-baseline justify-between">
-        <h3 className="micro-label">Top earners</h3>
-        <span className="micro-label">{ended ? "Final results" : "So far"}</span>
+        <h3 className="micro-label">Top earner</h3>
+        <span className="micro-label">Final results</span>
       </div>
       <ol className="divide-y divide-line/10 rounded-card border border-line/10">
         {overview.data.topEarners.map((t) => (
