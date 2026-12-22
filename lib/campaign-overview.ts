@@ -7,7 +7,7 @@ import { isLive } from "./db";
 import * as mock from "./mock";
 import { createServiceClient } from "./supabase/service";
 import { dropHidden } from "./campaign-visibility";
-import { summarisePayouts, type CampaignOverview, type PayoutRow, type Unrequested } from "./campaign-overview-math";
+import { hasEnded, summarisePayouts, topEarnersFor, type CampaignOverview, type PayoutRow, type Unrequested } from "./campaign-overview-math";
 import { loadCampaignUnpaidByClipper } from "./payout-owed";
 
 /** Demo dataset run through the same math as production. */
@@ -24,16 +24,18 @@ function demoOverview(slug: string): CampaignOverview | null {
       final_amount: null,
       total_views: p.views,
     }));
+  const summary = summarisePayouts(rows);
   return {
     clipCount: clips.length,
     totalViews: clips.reduce((s, k) => s + k.views, 0),
-    ...summarisePayouts(rows),
+    ...summary,
+    topEarners: topEarnersFor(c.daysLeft, summary.topEarners),
   };
 }
 
 /**
  * Aggregate numbers for the campaign overlay: clips, views, paid out, and
- * the anonymous top 3. Clippers can only read their own clips/payouts under
+ * the anonymous top earner (ended campaigns only). Clippers can only read their own clips/payouts under
  * RLS, so this reads with the service role and returns numbers only.
  * Returns null when stats can't be loaded; the overlay shows the rest.
  * Called only when an overlay opens — never per card.
@@ -63,6 +65,8 @@ export async function getCampaignOverview(slug: string): Promise<CampaignOvervie
     const min = (camp as { visibility_min_followers?: number | null }).visibility_min_followers ?? null;
     // Follower rule: no stats for a campaign this clipper can't see.
     if ((await dropHidden(db, user.id, [{ id, visibilityMinFollowers: min }])).length === 0) return null;
+    const daysLeft = (camp as { days_left?: number | null }).days_left;
+    const ended = hasEnded(daysLeft);
 
     const [statsRes, payoutsRes, unpaidRes, unrequested] = await Promise.all([
       db.rpc("campaign_stats", { c_id: id }),
@@ -75,10 +79,13 @@ export async function getCampaignOverview(slug: string): Promise<CampaignOvervie
       // Live, so top earners match the admin Clippers table. If pricing fails,
       // rank by requested and paid alone rather than lose the whole overlay.
       // ponytail: prices the campaign's clips on each overlay open; store per clipper in the daily scan if it gets slow.
-      loadCampaignUnpaidByClipper(db, id).catch((e): Unrequested => {
-        console.error("[campaign-overview] unrequested pricing failed:", slug, e instanceof Error ? e.message : e);
-        return new Map();
-      }),
+      // Only needed for the top earner, which only an ended campaign shows.
+      ended
+        ? loadCampaignUnpaidByClipper(db, id).catch((e): Unrequested => {
+            console.error("[campaign-overview] unrequested pricing failed:", slug, e instanceof Error ? e.message : e);
+            return new Map();
+          })
+        : new Map() as Unrequested,
     ]);
     if (statsRes.error) throw statsRes.error;
     if (payoutsRes.error) throw payoutsRes.error;
@@ -91,6 +98,7 @@ export async function getCampaignOverview(slug: string): Promise<CampaignOvervie
       clipCount: Number(stats?.clip_count ?? 0),
       totalViews: Number(stats?.total_views ?? 0),
       ...summary,
+      topEarners: topEarnersFor(daysLeft, summary.topEarners),
       // Earned but not yet requested counts as earned.
       totalEarned: roundCents(summary.totalEarned + Number((unpaidRes.data as any)?.amount ?? 0)),
     };
