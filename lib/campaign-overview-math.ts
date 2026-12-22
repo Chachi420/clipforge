@@ -32,7 +32,15 @@ const amountOf = (r: PayoutRow) => num(r.final_amount ?? r.estimated_amount);
 
 const TOP_EARNERS = 3;
 
-export function summarisePayouts(rows: PayoutRow[]): { paidOut: number; totalEarned: number; topEarners: TopEarner[] } {
+/** Earned from views but not requested yet, per clipper (lib/payout-owed.ts). */
+export type Unrequested = Map<string, { amount: number; views: number }>;
+
+/** Top earners rank by estimated earned, the admin Clippers table's number:
+ *  requested or paid, plus earned but not requested yet. */
+export function summarisePayouts(
+  rows: PayoutRow[],
+  unrequested: Unrequested = new Map()
+): { paidOut: number; totalEarned: number; topEarners: TopEarner[] } {
   let paidOut = 0;
   let totalEarned = 0;
   const byUser = new Map<string, { amount: number; views: number }>();
@@ -42,6 +50,10 @@ export function summarisePayouts(rows: PayoutRow[]): { paidOut: number; totalEar
     if (r.status === "paid") paidOut += amount;
     const prev = byUser.get(r.user_id) ?? { amount: 0, views: 0 };
     byUser.set(r.user_id, { amount: prev.amount + amount, views: prev.views + num(r.total_views) });
+  }
+  for (const [userId, u] of unrequested) {
+    const prev = byUser.get(userId) ?? { amount: 0, views: 0 };
+    byUser.set(userId, { amount: prev.amount + u.amount, views: prev.views + u.views });
   }
   const topEarners = [...byUser.values()]
     .filter((u) => u.amount > 0)

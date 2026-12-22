@@ -154,6 +154,14 @@ export async function loadCampaignUnpaid(db: Db, campaignId: string): Promise<nu
   return roundCents([...owed.values()].reduce((sum, o) => sum + o.total, 0));
 }
 
+/** The same, per clipper: amount and views not requested yet (top earners). */
+export async function loadCampaignUnpaidByClipper(db: Db, campaignId: string): Promise<Map<string, { amount: number; views: number }>> {
+  const owed = await priceClips(db, { column: "campaign_id", value: campaignId });
+  return new Map(
+    [...owed].map(([userId, o]) => [userId, { amount: o.total, views: o.lines.reduce((sum, l) => sum + l.views, 0) }])
+  );
+}
+
 /**
  * What every clipper can request now, priced in one pass (the admin Clippers
  * list). Each clipper's amount is the same as loadOwed gives their dashboard.

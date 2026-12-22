@@ -29,6 +29,18 @@ describe("summarisePayouts", () => {
     assert.deepEqual(topEarners.map((t) => t.views), [400, 150, 9]);
   });
 
+  it("ranks by estimated earned: requested or paid plus earned but not requested yet", () => {
+    // Same numbers the admin Clippers table shows: $12.26 requested + $4.47 not requested = $16.73.
+    const unrequested = new Map([
+      ["a", { amount: 4.47, views: 100 }],
+      ["b", { amount: 101.64, views: 3000 }],
+    ]);
+    const { topEarners, totalEarned } = summarisePayouts([row("a", 12.26, { total_views: 400 })], unrequested);
+    assert.deepEqual(topEarners.map((t) => [t.amount, t.views]), [[101.64, 3000], [16.73, 500]]);
+    // totalEarned stays payouts-only here; the caller adds the stored campaign total.
+    assert.equal(totalEarned, 12.26);
+  });
+
   it("uses final_amount when set, else estimated_amount", () => {
     const { topEarners } = summarisePayouts([
       row("a", 9, { final_amount: 7 }),
