@@ -7,7 +7,8 @@ import { isLive } from "./db";
 import * as mock from "./mock";
 import { createServiceClient } from "./supabase/service";
 import { dropHidden } from "./campaign-visibility";
-import { summarisePayouts, type CampaignOverview, type PayoutRow } from "./campaign-overview-math";
+import { summarisePayouts, type CampaignOverview, type PayoutRow, type Unrequested } from "./campaign-overview-math";
+import { loadCampaignUnpaidByClipper } from "./payout-owed";
 
 /** Demo dataset run through the same math as production. */
 function demoOverview(slug: string): CampaignOverview | null {
@@ -63,7 +64,7 @@ export async function getCampaignOverview(slug: string): Promise<CampaignOvervie
     // Follower rule: no stats for a campaign this clipper can't see.
     if ((await dropHidden(db, user.id, [{ id, visibilityMinFollowers: min }])).length === 0) return null;
 
-    const [statsRes, payoutsRes, unpaidRes] = await Promise.all([
+    const [statsRes, payoutsRes, unpaidRes, unrequested] = await Promise.all([
       db.rpc("campaign_stats", { c_id: id }),
       // Filtered through the join: no list of cycle ids to outgrow the URL.
       db
@@ -71,12 +72,19 @@ export async function getCampaignOverview(slug: string): Promise<CampaignOvervie
         .select("user_id, status, estimated_amount, final_amount, total_views, payout_cycles!inner(campaign_id)")
         .eq("payout_cycles.campaign_id", id),
       db.from("campaign_unpaid").select("amount").eq("campaign_id", id).maybeSingle(),
+      // Live, so top earners match the admin Clippers table. If pricing fails,
+      // rank by requested and paid alone rather than lose the whole overlay.
+      // ponytail: prices the campaign's clips on each overlay open; store per clipper in the daily scan if it gets slow.
+      loadCampaignUnpaidByClipper(db, id).catch((e): Unrequested => {
+        console.error("[campaign-overview] unrequested pricing failed:", slug, e instanceof Error ? e.message : e);
+        return new Map();
+      }),
     ]);
     if (statsRes.error) throw statsRes.error;
     if (payoutsRes.error) throw payoutsRes.error;
     if (unpaidRes.error) throw unpaidRes.error;
     const rows = (payoutsRes.data ?? []) as unknown as PayoutRow[];
-    const summary = summarisePayouts(rows);
+    const summary = summarisePayouts(rows, unrequested);
 
     const stats = Array.isArray(statsRes.data) ? statsRes.data[0] : statsRes.data;
     return {
