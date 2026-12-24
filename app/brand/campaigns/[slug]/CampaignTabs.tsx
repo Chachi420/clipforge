@@ -9,6 +9,7 @@ import { formatCompact, formatMoney } from "@/lib/format";
 import BountyManager from "./BountyManager";
 import CampaignSettingsForm from "./CampaignSettingsForm";
 import InviteManager from "./InviteManager";
+import RandomiserPanel from "./RandomiserPanel";
 import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
 
 const TRACKING_TONES: Record<TrackingStatus, "green" | "default" | "red" | "amber"> = {
@@ -25,7 +26,7 @@ const TRACKING_LABELS: Record<TrackingStatus, string> = {
   pending_review: "Pending review",
 };
 
-const BASE_TABS = ["Brief", "Clips", "Clippers", "Bounties", "Settings"] as const;
+const BASE_TABS = ["Brief", "Clips", "Clippers", "Bounties", "Randomiser", "Settings"] as const;
 type Tab = (typeof BASE_TABS)[number] | "Invites";
 
 export default function CampaignTabs({
@@ -65,6 +66,9 @@ export default function CampaignTabs({
       {tab === "Clips" && <ClipsTab clips={clips} />}
       {tab === "Clippers" && <ClippersTab clippers={clippers} />}
       {tab === "Bounties" && <BountyManager campaignId={campaign.id} initial={bounties} />}
+      {tab === "Randomiser" && (
+        <RandomiserPanel campaignId={campaign.id} enabled={campaign.randomiserEnabled ?? false} />
+      )}
       {tab === "Settings" && <CampaignSettingsForm campaign={campaign} />}
       {tab === "Invites" && isInviteOnly && <InviteManager campaignId={campaign.id} />}
     </div>
