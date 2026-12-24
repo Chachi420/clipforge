@@ -14,7 +14,7 @@ import { createServiceClient } from "./supabase/service";
 import { APPROVED_STATUSES } from "./clip-status";
 import { latestViewsByClip } from "./admin-ledger";
 import { readAllById } from "./payout-views";
-import { parseReelCsv } from "./reel-csv";
+import { parseReelCsv, MAX_REEL_CSV_CHARS } from "./reel-csv";
 import { rankReels, type RankClip, type RankReel } from "./reel-ranking";
 import type { HeldReel, ReelUploadResult, ReelRankRow, ReelClipRankRow } from "./reel-types";
 
@@ -103,7 +103,10 @@ async function getReel__impl(campaignId: string): Promise<HeldReel | null> {
 
 async function uploadReels__impl(campaignId: string, csvText: string): Promise<ReelUploadResult> {
   const { svc, campaign } = await managerContext(campaignId, false);
-  const { rows, duplicates, errors } = parseReelCsv(String(csvText ?? ""));
+  const text = String(csvText ?? "");
+  // Same 1 MB limit the brand page checks; the browser check alone can be skipped.
+  if (text.length > MAX_REEL_CSV_CHARS) throw new Error("That file is over 1 MB. Split it into smaller CSV files and upload them one by one.");
+  const { rows, duplicates, errors } = parseReelCsv(text);
   if (rows.length === 0) return { added: 0, skipped: duplicates, errors: errors.length ? errors : ["The file has no reels in it."] };
   const { data, error } = await svc
     .from("campaign_reels")

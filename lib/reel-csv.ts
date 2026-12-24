@@ -4,6 +4,9 @@
  * the header row is optional. Only https Google Drive / Docs links pass.
  */
 
+/** Upload size limit (characters, ~1 MB), checked by uploadReels. */
+export const MAX_REEL_CSV_CHARS = 1_000_000;
+
 export const MAX_REEL_ROWS = 2000;
 const DRIVE_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
 

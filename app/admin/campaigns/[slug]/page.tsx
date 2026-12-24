@@ -1,9 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getAdminCampaignDetail } from "@/lib/admin-actions";
-import { adminDb } from "@/lib/admin-db";
-import { isAdminUser } from "@/lib/admin";
-import { getSessionUser } from "@/lib/auth";
 import { call } from "@/lib/action-result";
 import { getReelCounts, getReelRanking } from "@/lib/reel-actions";
 import ReelRankingCard from "@/components/admin/ReelRankingCard";
@@ -34,24 +31,19 @@ const TYPE_LABELS: Record<string, string> = {
 const message = (e: unknown) => (e instanceof Error ? e.message : "Unknown error");
 
 /** Randomiser state for the Reels section. Every read fails soft (migration 050 may not be run yet). */
-async function loadReels(campaignId: string) {
-  const [flag, counts, ranking] = await Promise.all([
-    // getAdminCampaignDetail maps a Campaign without randomiser_enabled, so read the column here.
-    adminDb().from("campaigns").select("randomiser_enabled").eq("id", campaignId).maybeSingle(),
+async function loadReels(campaignId: string, enabled: boolean) {
+  const [counts, ranking] = await Promise.all([
     call(getReelCounts(campaignId)).then((data) => ({ data, error: null }), (e) => ({ data: null, error: message(e) })),
     call(getReelRanking(campaignId)).then((data) => ({ data, error: null }), (e) => ({ data: null, error: message(e) })),
   ]);
-  const enabled = Boolean((flag.data as { randomiser_enabled?: boolean } | null)?.randomiser_enabled);
   return { enabled, counts, ranking, show: enabled || (counts.data?.total ?? 0) > 0 };
 }
 
 export default async function CampaignAdminDetailPage({ params }: { params: { slug: string } }) {
-  // This page reads adminDb() directly (loadReels), so it re-checks like /admin/system.
-  if (!isAdminUser(await getSessionUser())) redirect("/dashboard");
   const detail = await getAdminCampaignDetail(params.slug);
   if (!detail) notFound();
   const { campaign, bounties, brandName, stats, unpaidAsOf, brandBalance } = detail;
-  const reels = await loadReels(campaign.id);
+  const reels = await loadReels(campaign.id, Boolean(campaign.randomiserEnabled));
   const coverLink = safeHref(campaign.coverUrl);
 
   return (
