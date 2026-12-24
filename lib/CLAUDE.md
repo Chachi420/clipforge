@@ -57,6 +57,7 @@ Root CLAUDE.md covers client selection, `attempt()`/`call()`, `tracked()`, and t
 - Payout methods: `campaign-payout-methods.ts` `PAYOUT_METHODS` ⇄ `payout_method` enum + `check_payout_address` (039) ⇄ site-facts "payouts go by UPI, PayPal, or USDT/USDC on Ethereum only".
 - Clip approval: `clip-approval.ts` ⇄ `admin-actions.ts` ⇄ `app/api/admin/action/route.ts` ⇄ `discord/interactions.ts`.
 - Flow names: `flow-kind.ts` `Flow` ⇄ `FLOW_LABELS` in `app/admin/system/page.tsx`.
+- Social handle form: `handle.ts` `cleanHandle` ⇄ 048 `social_accounts_handle_form` (both give `@` + lowercase name). Lookups stay case-insensitive (`ilikeExact`).
 - Verification code format: `account-ownership.ts` `ISSUED_CODE` ⇄ `actions.ts` `CODE_ALPHABET` ⇄ 047 `social_accounts_new_code` + CHECK `social_accounts_code_format`. The regex is deliberately wider than the alphabet: 002's backfilled codes are hex and contain 0 and 1.
 
 ## Gotchas
