@@ -20,6 +20,7 @@ import { extractYouTubeVideoId, resolveChannelHandle, resolveVideoOwner } from "
 import { brandSpend, campaignSpend } from "./brand-spend";
 import { formatMoney } from "./format";
 import { cleanPayoutAddress, inPayoutOrder, maskIdentifier } from "./payout-methods";
+import { GET_REEL_FIRST, reelLinksProblem } from "./reel-submit";
 
 async function authed() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -139,6 +140,26 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
   const svc = createServiceClient();
   if (!svc) {
     throw new Error("Upload verification unavailable — please try again in a moment.");
+  }
+  // Randomiser gate (050, #175): the clip must come from the reel this clipper
+  // holds, as one Instagram and/or one YouTube link. Discord /submit sees the
+  // same messages.
+  let reelId: string | null = null;
+  if ((campaign as any).randomiser_enabled) {
+    const linkProblem = reelLinksProblem(clean.map((u) => detectPlatform(u)));
+    if (linkProblem) throw new Error(linkProblem);
+    const { data: hold, error: holdError } = await svc
+      .from("reel_holds")
+      .select("reel_id")
+      .eq("campaign_id", (campaign as any).id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (holdError) {
+      console.error("[upload] reel hold read failed:", (campaign as any).id, holdError.message);
+      throw new Error("We couldn't check your reel. Please try again.");
+    }
+    if (!hold) throw new Error(GET_REEL_FIRST);
+    reelId = (hold as any).reel_id as string;
   }
   // Budget gate: a campaign at its budget cap has ended. The daily check would
   // pause it later; this stops clips the moment the cap is reached. Real money
@@ -278,6 +299,7 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     tracking_status: p.status,
     submitted_at: submittedAt.toISOString(),
     posted_at: p.postedAt?.toISOString() ?? null,
+    ...(reelId ? { reel_id: reelId } : {}),
   }));
   // posted_at and submitted_at are server-verified, so only the service role
   // may write them (the clips insert policy rejects them from a user session).
@@ -292,6 +314,16 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     throw new Error(ALREADY_SUBMITTED);
   }
   if (error) throw new Error(error.message);
+  if (reelId) {
+    // The reel is now Used (derived from the live clip); free the clipper to get the next one.
+    const { error: releaseError } = await svc
+      .from("reel_holds")
+      .delete()
+      .eq("campaign_id", (campaign as any).id)
+      .eq("user_id", userId)
+      .eq("reel_id", reelId);
+    if (releaseError) console.error("[upload] reel hold release failed:", (campaign as any).id, userId, releaseError.message);
+  }
   revalidatePath("/dashboard", "layout");
   const held = prepared.filter((p) => p.status === "pending_review").length;
 
