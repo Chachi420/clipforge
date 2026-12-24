@@ -19,7 +19,7 @@
 - `WarmLink.tsx`: prefetches on pointer intent (50 ms) and loads `MOST_USED` routes when phone menus open. **Never use it for a `/brand` link a clipper can see**: rendering any `/brand` page runs `requireBrand()`, which converts the account to a brand. Does nothing in `next dev`.
 
 ## admin/
-All client components, each backing one admin page (see `app/admin/CLAUDE.md`): `ClipReviewQueue` (; single + bulk review, handle fill), `CampaignAdminTable`, `TopupRecorder`, `BrandTable`, `ClipperTable`, `UserTable`, `BrandRequestQueue`, `FeedbackTriage`, `CampaignDetailActions`, `BudgetRatioCard`, `TopupDialog` (record top-up then approve), `RefreshViewsButton`, `AdminNav`.
+All client components, each backing one admin page (see `app/admin/CLAUDE.md`): `ClipReviewQueue` (; single + bulk review, handle fill), `CampaignAdminTable`, `TopupRecorder`, `BrandTable`, `ClipperTable`, `UserTable`, `BrandRequestQueue`, `FeedbackTriage`, `CampaignDetailActions`, `BudgetRatioCard`, `TopupDialog` (record top-up then approve), `RefreshViewsButton`, `AdminNav`, `ReelRankingCard` (randomiser switch + reel/clip ranking; builds its CSVs in the browser with a formula-safe `cell()`, a copy of the private one in `lib/payout-history.ts`).
 - `SortableTable.tsx`: `useSort(rows, columns)` + `SortTh`. Define `columns` at module scope (it's a `useMemo` dependency); the pure sort is `lib/table-sort.ts` (tested). Call `useSort` above any early return.
 
 ## brand/
