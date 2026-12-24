@@ -51,6 +51,7 @@ export function toCampaign(row: any, joinedIds?: Set<string>): Campaign {
     minFollowers: row.min_followers ?? undefined,
     minAvgViews: row.min_avg_views ?? undefined,
     visibilityMinFollowers: row.visibility_min_followers ?? null,
+    randomiserEnabled: Boolean(row.randomiser_enabled),
     promoFormats: row.promo_formats ?? ["video"],
     aspectRatios: row.aspect_ratios ?? ["9:16"],
     minDurationSec: row.min_duration_sec ?? null,
