@@ -189,6 +189,8 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
   const coverUrl = cleanOptionalUrl(input.coverUrl, "Cover image link");
   const resourceLinks = cleanResourceLinks(input.resourceLinks);
   const payoutMethods = cleanPayoutMethods(input.payoutMethods);
+  // Checked before the campaign row exists, so a bad tier leaves nothing behind.
+  const tiers = cleanRateTiers(input.rateTiers ?? []);
 
   const base = slugify(name);
   let slug = base;
@@ -252,9 +254,9 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
 
   // Save rate tiers (optional).
   const campaignId = (data as any).id as string;
-  if (input.rateTiers && input.rateTiers.length > 0) {
+  if (tiers.length > 0) {
     const { error: tierError } = await supabase.from("campaign_rate_tiers").insert(
-      cleanRateTiers(input.rateTiers).map((t) => ({ campaign_id: campaignId, ...t }))
+      tiers.map((t) => ({ campaign_id: campaignId, ...t }))
     );
     if (tierError) throw new Error(tierError.message);
   }
