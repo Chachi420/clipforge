@@ -20,6 +20,7 @@ import { brandSpend, campaignSpend } from "./brand-spend";
 import { enforceLimits } from "./campaign-limits";
 import { wantsBudgetProgress } from "./budget-progress";
 import { cleanViewCap, DEFAULT_MAX_PAID_VIEWS } from "./view-cap";
+import { cleanRateTiers } from "./rate-tiers";
 
 /** A campaign can only ask for platforms clippers can post from. */
 function checkPlatforms(platforms: Platform[]): Platform[] {
@@ -188,6 +189,8 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
   const coverUrl = cleanOptionalUrl(input.coverUrl, "Cover image link");
   const resourceLinks = cleanResourceLinks(input.resourceLinks);
   const payoutMethods = cleanPayoutMethods(input.payoutMethods);
+  // Checked before the campaign row exists, so a bad tier leaves nothing behind.
+  const tiers = cleanRateTiers(input.rateTiers ?? []);
 
   const base = slugify(name);
   let slug = base;
@@ -251,13 +254,9 @@ async function createCampaignBrief__impl(input: CampaignBriefInput) {
 
   // Save rate tiers (optional).
   const campaignId = (data as any).id as string;
-  if (input.rateTiers && input.rateTiers.length > 0) {
+  if (tiers.length > 0) {
     const { error: tierError } = await supabase.from("campaign_rate_tiers").insert(
-      input.rateTiers.map((t) => ({
-        campaign_id: campaignId,
-        min_followers: Math.max(0, Math.floor(t.minFollowers)),
-        multiplier: t.multiplier,
-      }))
+      tiers.map((t) => ({ campaign_id: campaignId, ...t }))
     );
     if (tierError) throw new Error(tierError.message);
   }
@@ -411,7 +410,9 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
   // after approval, unlike the rate.
   if (patch.payoutMethods !== undefined)
     Object.assign(update, payoutMethodColumns(cleanPayoutMethods(patch.payoutMethods)));
-  if (Object.keys(update).length === 0 && patch.rateTiers === undefined) return;
+  // Checked before anything is saved: a bad tier must not leave the old ones deleted.
+  const tiers = patch.rateTiers === undefined ? undefined : cleanRateTiers(patch.rateTiers);
+  if (Object.keys(update).length === 0 && tiers === undefined) return;
   if (Object.keys(update).length > 0) {
     let { error } = await supabase.from("campaigns").update(update).eq("id", id);
     // Pre-026 database and no links to save: drop the field, keep the edit.
@@ -421,29 +422,26 @@ async function updateCampaignSettings__impl(campaignId: string, patch: CampaignS
     }
     if (error) throw new Error(settingsSaveError(error.message));
   }
-  // A new cap changes what is owed now: refresh the owed total the budget checks read
-  // (and pause the campaign if it is over budget) instead of waiting for the daily scan.
-  if (update.max_paid_views_per_clip !== undefined) {
-    try {
-      const { errors } = await enforceLimits(adminDb(), [id]);
-      if (errors.length > 0) console.error("[brand-actions] limits after cap change:", id, errors.join("; "));
-    } catch (e) {
-      console.error("[brand-actions] limits after cap change failed:", id, e);
-    }
-  }
   // Replace rate tiers wholesale (simplest correct semantics for an edit form).
-  if (patch.rateTiers !== undefined) {
+  if (tiers !== undefined) {
     const { error: delError } = await supabase.from("campaign_rate_tiers").delete().eq("campaign_id", id);
     if (delError) throw new Error(delError.message);
-    if (patch.rateTiers.length > 0) {
+    if (tiers.length > 0) {
       const { error: insError } = await supabase.from("campaign_rate_tiers").insert(
-        patch.rateTiers.map((t) => ({
-          campaign_id: id,
-          min_followers: Math.max(0, Math.floor(t.minFollowers)),
-          multiplier: t.multiplier,
-        }))
+        tiers.map((t) => ({ campaign_id: id, ...t }))
       );
       if (insError) throw new Error(insError.message);
+    }
+  }
+  // A new view cap, budget or tier changes what is owed now: refresh the owed
+  // total the budget checks read (and pause the campaign if it is over budget)
+  // instead of waiting for the daily scan.
+  if (update.max_paid_views_per_clip !== undefined || update.budget_cap !== undefined || tiers !== undefined) {
+    try {
+      const { errors } = await enforceLimits(adminDb(), [id]);
+      if (errors.length > 0) console.error("[brand-actions] limits after settings change:", id, errors.join("; "));
+    } catch (e) {
+      console.error("[brand-actions] limits after settings change failed:", id, e);
     }
   }
   revalidatePath("/brand", "layout");

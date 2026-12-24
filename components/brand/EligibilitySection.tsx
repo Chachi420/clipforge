@@ -209,11 +209,11 @@ export default function EligibilitySection({
                 <input
                   className={inputCls}
                   type="number"
-                  min="1"
-                  step="0.1"
+                  min="0.01"
+                  step="any"
                   value={tier.multiplier}
                   onChange={(e) =>
-                    updateTier(i, { multiplier: Number(e.target.value) || 1 })
+                    updateTier(i, { multiplier: Number(e.target.value) })
                   }
                   placeholder="1.5"
                   aria-label="Rate multiplier"
