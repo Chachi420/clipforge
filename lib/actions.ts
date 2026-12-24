@@ -489,25 +489,30 @@ async function connectSocialAccount__impl(platform: Platform, handle: string) {
   // put it in their bio, and a new one would silently stop matching.
   if (existing) return { verificationCode: existing.verification_code };
 
-  const code = makeVerificationCode();
-  const { data: acct, error } = await supabase.from("social_accounts").insert({
+  // Since migration 047 the database replaces the code and the request time
+  // on insert; the values sent here only matter before 047 has run.
+  const insert = () => supabase.from("social_accounts").insert({
     user_id: userId,
     platform,
     handle: h,
     verified: false,
-    verification_code: code,
+    verification_code: makeVerificationCode(),
     // Starts the 3-minute gate for the automated bio check.
     verification_requested_at: new Date().toISOString(),
-  }).select("id").single();
+  }).select("id, verification_code").single();
+  let { data: acct, error } = await insert();
   if (isUniqueViolation(error)) {
     // A double click inserted it a moment ago: answer with that row's code.
     const raced = await findOwnAccount(supabase, userId, platform, h);
     if (raced) return { verificationCode: raced.verification_code };
+    // Otherwise the new code was already taken (1 in ~887M): pick another.
+    ({ data: acct, error } = await insert());
   }
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/accounts");
-  await notifyAdminOfNewAccount(supabase, userId, { id: (acct as { id: string }).id, platform, handle: h, code });
-  return { verificationCode: code };
+  const saved = acct as { id: string; verification_code: string };
+  await notifyAdminOfNewAccount(supabase, userId, { id: saved.id, platform, handle: h, code: saved.verification_code });
+  return { verificationCode: saved.verification_code };
 }
 
 /** Verify a social account with the bio-code bot (lib/verification.ts). */

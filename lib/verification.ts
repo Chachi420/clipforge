@@ -12,7 +12,7 @@
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "./supabase/service";
 import { verifyYouTubeAccount } from "./youtube";
-import { alreadyOwnedMessage, codeInBio, isUniqueViolation, verifiedByAnotherUser } from "./account-ownership";
+import { alreadyOwnedMessage, codeInBio, isIssuedCode, isUniqueViolation, verifiedByAnotherUser } from "./account-ownership";
 import { BIO_CHECK_COOLDOWN_SECONDS, PLATFORM_LABELS, type Platform } from "./types";
 import type { ProfileLookup, ScrapedPlatform } from "./apify";
 
@@ -47,6 +47,11 @@ function verificationDb() {
 
 /** Run the right automated check for a pending account the caller owns. */
 export async function verifyPendingAccount(userId: string, id: string, acct: PendingAccount): Promise<VerifyResult> {
+  // Only codes Wondeed issued are accepted. Checked first, so every platform
+  // path (YouTube, Instagram, TikTok, X) is covered.
+  if (!isIssuedCode(acct.verification_code)) {
+    return { ok: false, manual: true, reason: "This account's verification code isn't valid. Remove the account on the Accounts page and add it again to get a new code." };
+  }
   // One account, one owner: whoever could edit the bio may have since lost it.
   // Checked before the paid bio check, so a taken handle costs nothing.
   if (await verifiedByAnotherUser(verificationDb(), acct.platform, acct.handle, userId)) {

@@ -38,6 +38,9 @@ type Row = Record<string, any>;
 let rows: Row[] = [];
 let failUpdate: { code: string; message: string } | null = null;
 let raceInsert = false; // simulate a double click: the row appears just before our insert
+let dbIssuedCode: string | null = null; // migration 047: the database picks the code on insert
+let codeCollisions = 0; // the database picked a code another account already has
+let youtubeChecks = 0;
 let apifyRuns = 0;
 const ok = (bio: string) => ({ status: "ok", username: "me", bio, followers: 9, platformUserId: "17841" });
 let profile: any = ok("hi CF-CODE01");
@@ -72,13 +75,17 @@ function query(table: string) {
   async function run(): Promise<{ data: Row[] | null; error: any }> {
     if (table !== "social_accounts") return { data: [], error: null };
     if (op === "insert") {
+      if (codeCollisions > 0) {
+        codeCollisions -= 1;
+        return { data: null, error: { code: "23505", message: 'duplicate key value violates unique constraint "social_accounts_verification_code_key"' } };
+      }
       if (raceInsert) {
         raceInsert = false;
         rows.push({ ...patch, id: "raced", verification_code: "CF-FIRST1" });
       }
       const dup = rows.some((r) => r.user_id === patch.user_id && r.platform === patch.platform && r.handle === patch.handle);
       if (dup) return { data: null, error: { code: "23505", message: "duplicate key value" } };
-      const row = { id: `a${rows.length + 1}`, bio_checked_at: null, ...patch };
+      const row = { id: `a${rows.length + 1}`, bio_checked_at: null, ...patch, ...(dbIssuedCode ? { verification_code: dbIssuedCode } : {}) };
       rows.push(row);
       return { data: [row], error: null };
     }
@@ -104,7 +111,7 @@ const client = (userId: string | null) => ({
   createServiceClient: () => client(null),
   extractYouTubeVideoId: () => null,
   resolveVideoOwner: async () => null,
-  verifyYouTubeAccount: async () => ({ ok: true, channel: { subscribers: 5, channelId: "UC1" } }),
+  verifyYouTubeAccount: async () => ((youtubeChecks += 1), { ok: true, channel: { subscribers: 5, channelId: "UC1" } }),
   fetchProfile: async (platform: string) => ((apifyRuns += 1), lookedUp.push(platform), profile),
   notifyAccountVerification: async () => {},
 };
@@ -124,6 +131,9 @@ beforeEach(() => {
   rows = [];
   failUpdate = null;
   raceInsert = false;
+  dbIssuedCode = null;
+  codeCollisions = 0;
+  youtubeChecks = 0;
   apifyRuns = 0;
   profile = ok("hi CF-CODE01");
   lookedUp = [];
@@ -269,5 +279,46 @@ describe("matching the code in a bio", () => {
 
   it("rejects a bio with only part of the code", () => {
     assert.equal(codeInBio("CF-V5CSR", "CF-V5CSRF"), false);
+  });
+});
+
+describe("only a code Wondeed issued can verify an account (#151)", () => {
+  it("returns the code the database stored, not one made in the app", async () => {
+    dbIssuedCode = "CF-DBISS1";
+    const r = await connectSocialAccount("instagram", "@fresh");
+    assert.deepEqual(r, { ok: true, data: { verificationCode: "CF-DBISS1" } });
+  });
+
+  it("tries once more when the database picked a code another account already has", async () => {
+    dbIssuedCode = "CF-SECND2";
+    codeCollisions = 1;
+    const r = await connectSocialAccount("instagram", "@unlucky");
+    assert.deepEqual(r, { ok: true, data: { verificationCode: "CF-SECND2" } });
+  });
+
+  for (const bad of ["", "-", "--", "CF-", "CF-ABC", "CF-ABCDEFG", "XX-ABCDEF", "cf abc def"]) {
+    it(`refuses the stored code ${JSON.stringify(bad)} before any paid check`, async () => {
+      rows = [account({ verification_code: bad })];
+      const r: any = await verifySocialAccount("ig1");
+      assert.equal(r.ok, true, "the action itself answers");
+      assert.equal(r.data.ok, false);
+      assert.equal(r.data.manual, true);
+      assert.match(r.data.reason, /verification code isn't valid/);
+      assert.equal(apifyRuns, 0);
+      assert.equal(rows[0].verified, false);
+    });
+  }
+
+  it("refuses a malformed code on YouTube too, without calling the API", async () => {
+    rows = [account({ id: "yt1", platform: "youtube", handle: "@me", verification_code: "" })];
+    const r: any = await verifySocialAccount("yt1");
+    assert.equal(r.data.ok, false);
+    assert.equal(youtubeChecks, 0);
+  });
+
+  it("only matches whole issued codes", () => {
+    assert.equal(codeInBio("any bio at all", ""), false);
+    assert.equal(codeInBio("any bio at all", "---"), false);
+    assert.equal(codeInBio("lucf andrew", "CF-AND"), false);
   });
 });
