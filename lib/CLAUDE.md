@@ -20,7 +20,7 @@ Root CLAUDE.md covers client selection, `attempt()`/`call()`, `tracked()`, and t
 
 **Clip intake** (upload → saved row): `actions.ts` `uploadClips` (service-role insert since 029; 030 dropped the user insert policy; X rejected with "X tracking isn't live yet"; `ensureCanPost` first), `clip-intake.ts` (duplicate-post check + one shared Apify author lookup), `clip-platform.ts` (`detectPlatform`, rejects look-alike hosts), `media-key.ts` (`"<platform>:<post id>"`, unique per live post, 031), `duplicate-post.ts` (`isPostTaken`, `POST_TAKEN_MESSAGE`), `clip-freshness.ts` (24 h window + 5 min skew, `applyBackfill`), `handle.ts` (`cleanHandle`, `ilikeExact`).
 
-**Verification / ownership**: `verification.ts` (bio-code check, shared by website and Discord Verify; cooldown `BIO_CHECK_COOLDOWN_SECONDS`, 034), `account-ownership.ts` (one verified owner per handle; `isUniqueViolation` = 23505), `apify.ts` (Instagram/TikTok stats + bios, `APIFY_API_TOKEN`), `youtube.ts` (`YOUTUBE_API_KEY`, returns null when missing), `approved-accounts.ts`.
+**Verification / ownership**: `verification.ts` (bio-code check, shared by website and Discord Verify; cooldown `BIO_CHECK_COOLDOWN_SECONDS`, 034; refuses any code failing `isIssuedCode` before every platform path), `account-ownership.ts` (one verified owner per handle; `isUniqueViolation` = 23505; `ISSUED_CODE`/`isIssuedCode` mirror the 047 CHECK; `codeInBio` is false for a non-issued code and is used by every platform check, YouTube included; imported with explicit `.ts` because `youtube.ts` is loaded directly by plain tests). The database issues the code since 047: `connectSocialAccount` must return the stored `verification_code`, never a locally made one. `apify.ts` (Instagram/TikTok stats + bios, `APIFY_API_TOKEN`), `youtube.ts` (`YOUTUBE_API_KEY`, returns null when missing), `approved-accounts.ts`.
 
 **Review / status**: `clip-status.ts` (`APPROVED_STATUSES = ["tracking","flagged"]`, `requireFlagReason`, clipper-facing labels), `clip-approval.ts` (`approvalBlock`, `fillPageName`, `payoutBlock` — shared by panel, bulk, email link, Discord), `clips-overview.ts`.
 
@@ -57,6 +57,7 @@ Root CLAUDE.md covers client selection, `attempt()`/`call()`, `tracked()`, and t
 - Payout methods: `campaign-payout-methods.ts` `PAYOUT_METHODS` ⇄ `payout_method` enum + `check_payout_address` (039) ⇄ site-facts "payouts go by UPI, PayPal, or USDT/USDC on Ethereum only".
 - Clip approval: `clip-approval.ts` ⇄ `admin-actions.ts` ⇄ `app/api/admin/action/route.ts` ⇄ `discord/interactions.ts`.
 - Flow names: `flow-kind.ts` `Flow` ⇄ `FLOW_LABELS` in `app/admin/system/page.tsx`.
+- Verification code format: `account-ownership.ts` `ISSUED_CODE` ⇄ `actions.ts` `CODE_ALPHABET` ⇄ 047 `social_accounts_new_code` + CHECK `social_accounts_code_format`. The regex is deliberately wider than the alphabet: 002's backfilled codes are hex and contain 0 and 1.
 
 ## Gotchas
 - Server actions and route handlers get no React `cache()` dedupe (`requireBrand`'s comment relies on that).

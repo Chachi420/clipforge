@@ -1,6 +1,8 @@
 // YouTube Data API v3 helpers for account verification and upload checks.
 // Requires YOUTUBE_API_KEY (free quota). All functions return null when the
 // key is missing so callers can degrade gracefully.
+import { codeInBio } from "./account-ownership.ts";
+
 const API = "https://www.googleapis.com/youtube/v3";
 
 function apiKey(): string | null {
@@ -75,7 +77,7 @@ export async function verifyYouTubeAccount(
   if (!channel) {
     return { ok: false, reason: `Could not find a YouTube channel for "${handle}". Check the handle.` };
   }
-  if (!channel.description.toLowerCase().includes(code.toLowerCase())) {
+  if (!codeInBio(channel.description, code)) {
     return {
       ok: false,
       reason: `The code ${code} was not found in the channel bio. Add it to your YouTube channel description, wait a minute, then try again.`,
