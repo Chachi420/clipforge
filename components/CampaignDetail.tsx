@@ -53,17 +53,20 @@ export default function CampaignDetail({
   openUpload,
   children,
 }: {
-  campaign: { id: string; name: string; phase: CampaignPhase; joined: boolean };
+  /** randomiser: clippers submit from their held reel (ReelPanel on the page), so there is no Upload clips. */
+  campaign: { id: string; name: string; phase: CampaignPhase; joined: boolean; randomiser?: boolean };
   /** Null when they joined, can't join now, or it couldn't be checked: Join then gives the answer. */
   eligibility: EligibilityCheck | null;
   /** Opened by Upload clips on the dashboard (?upload=1). */
   openUpload: boolean;
   children: ReactNode;
 }) {
-  const { id, name, phase, joined } = campaign;
+  const { id, name, phase, joined, randomiser = false } = campaign;
+  // A joined clipper on a randomiser campaign acts in the reel panel, not here.
+  const reelOnly = joined && randomiser;
   const open = phase === "active";
   const blocked = eligibility?.eligible === false;
-  const [showUpload, setShowUpload] = useState(openUpload && joined && open);
+  const [showUpload, setShowUpload] = useState(openUpload && joined && open && !reelOnly);
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const { state: copied, copy } = useCopy();
@@ -89,7 +92,7 @@ export default function CampaignDetail({
 
   // One per place it shows: in the header on computers, pinned to the bottom on phones.
   const mainButton = (className = "") =>
-    joined ? (
+    reelOnly ? null : joined ? (
       <Button className={`inline-flex items-center justify-center gap-2 ${className}`} onClick={() => setShowUpload(true)} disabled={!open}>
         <Upload size={15} aria-hidden /> Upload clips
       </Button>
@@ -156,7 +159,7 @@ export default function CampaignDetail({
         )}
         {children}
       </div>
-      {open && (
+      {open && !reelOnly && (
         <div className="sticky bottom-0 z-20 space-y-3 border-t border-line/10 bg-paper px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-8 lg:hidden">
           {joinFailed}
           {mainButton("w-full")}
