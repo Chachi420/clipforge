@@ -24,7 +24,7 @@ Root CLAUDE.md covers client selection, `attempt()`/`call()`, `tracked()`, and t
 
 **Review / status**: `clip-status.ts` (`APPROVED_STATUSES = ["tracking","flagged"]`, `requireFlagReason`, clipper-facing labels), `clip-approval.ts` (`approvalBlock`, `fillPageName`, `payoutBlock` — shared by panel, bulk, email link, Discord), `clips-overview.ts`.
 
-**Eligibility / visibility**: `campaign-eligibility.ts` (`checkEligibility`), `eligibility.ts` (join, invites, rate tiers; `joinCampaign` tracked as `"join"`; `joinCampaignInPlace` revalidates nothing), `campaign-visibility.ts` (036 follower gate: `isHiddenFrom`, `dropHidden`, `bestVerifiedFollowers`), `public-campaigns.ts`, `campaign-brief.ts` (`phaseOf`).
+**Eligibility / visibility**: `campaign-eligibility.ts` (`checkEligibility`), `eligibility.ts` (join, invites, rate tiers; `joinCampaign` tracked as `"join"`; `joinCampaignInPlace` revalidates nothing), `rate-tiers.ts` (`cleanRateTiers`: any finite multiplier > 0, no upper limit; every tier insert in `brand-actions.ts` goes through it, and the old tiers are deleted only after it passes), `campaign-visibility.ts` (036 follower gate: `isHiddenFrom`, `dropHidden`, `bestVerifiedFollowers`), `public-campaigns.ts`, `campaign-brief.ts` (`phaseOf`).
 
 **Money — earned, owed, paid** (all pure or `db`-injected, all tested):
 - `payout-math.ts`: `MIN_PAYOUT_USD = 10`, `PAYOUT_WITHIN_HOURS = 24`, `roundCents`, `payoutStep`.
@@ -35,7 +35,7 @@ Root CLAUDE.md covers client selection, `attempt()`/`call()`, `tracked()`, and t
 - `payout-methods.ts` (`loadPayoutTarget`, `cleanPayoutAddress`, `maskIdentifier`; DB also checks via `check_payout_address`, 039), `campaign-payout-methods.ts` (paypal, usdt_eth, usdc_eth, upi), `payout-history.ts`, `clipper-money.ts` (`getOwed` cached per request, service role, no user-id parameter).
 - Invariants: each post paid once (040 triggers `clips_refuse_paid_post` / `clips_remember_paid_post`); views past the cap earn nothing but lowering the cap never takes earned money back (044 trigger); approved statuses only; no platform fee; round with `roundCents` only at the edges the existing code does.
 
-**Budget / brand funds**: `brand-spend.ts` (`campaignSpend` = `campaign_committed` RPC: payouts + `campaign_unpaid`; `brandSpend`), `campaign-limits.ts` (`enforceLimits`, `endCampaign`: pause + `days_left = 0` + notify brand), `earned-totals.ts` (`refreshEarnedTotals` writes `campaign_unpaid`), `budget-progress.ts` (`campaigns_earned` RPC, 045, display only), `budget-display.ts` (046 ratio; `canSeeBudgetRatio` now returns true for everyone), `admin-ledger.ts` (`admin_campaign_stats` / `clip_latest_views` in `RPC_CHUNK = 500` chunks, brand balance = top-ups − spend, `MAX_TOPUP_USD`), `admin-campaign-stats.ts`, `campaign-overview.ts` + `campaign-overview-math.ts` (overlay numbers; service role, refuses brand accounts; top earner only after the campaign ends).
+**Budget / brand funds**: `brand-spend.ts` (`campaignSpend` = `campaign_committed` RPC: payouts + `campaign_unpaid`; `brandSpend`), `campaign-limits.ts` (`enforceLimits`, `endCampaign`: pause + `days_left = 0` + notify brand; `updateCampaignSettings` calls `enforceLimits` after a view cap, budget cap or tier change), `earned-totals.ts` (`refreshEarnedTotals` writes `campaign_unpaid`), `budget-progress.ts` (`campaigns_earned` RPC, 045, display only), `budget-display.ts` (046 ratio; `canSeeBudgetRatio` now returns true for everyone), `admin-ledger.ts` (`admin_campaign_stats` / `clip_latest_views` in `RPC_CHUNK = 500` chunks, brand balance = top-ups − spend, `MAX_TOPUP_USD`), `admin-campaign-stats.ts`, `campaign-overview.ts` + `campaign-overview-math.ts` (overlay numbers; service role, refuses brand accounts; top earner only after the campaign ends).
 
 **Views**: `view-scan.ts` `scanViews` (YouTube API + Apify; shared by cron and admin refresh), `admin-refresh-views.ts`.
 
@@ -57,6 +57,7 @@ Root CLAUDE.md covers client selection, `attempt()`/`call()`, `tracked()`, and t
 - Payout methods: `campaign-payout-methods.ts` `PAYOUT_METHODS` ⇄ `payout_method` enum + `check_payout_address` (039) ⇄ site-facts "payouts go by UPI, PayPal, or USDT/USDC on Ethereum only".
 - Clip approval: `clip-approval.ts` ⇄ `admin-actions.ts` ⇄ `app/api/admin/action/route.ts` ⇄ `discord/interactions.ts`.
 - Flow names: `flow-kind.ts` `Flow` ⇄ `FLOW_LABELS` in `app/admin/system/page.tsx`.
+- Rate tier rule: `rate-tiers.ts` `cleanRateTiers` ⇄ 049 CHECK `campaign_rate_tiers_sane`.
 - Social handle form: `handle.ts` `cleanHandle` ⇄ 048 `social_accounts_handle_form` (both give `@` + lowercase name). Lookups stay case-insensitive (`ilikeExact`).
 - Verification code format: `account-ownership.ts` `ISSUED_CODE` ⇄ `actions.ts` `CODE_ALPHABET` ⇄ 047 `social_accounts_new_code` + CHECK `social_accounts_code_format`. The regex is deliberately wider than the alphabet: 002's backfilled codes are hex and contain 0 and 1.
 
