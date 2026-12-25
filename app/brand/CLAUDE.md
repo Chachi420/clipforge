@@ -19,7 +19,7 @@
 | `/brand` | `getBrandKpis`, `getBrandCampaigns` (`lib/brand-db.ts`) | `BrandOnboardingModal` (`completeBrandOnboarding`) when `brand.onboardingCompleted` is false |
 | `/brand/campaigns` | `getBrandCampaigns(brandId)` | — |
 | `/brand/campaigns/new` | — | `components/brand/CampaignBriefForm.tsx` → `createCampaignBrief` |
-| `/brand/campaigns/[slug]` | `getBrandCampaign(brand.id, slug)` then `getViewsTimeseries(…, 30)`, `getCampaignClips(…, 50)`, `getCampaignClippers`, `getBounties` | `CampaignSettingsForm` (`updateCampaignSettings`, reads `getCampaignRateTiers`), `PauseResumeButton` (`pauseCampaign`/`resumeCampaign`), `BountyManager` (`createBounty`/`toggleBounty`/`deleteBounty`), `InviteManager` (`inviteClipper`/`revokeInvite`/`getCampaignInvites` from `lib/eligibility.ts`) |
+| `/brand/campaigns/[slug]` | `getBrandCampaign(brand.id, slug)` then `getViewsTimeseries(…, 30)`, `getCampaignClips(…, 50)`, `getCampaignClippers`, `getBounties` | `CampaignSettingsForm` (`updateCampaignSettings`, reads `getCampaignRateTiers`), `PauseResumeButton` (`pauseCampaign`/`resumeCampaign`), `BountyManager` (`createBounty`/`toggleBounty`/`deleteBounty`), `InviteManager` (`inviteClipper`/`revokeInvite`/`getCampaignInvites` from `lib/eligibility.ts`), `RandomiserPanel` (`getReelCounts`/`setRandomiser`/`uploadReels` from `lib/reel-actions.ts`) |
 | `/brand/billing` | `getBrandBalance`, `getBrandTopups` | `TopupRequestForm` → `requestTopup` (emails the admin; fails loudly if the email can't send) |
 | `/brand/settings` | brand from `requireBrand()` | `BrandSettingsForm` → `updateBrandProfile`, `deleteAccountAction` |
 | `/brand/support` | `getMyFeedback()` | `FeedbackPanel` |
@@ -40,6 +40,12 @@
 - Locked columns: migration 021 (fees, review fields, bounty rates on live campaigns), 041 (slug), 046 (`budget_display_ratio`). A brand-side update that touches one fails with a trigger error; `updateCampaignSettings` only sends the fields the form changed.
 - `updateCampaignSettings` retries without `resource_links` when the DB predates 026 and the list is empty. Pattern for optional columns: drop the field only when it carries nothing.
 - After a change to `max_paid_views_per_clip` (the per-post view cap), `updateCampaignSettings` runs `enforceLimits(adminDb(), [id])` (service role) so the owed total refreshes and an over-budget campaign ends right away instead of at the next cron. Failures there are logged, not thrown.
+
+## Randomiser tab (#175, #178)
+- `RandomiserPanel.tsx` is its own tab, not part of `CampaignSettingsForm`: the switch and the upload act at once, no Save button.
+- Switch: disabled until `getReelCounts` reports at least one reel (turning off is always allowed). Turning off asks `window.confirm` first because `setRandomiser(id, false)` releases every held reel.
+- CSV upload: read in the browser with `file.text()` (1 MB client limit), previewed with a quote-aware splitter that is display-only; the server (`uploadReels`) parses for real and returns `{ added, skipped, errors }`. Add-only, duplicates skipped, nothing deleted. Example CSV is a `data:` URL.
+- Shows reel total and held count only. Reel rankings are admin-only: never render them here.
 
 ## Revalidation
 Most brand writes call `revalidatePath("/brand", "layout")`; admin writes that affect brands do the same. New brand writes should follow that unless they only touch one page.

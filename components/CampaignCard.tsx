@@ -6,6 +6,7 @@ import { PLATFORM_LABELS, type Campaign } from "@/lib/types";
 import BudgetProgress from "./BudgetProgress";
 import CampaignCover from "./CampaignCover";
 import { PlatformChips, budgetText, coverChipCls, isEnded, rewardText, statusLabel } from "./campaign-meta";
+import { postPlatforms } from "@/lib/reel-types";
 
 /**
  * Poster-style campaign card. The whole card is one control: a button that
@@ -59,7 +60,7 @@ export default function CampaignCard({
 
       <div className="flex flex-1 flex-col gap-3 p-4 pt-2">
         <h3 className="line-clamp-2 text-base font-bold text-ink">{campaign.name}</h3>
-        <PlatformChips platforms={campaign.platforms} />
+        <PlatformChips platforms={postPlatforms(campaign)} />
 
         {!hideMoney && (
         <dl className="grid grid-cols-2 divide-x divide-line/10 rounded-card bg-ink/[0.04]">

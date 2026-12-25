@@ -57,6 +57,8 @@ export interface Campaign {
   minAvgViews?: number | null;
   /** Dashboard visibility: only clippers with this many verified followers see it (null = everyone). */
   visibilityMinFollowers?: number | null;
+  /** Randomiser campaign (050): clippers get one reel at a time and submit from it. */
+  randomiserEnabled?: boolean;
   /** content requirements */
   promoFormats?: string[];
   aspectRatios?: string[];

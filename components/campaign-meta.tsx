@@ -13,6 +13,7 @@ import {
 } from "@/lib/types";
 import { formatCompact, formatMoney } from "@/lib/format";
 import { formatPayoutMethods } from "@/lib/campaign-payout-methods";
+import { postPlatforms } from "@/lib/reel-types";
 
 /** The scan cron pauses a campaign when its days run out; 0 days = ended. */
 export function isEnded(c: Campaign): boolean {
@@ -69,7 +70,7 @@ export function PlatformChips({ platforms }: { platforms: Platform[] }) {
 /** Requirement lines for the overlay checklist, built from campaign fields. */
 export function requirementLines(c: Campaign): string[] {
   const lines = [
-    `Post on ${c.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}`,
+    `Post on ${postPlatforms(c).map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}`,
   ];
   lines.push(
     c.minViewsTotal > 0

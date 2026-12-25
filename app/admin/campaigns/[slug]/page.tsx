@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdminCampaignDetail } from "@/lib/admin-actions";
+import { call } from "@/lib/action-result";
+import { getReelCounts, getReelRanking } from "@/lib/reel-actions";
+import ReelRankingCard from "@/components/admin/ReelRankingCard";
 import CampaignBriefDisplay from "@/components/CampaignBriefDisplay";
 import CampaignCover from "@/components/CampaignCover";
 import { safeHref } from "@/lib/safe-url";
@@ -25,10 +28,22 @@ const TYPE_LABELS: Record<string, string> = {
   pot: "Prize pot",
 };
 
+const message = (e: unknown) => (e instanceof Error ? e.message : "Unknown error");
+
+/** Randomiser state for the Reels section. Every read fails soft (migration 050 may not be run yet). */
+async function loadReels(campaignId: string, enabled: boolean) {
+  const [counts, ranking] = await Promise.all([
+    call(getReelCounts(campaignId)).then((data) => ({ data, error: null }), (e) => ({ data: null, error: message(e) })),
+    call(getReelRanking(campaignId)).then((data) => ({ data, error: null }), (e) => ({ data: null, error: message(e) })),
+  ]);
+  return { enabled, counts, ranking, show: enabled || (counts.data?.total ?? 0) > 0 };
+}
+
 export default async function CampaignAdminDetailPage({ params }: { params: { slug: string } }) {
   const detail = await getAdminCampaignDetail(params.slug);
   if (!detail) notFound();
   const { campaign, bounties, brandName, stats, unpaidAsOf, brandBalance } = detail;
+  const reels = await loadReels(campaign.id, Boolean(campaign.randomiserEnabled));
   const coverLink = safeHref(campaign.coverUrl);
 
   return (
@@ -68,6 +83,18 @@ export default async function CampaignAdminDetailPage({ params }: { params: { sl
       />
 
       <BudgetRatioCard campaignId={campaign.id} budgetCap={campaign.budgetCap ?? null} ratio={campaign.budgetRatio ?? null} />
+
+      {reels.show && (
+        <ReelRankingCard
+          campaignId={campaign.id}
+          slug={campaign.slug}
+          enabled={reels.enabled}
+          counts={reels.counts.data}
+          countsError={reels.counts.error}
+          ranking={reels.ranking.data}
+          rankingError={reels.ranking.error}
+        />
+      )}
 
       {campaign.coverUrl && (
         // Brand-supplied image shown to every clipper: check it before approving.

@@ -7,6 +7,7 @@ import BudgetProgress from "@/components/BudgetProgress";
 import CampaignDetail from "@/components/CampaignDetail";
 import CampaignMoney from "@/components/CampaignMoney";
 import EarnedClipTable from "@/components/EarnedClipTable";
+import ReelPanel from "@/components/ReelPanel";
 import { Card, HeadLink } from "@/components/ui";
 import { getSessionUser } from "@/lib/auth";
 import { phaseOf } from "@/lib/campaign-brief";
@@ -48,14 +49,17 @@ export default async function CampaignRoute({
   ]);
   // Someone who never joined has no clips here, unless they were removed later.
   const hasHistory = joined || clips?.length !== 0 || payouts?.length !== 0;
+  // Randomiser campaigns (#175): submissions come only from the clipper's held reel.
+  const randomiser = Boolean(campaign.randomiserEnabled);
 
   return (
     <CampaignDetail
-      campaign={{ id: campaign.id, name: campaign.name, phase: phaseOf(campaign), joined }}
+      campaign={{ id: campaign.id, name: campaign.name, phase: phaseOf(campaign), joined, randomiser }}
       eligibility={eligibility}
       openUpload={searchParams.upload === "1"}
     >
       <CampaignFacts campaign={campaign} />
+      {joined && randomiser && phaseOf(campaign) === "active" && <ReelPanel campaignId={campaign.id} />}
       {campaign.budgetProgress && (
         <Card className="p-4 sm:px-6">
           <BudgetProgress campaign={campaign} />
@@ -98,7 +102,9 @@ function YourClips({ campaign, clips }: { campaign: Campaign; clips: Awaited<Ret
       </div>
       {first ? (
         <Card className="p-5 sm:p-6">
-          {phaseOf(campaign) === "active" ? (
+          {phaseOf(campaign) === "active" && campaign.randomiserEnabled ? (
+            <p className="text-sm text-ink-soft">Clips you post from your reels show up here.</p>
+          ) : phaseOf(campaign) === "active" ? (
             <>
               <p className="font-semibold text-ink">Your first clip, in three steps</p>
               {/* Most joiners never post (Analytics, Dec 2026): spell out the path. */}

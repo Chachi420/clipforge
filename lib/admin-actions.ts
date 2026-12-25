@@ -1458,6 +1458,7 @@ export async function getAdminCampaignDetail(slug: string): Promise<AdminCampaig
     eligibilityType: (r.eligibility_type as EligibilityType) ?? "open",
     minFollowers: r.min_followers ?? undefined,
     minAvgViews: r.min_avg_views ?? undefined,
+    randomiserEnabled: Boolean(r.randomiser_enabled),
     promoFormats: r.promo_formats ?? ["video"],
     aspectRatios: r.aspect_ratios ?? ["9:16"],
     minDurationSec: r.min_duration_sec ?? null,

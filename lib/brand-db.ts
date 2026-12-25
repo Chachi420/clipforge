@@ -148,6 +148,7 @@ function toBrandCampaign(row: any, agg?: CampaignAgg): BrandCampaign {
     minFollowers: row.min_followers ?? null,
     minAvgViews: row.min_avg_views ?? null,
     visibilityMinFollowers: row.visibility_min_followers ?? null,
+    randomiserEnabled: Boolean(row.randomiser_enabled),
     promoFormats: row.promo_formats ?? ["video"],
     aspectRatios: row.aspect_ratios ?? ["9:16"],
     minDurationSec: row.min_duration_sec ?? null,
