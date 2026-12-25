@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight, Check, Eye, Users, X } from "lucide-react";
 import { ProgressBar } from "./ui";
 import { PlatformChips, chipCls } from "./campaign-meta";
+import { postPlatforms } from "@/lib/reel-types";
 import { paidProgress, type CampaignOverview } from "@/lib/campaign-overview-math";
 import { joinCampaignInPlace } from "@/lib/eligibility";
 import { discordGo } from "@/lib/discord-invite";
@@ -53,7 +54,7 @@ export function PaidOut({ campaign, overview, ended }: { campaign: Campaign; ove
         <span className={chipCls}><Users size={12} aria-hidden /> {formatCompact(stats.clipCount)} clips</span>
         <span className={chipCls}><Eye size={12} aria-hidden /> {formatCompact(stats.totalViews)} views</span>
       </div>
-      <PlatformChips platforms={campaign.platforms} />
+      <PlatformChips platforms={postPlatforms(campaign)} />
     </section>
   );
 }

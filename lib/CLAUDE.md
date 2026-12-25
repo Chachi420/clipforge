@@ -54,7 +54,7 @@ Root CLAUDE.md covers client selection, `attempt()`/`call()`, `tracked()`, and t
 **SEO / content**: `blog-posts.tsx`, `blog/*`, `docs-articles.tsx`, `node-to-markdown.ts` (generates `/llms-full.txt` from the same JSX), `json-ld.ts` (escapes `<`), `showcase.ts`, `content.ts`, `content-options.ts`, `brand-logos.ts`, `resource-links.ts`, `safe-url.ts` (`safeHref`: block `javascript:`/`data:`; use for every user-supplied href), `tour-place.ts`, `format.ts`. Public copy in these files is scanned by `tests/site-facts.test.ts`.
 
 ## Places that must change together
-- Randomiser submit platforms: `reel-types.ts` `REEL_PLATFORMS` ⇄ `reel-submit.ts` `reelLinksProblem` / `REEL_LINKS_RULE` text (used by `uploadClips`).
+- Randomiser submit platforms: `reel-types.ts` `REEL_PLATFORMS` ⇄ `reel-submit.ts` `reelLinksProblem` / `REEL_LINKS_RULE` text (used by `uploadClips`); `postPlatforms` uses the same list to hide TikTok from a randomiser campaign's card chips, overlay and brief.
 - Live clip statuses in 050 `claim_reel` (`pending_review`, `tracking`, `flagged`) ⇄ `clip-status.ts` `APPROVED_STATUSES` + `pending_review`.
 - Approved-status definition: `clip-status.ts` `APPROVED_STATUSES` ⇄ SQL in 042 (`campaign_stats`, `admin_campaign_stats`) and 043.
 - Budget total: `brand-spend.ts` / `budget-progress.ts` ⇄ `campaign_committed` / `campaigns_earned` (033, 045).

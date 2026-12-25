@@ -24,3 +24,10 @@ export type ReelClipRankRow = {
 
 /** Platforms a randomiser submission may use (owner decision: no TikTok). */
 export const REEL_PLATFORMS = ["instagram", "youtube"] as const;
+
+/** Where a campaign's clips may be posted: a randomiser campaign drops every
+ *  platform outside REEL_PLATFORMS (so no TikTok), whatever the brand ticked. */
+export function postPlatforms<P extends string>(c: { platforms: P[]; randomiserEnabled?: boolean }): P[] {
+  if (!c.randomiserEnabled) return c.platforms;
+  return c.platforms.filter((p) => (REEL_PLATFORMS as readonly string[]).includes(p));
+}

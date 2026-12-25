@@ -23,3 +23,12 @@ describe("reelLinksProblem", () => {
     assert.equal(reelLinksProblem([null, "youtube"]), null);
   });
 });
+
+describe("postPlatforms", () => {
+  it("drops TikTok on a randomiser campaign and keeps it elsewhere", async () => {
+    const { postPlatforms } = await import("../lib/reel-types.ts");
+    const platforms = ["tiktok", "instagram", "youtube"];
+    assert.deepEqual(postPlatforms({ platforms, randomiserEnabled: true }), ["instagram", "youtube"]);
+    assert.deepEqual(postPlatforms({ platforms }), platforms);
+  });
+});

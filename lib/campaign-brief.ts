@@ -1,6 +1,7 @@
 /** What a campaign asks for, as the plain lines its page shows. Pure. */
 import { formatPayoutMethods } from "./campaign-payout-methods.ts";
 import { reviewReason } from "./clip-status.ts";
+import { postPlatforms } from "./reel-types.ts";
 import { PROMO_FORMATS } from "./content-options.ts";
 import { formatTight } from "./format.ts";
 import { formatViewCap } from "./view-cap.ts";
@@ -50,7 +51,7 @@ export function briefRows(c: Campaign): BriefRow[] {
   const shapes = (c.aspectRatios ?? []).map((r) => SHAPES[r] ?? r);
   const clips = c.minClipsExpected ?? 1;
   const rows: BriefRow[] = [
-    { label: "Post on", value: c.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ") },
+    { label: "Post on", value: postPlatforms(c).map((p) => PLATFORM_LABELS[p] ?? p).join(", ") },
     { label: "Hashtags", value: withMark("#", c.requiredHashtags), copy: "Copy hashtags" },
     { label: "Tag", value: withMark("@", c.requiredTags), copy: "Copy tags" },
     { label: "Format", value: [...formats, ...shapes].join(", ") },
