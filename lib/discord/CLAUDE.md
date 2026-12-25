@@ -19,9 +19,15 @@ All of this runs inside the Vercel app. The always-on listener is separate (`bot
 - Admin tools are not hidden by Discord permissions; they are protected only by `requireAdmin()` inside each admin action running as the linked user.
 
 ## Commands and component ids
-- Slash commands (`commands.json`): `link`, `campaigns`, `join`, `submit`, `clips`, `earnings`, `accounts` (`list`/`connect`), `payout-method` (`list`/`add`), `notifications`, `profile`, `leaderboard`, `admin` (`overview`/`clips`/`verifications`/`campaigns`/`payouts`/`brand-requests`), `brand` (`stats`/`campaigns`). Router: `runCommand` switch.
+- Slash commands (`commands.json`): `link`, `campaigns`, `join`, `reel`, `submit`, `clips`, `earnings`, `accounts` (`list`/`connect`), `payout-method` (`list`/`add`), `notifications`, `profile`, `leaderboard`, `admin` (`overview`/`clips`/`verifications`/`campaigns`/`payouts`/`brand-requests`), `brand` (`stats`/`campaigns`). Router: `runCommand` switch.
 - Component `custom_id`s are `:`-joined; first part routes in `runComponent`: `join:<campaignId>`, `joinsel`, `verify:<accountId>`, `payreq:<methodId>`, `pay:default`, `pay:remove`, `brand:…`, `adm:<kind>:<verb>:<id>`, `admm:…` (modal submits). A new button must use a prefix `runComponent` routes and, if it edits its own message, be added to the `updatesMessage` prefixes.
 - Registering: `scripts/discord-setup.mjs` (reads `.env.local`; creates roles/channels if missing, registers `commands.json`, `--replace-commands` to overwrite another bot's). Changing `commands.json` does nothing until that script runs against the real guild. `tests/discord-setup.test.ts` runs it against `tests/helpers/fake-discord.mjs`.
+
+## Randomiser campaigns (#175, #180)
+- `/reel <campaign>` (`cmdReel`): shows the held reel (`getMyReel`) or claims one (`getReel`), the same `lib/reel-actions.ts` code as the website, inside `runAsUser`. No reel → `why` message (`posted_all` / `all_taken`). Ephemeral embed with Open reel (Drive) + Open campaign buttons. Autocomplete for `reel` lists only joined campaigns with `randomiser_enabled`.
+- `/submit` resolves the campaign first (`resolveCampaignId` returns `id, name, slug, randomiser_enabled`); on a randomiser campaign it skips the picked-platform check so one command carries a reel's Instagram + YouTube links. `uploadClips` enforces max 1 + 1 and the held reel (`GET_REEL_FIRST` now also points to `/reel`).
+- `/campaigns` and `announceCampaign` list platforms through `postPlatforms` (no TikTok on randomiser campaigns); `/campaigns` marks them `🎲 reels`.
+- `/reel` exists in `commands.json` only after `scripts/discord-setup.mjs` runs against the real guild.
 
 ## Link and roles (`link.ts`)
 - `syncDiscordIdentity(user, { providerToken, signedInBefore }, intent)` is called from `app/auth/callback/route.ts`. It never throws (returns a user-facing message or null). A Discord identity is attached only when this trip's provider token resolves to the same Discord id (`getTokenUserId`) **and** the browser was already that user or the Discord verified email equals the account email. Returns `DISCORD_TAKEN` if another profile holds the id. Clippers are auto-added to the guild with the clipper role (`addGuildMember`); brands are not.
@@ -39,7 +45,7 @@ All of this runs inside the Vercel app. The always-on listener is separate (`bot
 - `ui.ts`: embed/button builders, `EPHEMERAL = 64`, `money`, `num`, `site(path)` (absolute URL from `siteUrl()`).
 
 ## Tests
-`tests/discord.test.ts`, `discord-flows.test.ts` (real handlers with `tests/helpers/discord-stubs.ts`, which stubs `../actor`, `./link`, `./rest`, `../supabase/service`, `../db`, `../actions`, `../admin-actions`, `../payout-actions`, `../payout-owed`, `@vercel/functions` via `globalThis.__stubs`), `discord-link-proof.test.ts`, `discord-listener.test.ts`, `discord-payout-hint.test.ts`, `discord-setup.test.ts`, `discord-go.test.ts`, `connect-gate.test.ts`. When `interactions.ts` gains an import of a module that touches Supabase/Next, add it to the `STUBBED` map in `discord-stubs.ts` or the flow tests will try to load it for real.
+`tests/discord.test.ts`, `discord-flows.test.ts` (real handlers with `tests/helpers/discord-stubs.ts`, which stubs `../actor`, `./link`, `./rest`, `../supabase/service`, `../db`, `../actions` (`connectSocialAccount`, `uploadClips`), `../reel-actions`, `../admin-actions`, `../payout-actions`, `../payout-owed`, `@vercel/functions` via `globalThis.__stubs`), `discord-link-proof.test.ts`, `discord-listener.test.ts`, `discord-payout-hint.test.ts`, `discord-setup.test.ts`, `discord-go.test.ts`, `connect-gate.test.ts`. When `interactions.ts` gains an import of a module that touches Supabase/Next, add it to the `STUBBED` map in `discord-stubs.ts` or the flow tests will try to load it for real.
 
 ## Gotchas
 - Discord allows 3 s for the first answer; anything slower must be in `work`. Deferred work can run up to the route's `maxDuration = 300`, while the minted JWT lives 300 s from `runAsUser` start.

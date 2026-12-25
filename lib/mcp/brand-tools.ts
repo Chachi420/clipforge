@@ -4,6 +4,8 @@
 // authenticateApiKey resolved from brands.owner_id = key owner. Clipper data
 // is limited to display names, handles and performance, never emails or
 // payout details (same rule as the brand dashboard).
+import { postPlatforms } from "../reel-types";
+import { countReels } from "../reel-reads";
 import { APPROVED_STATUSES } from "../clip-status";
 import {
   CLIP_STATUSES, PLATFORMS, ToolInputError, check, dateArg, enumArg, latest, limitArg, num,
@@ -59,7 +61,8 @@ async function aggregates(ctx: ToolContext, campaigns: any[]) {
 function campaignOut(r: any, a?: { views: number; clips: number; clippers: number; spend: number; pendingReview: number }) {
   return {
     id: r.id, slug: r.slug, name: r.name, status: r.status, type: r.type, category: r.category,
-    platforms: r.platforms, ratePer100kViews: num(r.rate_per_100k), budgetCap: r.budget_cap ?? null,
+    platforms: postPlatforms({ platforms: r.platforms ?? [], randomiserEnabled: r.randomiser_enabled }), randomiser: Boolean(r.randomiser_enabled),
+    ratePer100kViews: num(r.rate_per_100k), budgetCap: r.budget_cap ?? null,
     daysLeft: r.days_left, startDate: r.start_date,
     views: a?.views ?? 0, clips: a?.clips ?? 0, clippers: a?.clippers ?? 0,
     clipsAwaitingReview: a?.pendingReview ?? 0, spend: a?.spend ?? 0,
@@ -142,13 +145,15 @@ export const BRAND_TOOLS: ToolDef[] = [
     },
     async run(args, ctx) {
       const c = await ownCampaign(ctx, args.campaign_slug);
-      const [aggs, { data: bounties, error }] = await Promise.all([
+      const [aggs, { data: bounties, error }, reels] = await Promise.all([
         aggregates(ctx, [c]),
         ctx.db.from("bounties").select("name, rate_per_100k, requirements, is_active, budget_cap").eq("campaign_id", c.id),
+        countReels(ctx.db, c.id),
       ]);
       check(error, "bounties");
       return {
         ...campaignOut(c, aggs.get(c.id)),
+        reels: { uploaded: reels.total, heldByClippersNow: reels.held },
         rules: c.rules,
         eligibility: c.eligibility_type ?? "open",
         minViewsPerPost: c.min_views_per_post,
