@@ -6,6 +6,10 @@
 /** A reel handed to a clipper: a Drive link to a finished video. */
 export type HeldReel = { reelId: string; driveUrl: string; title: string | null };
 
+/** What Get a reel returns: a reel, or why there is none (posted every reel,
+ *  or every reel they haven't posted is held by someone else right now). */
+export type ReelClaim = { reel: HeldReel } | { reel: null; why: "posted_all" | "all_taken" };
+
 /** Result of a brand's CSV upload. */
 export type ReelUploadResult = { added: number; skipped: number; errors: string[] };
 

@@ -16,7 +16,7 @@ import { latestViewsByClip } from "./admin-ledger";
 import { readAllById } from "./payout-views";
 import { parseReelCsv, MAX_REEL_CSV_CHARS } from "./reel-csv";
 import { rankReels, type RankClip, type RankReel } from "./reel-ranking";
-import type { HeldReel, ReelUploadResult, ReelRankRow, ReelClipRankRow } from "./reel-types";
+import type { HeldReel, ReelClaim, ReelUploadResult, ReelRankRow, ReelClipRankRow } from "./reel-types";
 
 type Campaign = { id: string; status: string; randomiser_enabled: boolean; brands: { owner_id: string } | null };
 
@@ -91,14 +91,36 @@ async function getMyReel__impl(campaignId: string): Promise<HeldReel | null> {
   return data && reel ? toHeld({ reel_id: (data as any).reel_id, drive_url: reel.drive_url, title: reel.title }) : null;
 }
 
-async function getReel__impl(campaignId: string): Promise<HeldReel | null> {
+async function getReel__impl(campaignId: string): Promise<ReelClaim> {
   const { svc, userId, campaign } = await clipperContext(campaignId);
-  const { data, error } = await svc.rpc("claim_reel", { p_campaign: campaign.id, p_user: userId });
-  if (error) {
-    console.error("[reels] claim_reel failed:", campaign.id, error.message);
+  // Two tries: claim_reel returns nothing when another clipper took the
+  // chosen reel a moment earlier, and a second try picks the next free one.
+  for (let attemptNo = 0; attemptNo < 2; attemptNo++) {
+    const { data, error } = await svc.rpc("claim_reel", { p_campaign: campaign.id, p_user: userId });
+    if (error) {
+      console.error("[reels] claim_reel failed:", campaign.id, error.message);
+      throw new Error("We couldn't get you a reel. Please try again.");
+    }
+    const reel = toHeld((data as any[] | null)?.[0]);
+    if (reel) return { reel };
+  }
+  // None: either they have a live clip from every reel, or the rest are held.
+  const [{ count, error: countError }, { data: posted, error: postedError }] = await Promise.all([
+    svc.from("campaign_reels").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id),
+    svc
+      .from("clips")
+      .select("reel_id")
+      .eq("campaign_id", campaign.id)
+      .eq("user_id", userId)
+      .not("reel_id", "is", null)
+      .in("tracking_status", ["pending_review", ...APPROVED_STATUSES]),
+  ]);
+  if (countError || postedError) {
+    console.error("[reels] no-reel reason failed:", campaign.id, (countError ?? postedError)?.message);
     throw new Error("We couldn't get you a reel. Please try again.");
   }
-  return toHeld((data as any[] | null)?.[0]);
+  const postedReels = new Set(((posted ?? []) as any[]).map((c) => c.reel_id)).size;
+  return { reel: null, why: postedReels >= (count ?? 0) ? "posted_all" : "all_taken" };
 }
 
 async function uploadReels__impl(campaignId: string, csvText: string): Promise<ReelUploadResult> {

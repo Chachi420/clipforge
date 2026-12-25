@@ -301,6 +301,23 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     posted_at: p.postedAt?.toISOString() ?? null,
     ...(reelId ? { reel_id: reelId } : {}),
   }));
+  // Randomiser: release the hold in the same statement that proves we still
+  // have it, so two submits at once (double tap, website + Discord) can't both
+  // tie links to one reel. The loser gets GET_REEL_FIRST.
+  if (reelId) {
+    const { data: released, error: releaseError } = await svc
+      .from("reel_holds")
+      .delete()
+      .eq("campaign_id", (campaign as any).id)
+      .eq("user_id", userId)
+      .eq("reel_id", reelId)
+      .select("reel_id");
+    if (releaseError) {
+      console.error("[upload] reel hold release failed:", (campaign as any).id, userId, releaseError.message);
+      throw new Error("We couldn't check your reel. Please try again.");
+    }
+    if (!released?.length) throw new Error(GET_REEL_FIRST);
+  }
   // posted_at and submitted_at are server-verified, so only the service role
   // may write them (the clips insert policy rejects them from a user session).
   // Every check above has already run in this action.
@@ -308,22 +325,20 @@ async function uploadClips__impl(campaignId: string, urls: string[]) {
     .from("clips")
     .insert(rows)
     .select("id, post_url, platform, account_handle, media_verified");
+  if (error && reelId) {
+    // Nothing was saved: give the clipper their reel back. If someone else
+    // claimed it in the meantime this conflicts and they press Get a reel.
+    const { error: restoreError } = await svc
+      .from("reel_holds")
+      .insert({ campaign_id: (campaign as any).id, user_id: userId, reel_id: reelId });
+    if (restoreError) console.error("[upload] reel hold restore failed:", (campaign as any).id, userId, restoreError.message);
+  }
   // 23505 = the one-clip-per-post index (migration 031). The insert is one
   // statement, so none of this batch was saved.
   if (error?.code === "23505") {
     throw new Error(ALREADY_SUBMITTED);
   }
   if (error) throw new Error(error.message);
-  if (reelId) {
-    // The reel is now Used (derived from the live clip); free the clipper to get the next one.
-    const { error: releaseError } = await svc
-      .from("reel_holds")
-      .delete()
-      .eq("campaign_id", (campaign as any).id)
-      .eq("user_id", userId)
-      .eq("reel_id", reelId);
-    if (releaseError) console.error("[upload] reel hold release failed:", (campaign as any).id, userId, releaseError.message);
-  }
   revalidatePath("/dashboard", "layout");
   const held = prepared.filter((p) => p.status === "pending_review").length;
 

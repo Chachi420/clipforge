@@ -18,8 +18,11 @@ type View =
   | { kind: "idle" } // holds nothing: Get a reel
   | { kind: "holding"; reel: HeldReel }
   | { kind: "done"; heldForReview: number } // just submitted: Get next reel
-  | { kind: "none" } // getReel found nothing free for them
+  | { kind: "none"; why: "posted_all" | "all_taken" } // getReel found nothing for them
   | { kind: "failed"; message: string }; // couldn't load the held reel
+
+/** A thrown error's message, or the fallback for anything else. */
+const messageOf = (e: unknown, fallback: string) => (e instanceof Error && e.message) || fallback;
 
 const ERROR_CLS = "rounded-card border border-status-error/25 bg-status-error/10 px-3 py-2 text-sm text-status-error";
 
@@ -49,8 +52,8 @@ export default function ReelPanel({ campaignId }: { campaignId: string }) {
     try {
       const reel = await call(getMyReel(campaignId));
       setView(reel ? { kind: "holding", reel } : { kind: "idle" });
-    } catch (e: any) {
-      setView({ kind: "failed", message: e.message ?? "We couldn’t load your reel." });
+    } catch (e) {
+      setView({ kind: "failed", message: messageOf(e, "We couldn’t load your reel.") });
     }
   }
 
@@ -63,12 +66,12 @@ export default function ReelPanel({ campaignId }: { campaignId: string }) {
     setBusy(true);
     setError(null);
     try {
-      const reel = await call(getReel(campaignId));
+      const result = await call(getReel(campaignId));
       setInstagram("");
       setYoutube("");
-      setView(reel ? { kind: "holding", reel } : { kind: "none" });
-    } catch (e: any) {
-      setError(e.message ?? "Couldn’t get a reel. Please try again.");
+      setView(result.reel ? { kind: "holding", reel: result.reel } : { kind: "none", why: result.why });
+    } catch (e) {
+      setError(messageOf(e, "Couldn’t get a reel. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -86,8 +89,8 @@ export default function ReelPanel({ campaignId }: { campaignId: string }) {
       const { heldForReview } = await call(uploadClips(campaignId, [ig, yt].filter(Boolean)));
       setView({ kind: "done", heldForReview });
       router.refresh(); // Your clips below picks up the new rows.
-    } catch (err: any) {
-      setError(err.message ?? "Couldn’t submit. Please try again.");
+    } catch (err) {
+      setError(messageOf(err, "Couldn’t submit. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -141,10 +144,22 @@ export default function ReelPanel({ campaignId }: { campaignId: string }) {
 
           {view.kind === "none" && (
             <>
-              <p className="mt-3 font-semibold text-ink">You’ve posted every reel for now</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                There’s no new reel for you right now. The brand adds more over time, so check back later.
-              </p>
+              {view.why === "posted_all" ? (
+                <>
+                  <p className="mt-3 font-semibold text-ink">You’ve posted every reel for now</p>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                    There’s no new reel for you right now. The brand adds more over time, so check back later.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="mt-3 font-semibold text-ink">All reels are taken right now</p>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                    Other clippers are working on every reel you haven’t posted. One frees up as soon as someone
+                    submits, so check again in a little while.
+                  </p>
+                </>
+              )}
               <Button variant="outline" className="mt-4" onClick={claim} disabled={busy}>
                 {busy ? "Checking…" : "Check again"}
               </Button>
