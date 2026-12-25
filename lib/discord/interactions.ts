@@ -41,6 +41,7 @@ import { detectPlatform } from "../clip-platform";
 import { dropHidden } from "../campaign-visibility";
 import { forViewer } from "../budget-display";
 import { reviewPromise, reviewReason } from "../clip-status";
+import { postPlatforms } from "../reel-types";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -124,6 +125,7 @@ async function markInGuild(discordId: string, guildId?: string) {
 }
 
 const actions = () => import("../actions");
+const reels = () => import("../reel-actions");
 const admin = () => import("../admin-actions");
 const brandActs = () => import("../brand-actions");
 const db = () => import("../db");
@@ -237,6 +239,8 @@ async function runCommand(i: Interaction, du: DiscordUser) {
       return cmdCampaigns(du);
     case "join":
       return asLinked(du, (uid) => doJoin(uid, String(values.campaign ?? "")));
+    case "reel":
+      return asLinked(du, () => cmdReel(String(values.campaign ?? "")));
     case "submit":
       return asLinked(du, (uid) =>
         cmdSubmit(uid, String(values.campaign ?? ""), values.platform ? String(values.platform) : null, String(values.links ?? ""))
@@ -293,7 +297,7 @@ async function cmdCampaigns(du: DiscordUser) {
     (c) =>
       `${c.isJoined ? "✅" : "•"} **[${cut(c.name, 60)}](${site(`/dashboard/campaigns/${c.slug}`)})** — ${money(
         c.ratePer100k
-      )}/100k · ${c.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}`
+      )}/100k · ${postPlatforms(c).map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}${c.randomiserEnabled ? " · 🎲 reels" : ""}`
   );
   const joinable = top.filter((c) => !c.isJoined);
   return {
@@ -333,17 +337,20 @@ async function loadPublicCampaigns(userId: string | null) {
   return userId ? dropHidden(svc, userId, campaigns) : campaigns;
 }
 
-async function resolveCampaignId(input: string): Promise<{ id: string; name: string } | null> {
+type ResolvedCampaign = { id: string; name: string; slug: string; randomiser_enabled: boolean };
+const CAMPAIGN_REF = "id, name, slug, randomiser_enabled";
+
+async function resolveCampaignId(input: string): Promise<ResolvedCampaign | null> {
   const svc = createServiceClient();
   if (!svc || !input) return null;
   const q = input.trim();
   if (/^[0-9a-f-]{36}$/i.test(q)) {
-    const { data } = await svc.from("campaigns").select("id, name").eq("id", q).neq("status", "pending").maybeSingle();
+    const { data } = await svc.from("campaigns").select(CAMPAIGN_REF).eq("id", q).neq("status", "pending").maybeSingle();
     return (data as any) ?? null;
   }
   const { data } = await svc
     .from("campaigns")
-    .select("id, name")
+    .select(CAMPAIGN_REF)
     .neq("status", "pending")
     .or(`slug.eq.${q.replace(/[,()]/g, "")},name.ilike.${q.replace(/[,()%*]/g, "")}`)
     .limit(1);
@@ -364,7 +371,11 @@ async function doJoin(_uid: string, campaign: string) {
 async function cmdSubmit(_uid: string, campaign: string, platform: string | null, links: string) {
   const urls = links.split(/[\s,]+/).map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u));
   if (urls.length === 0) return note("Paste at least one full post link (https://…), separated by commas.");
-  if (platform) {
+  const c = await resolveCampaignId(campaign);
+  if (!c) return note("Campaign not found. Use `/campaigns` to see the ones you've joined.");
+  // A randomiser reel goes up as one Instagram and/or one YouTube link in one
+  // submit, so the picked platform doesn't limit it; uploadClips checks the links.
+  if (platform && !c.randomiser_enabled) {
     // The website reads each link's platform itself; this catches a clipper
     // pasting the wrong account's links before anything is checked or paid for.
     const label = PLATFORM_LABELS[platform as Platform] ?? platform;
@@ -373,17 +384,55 @@ async function cmdSubmit(_uid: string, campaign: string, platform: string | null
       return note(`You picked **${label}**, but ${others.length === 1 ? "this link isn't" : "these links aren't"} ${label}:\n${others.map((u) => `• ${cut(u, 100)}`).join("\n")}\nSubmit each platform's links separately.`);
     }
   }
-  const c = await resolveCampaignId(campaign);
-  if (!c) return note("Campaign not found. Use `/campaigns` to see the ones you've joined.");
   const { uploadClips } = await actions();
   const res = await call(uploadClips(c.id, urls));
   return note(
     `✅ ${res.inserted} clip${res.inserted === 1 ? "" : "s"} submitted to **${c.name}**.` +
+      (c.randomiser_enabled ? " Your reel is done; use `/reel` for the next one." : "") +
       (res.heldForReview > 0
         ? ` ${reviewPromise(res.heldForReview)} You'll get a DM when it's done.`
         : ""),
     [row(linkButton("My clips", site("/dashboard/clips")))]
   );
+}
+
+/** Randomiser campaigns: show the held reel, or claim one (same actions as the website). */
+async function cmdReel(campaign: string) {
+  const c = await resolveCampaignId(campaign);
+  if (!c) return note("Campaign not found. Use `/campaigns` to see the ones you've joined.");
+  const page = site(`/dashboard/campaigns/${c.slug}`);
+  if (!c.randomiser_enabled) {
+    return note(`**${c.name}** doesn't hand out reels. Post your own clips and \`/submit\` them.`, [row(linkButton("Open campaign", page))]);
+  }
+  const { getMyReel, getReel } = await reels();
+  let reel = await call(getMyReel(c.id));
+  if (!reel) {
+    const claim = await call(getReel(c.id));
+    if (!claim.reel) {
+      return note(
+        claim.why === "posted_all"
+          ? `You've posted every reel in **${c.name}** for now. The brand adds more over time, so check back later.`
+          : `All reels in **${c.name}** are taken right now. One frees up as soon as someone submits, so try \`/reel\` again in a little while.`,
+        [row(linkButton("Open campaign", page))]
+      );
+    }
+    reel = claim.reel;
+  }
+  const drive = /^https:\/\//i.test(reel.driveUrl) ? reel.driveUrl : null;
+  return {
+    embeds: [
+      embed({
+        title: cut(reel.title || "Your reel", 200),
+        description:
+          `Your reel for **${cut(c.name, 80)}**. It stays yours until you submit it.\n\n` +
+          "1. Download the video from the Drive link.\n" +
+          "2. Post it on your Instagram and/or YouTube.\n" +
+          "3. `/submit` the post links in **one** command (one Instagram and one YouTube link at most).",
+      }),
+    ],
+    components: [row(...(drive ? [linkButton("Open reel", drive)] : []), linkButton("Open campaign", page))],
+    flags: EPHEMERAL,
+  };
 }
 
 async function campaignNames(ids: string[]): Promise<Map<string, string>> {
@@ -985,7 +1034,9 @@ async function autocomplete(i: Interaction, du: DiscordUser) {
   } catch {
     return []; // Autocomplete has nowhere to show an error.
   }
-  if (i.data?.name === "submit") {
+  const command = i.data?.name;
+  if (command === "reel") query = query.eq("randomiser_enabled", true);
+  if (command === "submit" || command === "reel") {
     // Only campaigns the clipper has joined.
     if (!userId) return [];
     const { data: m } = await svc.from("campaign_members").select("campaign_id").eq("user_id", userId);

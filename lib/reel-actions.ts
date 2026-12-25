@@ -12,10 +12,8 @@ import { getSessionUser } from "./auth";
 import { isAdminUser } from "./admin";
 import { createServiceClient } from "./supabase/service";
 import { APPROVED_STATUSES } from "./clip-status";
-import { latestViewsByClip } from "./admin-ledger";
-import { readAllById } from "./payout-views";
 import { parseReelCsv, MAX_REEL_CSV_CHARS } from "./reel-csv";
-import { rankReels, type RankClip, type RankReel } from "./reel-ranking";
+import { countReels, loadHeldReel, loadReelRanking } from "./reel-reads";
 import type { HeldReel, ReelClaim, ReelUploadResult, ReelRankRow, ReelClipRankRow } from "./reel-types";
 
 type Campaign = { id: string; status: string; randomiser_enabled: boolean; brands: { owner_id: string } | null };
@@ -80,15 +78,7 @@ function toHeld(row: { reel_id: string; drive_url: string; title: string | null 
 
 async function getMyReel__impl(campaignId: string): Promise<HeldReel | null> {
   const { svc, userId, campaign } = await clipperContext(campaignId);
-  const { data, error } = await svc
-    .from("reel_holds")
-    .select("reel_id, campaign_reels(drive_url, title)")
-    .eq("campaign_id", campaign.id)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error) throw new Error("We couldn't load your reel. Please try again.");
-  const reel = (data as any)?.campaign_reels;
-  return data && reel ? toHeld({ reel_id: (data as any).reel_id, drive_url: reel.drive_url, title: reel.title }) : null;
+  return loadHeldReel(svc, campaign.id, userId);
 }
 
 async function getReel__impl(campaignId: string): Promise<ReelClaim> {
@@ -162,49 +152,13 @@ async function setRandomiser__impl(campaignId: string, on: boolean): Promise<voi
 
 async function getReelCounts__impl(campaignId: string): Promise<{ total: number; held: number }> {
   const { svc, campaign } = await managerContext(campaignId, true);
-  const [reels, holds] = await Promise.all([
-    svc.from("campaign_reels").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id),
-    svc.from("reel_holds").select("reel_id", { count: "exact", head: true }).eq("campaign_id", campaign.id),
-  ]);
-  if (reels.error || holds.error) throw new Error("We couldn't count the reels. Please try again.");
-  return { total: reels.count ?? 0, held: holds.count ?? 0 };
+  return countReels(svc, campaign.id);
 }
 
 async function getReelRanking__impl(campaignId: string): Promise<{ reels: ReelRankRow[]; clips: ReelClipRankRow[] }> {
   const user = await signedIn();
   if (!isAdminUser(user)) throw new Error("Not authorized");
-  const svc = service();
-  const page = async <T>(q: any, afterId: string | null, limit: number): Promise<T[]> => {
-    const { data, error } = await (afterId ? q.gt("id", afterId) : q).order("id").limit(limit);
-    if (error) throw new Error(`Reel ranking read failed: ${error.message}`);
-    return data ?? [];
-  };
-  const [reels, rawClips] = await Promise.all([
-    readAllById<RankReel>((after, limit) =>
-      page(svc.from("campaign_reels").select("id, drive_url, title").eq("campaign_id", campaignId), after, limit)
-    ),
-    readAllById<any>((after, limit) =>
-      page(
-        svc
-          .from("clips")
-          .select("id, reel_id, post_url, platform, profiles!clips_user_id_fkey(display_name)")
-          .eq("campaign_id", campaignId)
-          .not("reel_id", "is", null)
-          .in("tracking_status", [...APPROVED_STATUSES]),
-        after,
-        limit
-      )
-    ),
-  ]);
-  const clips: RankClip[] = rawClips.map((c) => ({
-    id: c.id,
-    reel_id: c.reel_id,
-    post_url: c.post_url,
-    platform: c.platform,
-    clipper: c.profiles?.display_name || "Unknown clipper",
-  }));
-  const views = await latestViewsByClip(svc, clips.map((c) => c.id));
-  return rankReels(reels, clips, views);
+  return loadReelRanking(service(), campaignId);
 }
 
 /** The reel this clipper holds on this campaign, without claiming one. */

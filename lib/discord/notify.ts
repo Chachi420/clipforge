@@ -7,6 +7,7 @@
  *   #admin-review channel with Approve / Reject buttons.
  * - announceCampaign / announceClipApproved: public channel posts.
  */
+import { postPlatforms } from "../reel-types";
 import { waitUntil } from "@vercel/functions";
 import { createServiceClient } from "../supabase/service";
 import type { ClipNotifyItem } from "../admin-email";
@@ -201,7 +202,7 @@ export function announceCampaign(campaignId: string) {
       if (!svc) return;
       const { data: c } = await svc
         .from("campaigns")
-        .select("id, slug, name, category, rate_per_100k, platforms, status, budget_cap, eligibility_type, icon_url")
+        .select("id, slug, name, category, rate_per_100k, platforms, status, budget_cap, eligibility_type, icon_url, randomiser_enabled")
         .eq("id", campaignId)
         .maybeSingle();
       if (!c || (c as any).status !== "active") return;
@@ -215,7 +216,7 @@ export function announceCampaign(campaignId: string) {
             thumbnail: cc.icon_url || undefined,
             fields: [
               { name: "Pays", value: `${money(cc.rate_per_100k)} per 100k views`, inline: true },
-              { name: "Platforms", value: (cc.platforms ?? []).join(", ") || "—", inline: true },
+              { name: "Platforms", value: postPlatforms({ platforms: cc.platforms ?? [], randomiserEnabled: cc.randomiser_enabled }).join(", ") || "—", inline: true },
               { name: "Category", value: cc.category || "—", inline: true },
               ...(cc.budget_cap ? [{ name: "Budget", value: money(cc.budget_cap), inline: true }] : []),
             ],

@@ -14,7 +14,7 @@ Root CLAUDE.md has the commands (`npm test`, single file, `--test-name-pattern`)
 Other special harnesses: `middleware-auth.test.ts` runs the real `middleware.ts` against a local fake Supabase Auth signing ES256 tokens (maps `next/server` → `next/server.js`); `discord-setup.test.ts` runs `scripts/discord-setup.mjs` with `--import helpers/fake-discord.mjs` (fake `fetch` for the Discord API, `FAKE_SERVER` env seeds existing channels/commands); `discord-listener.test.ts` imports `bot-listener/nudge.mjs` directly.
 
 ## helpers/
-- `discord-stubs.ts`: import it **before** anything from `lib/discord`. Stubs `../actor`, `./link`, `./rest`, `../supabase/service`, `../db`, `../actions`, `../admin-actions`, `../payout-actions`, `../payout-owed`, `@vercel/functions`. A new import in `lib/discord/interactions.ts` that touches Supabase/Next must be added here.
+- `discord-stubs.ts`: import it **before** anything from `lib/discord`. Stubs `../actor`, `./link`, `./rest`, `../supabase/service`, `../db`, `../actions`, `../reel-actions`, `../admin-actions`, `../payout-actions`, `../payout-owed`, `@vercel/functions`. A new import in `lib/discord/interactions.ts` that touches Supabase/Next must be added here.
 - `fake-discord.mjs`: preload for the setup script; prints `REQ METHOD path` per request and throws on unknown routes.
 
 ## Testing a server action's logic

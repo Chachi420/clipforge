@@ -5,6 +5,8 @@
 // confirmed, Google sign-in). These tools read platform-wide but never write.
 // Payout addresses and payment identifiers are masked even here, so a leaked
 // key can't be used to harvest them.
+import { postPlatforms } from "../reel-types";
+import { loadReelRanking } from "../reel-reads";
 import {
   CLIP_STATUSES, PLATFORMS, ToolInputError, check, dateArg, enumArg, latest, limitArg, num,
   type ToolDef,
@@ -234,7 +236,8 @@ export const ADMIN_TOOLS: ToolDef[] = [
       check(error, "campaigns");
       const campaigns = (data ?? []).map((r: any) => ({
         id: r.id, slug: r.slug, name: r.name, brand: one(r.brands)?.name ?? null, status: r.status, type: r.type,
-        category: r.category, platforms: r.platforms, ratePer100kViews: num(r.rate_per_100k),
+        category: r.category, platforms: postPlatforms({ platforms: r.platforms ?? [], randomiserEnabled: r.randomiser_enabled }), randomiser: Boolean(r.randomiser_enabled),
+        ratePer100kViews: num(r.rate_per_100k),
         budgetCap: r.budget_cap ?? null, daysLeft: r.days_left, createdAt: r.created_at,
       }));
       return { campaigns, count: campaigns.length };
@@ -358,6 +361,38 @@ export const ADMIN_TOOLS: ToolDef[] = [
         at: r.created_at, actor: r.actor, action: r.action, target: `${r.target_type}:${r.target_id}`, summary: r.summary,
       }));
       return { entries, count: entries.length };
+    },
+  },
+
+  {
+    name: "admin_get_reel_ranking",
+    title: "Reel ranking for a randomiser campaign",
+    description:
+      "For one randomiser campaign: its reels (Drive links) ranked by total views of their approved clips, and the approved clips that came from a reel ranked by views, with clipper and post link.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        campaign_slug: { type: "string" },
+        limit: { type: "integer", minimum: 1, maximum: 500, default: 100 },
+      },
+      required: ["campaign_slug"],
+      additionalProperties: false,
+    },
+    async run(args, ctx) {
+      if (typeof args.campaign_slug !== "string" || !args.campaign_slug.trim()) throw new ToolInputError("campaign_slug is required");
+      const { data: c, error } = await ctx.db
+        .from("campaigns").select("id, slug, name, randomiser_enabled").eq("slug", args.campaign_slug.trim()).maybeSingle();
+      check(error, "campaign");
+      if (!c) throw new ToolInputError(`No campaign "${args.campaign_slug}".`);
+      const limit = limitArg(args.limit, 100, 500);
+      const { reels, clips } = await loadReelRanking(ctx.db, (c as any).id);
+      return {
+        campaign: { slug: (c as any).slug, name: (c as any).name, randomiser: Boolean((c as any).randomiser_enabled) },
+        reels: reels.slice(0, limit),
+        clips: clips.slice(0, limit),
+        reelCount: reels.length,
+        clipCount: clips.length,
+      };
     },
   },
 ];

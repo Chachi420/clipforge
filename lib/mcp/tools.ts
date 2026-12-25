@@ -4,6 +4,8 @@
 // to `ctx.userId` (own rows) or mirror the public RLS rule (campaigns and
 // bounties that are not pending). Never return another user's data, emails,
 // raw payout addresses or payment identifiers.
+import { postPlatforms } from "../reel-types";
+import { loadHeldReel } from "../reel-reads";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { payoutMethodsOf } from "../campaign-payout-methods";
 import { withApprovedPages } from "../approved-accounts";
@@ -77,7 +79,8 @@ function campaignSummary(r: any, joined: Set<string>) {
     status: r.status,
     type: r.type,
     category: r.category,
-    platforms: r.platforms,
+    platforms: postPlatforms({ platforms: r.platforms ?? [], randomiserEnabled: r.randomiser_enabled }),
+    randomiser: Boolean(r.randomiser_enabled),
     ratePer100kViews: num(r.rate_per_100k),
     platformRates: r.platform_rates ?? null,
     payoutMethods: payoutMethodsOf(r),
@@ -211,7 +214,9 @@ export const CLIPPER_TOOLS: ToolDef[] = [
       const best = gated ? await bestVerifiedFollowers(ctx.db, ctx.userId) : 0;
       const campaigns = rows
         .filter((r: any) => !isHiddenFrom(r.visibility_min_followers, best, joined.has(r.id)))
-        .map((r) => campaignSummary(r, joined));
+        .map((r) => campaignSummary(r, joined))
+        // A randomiser campaign takes no TikTok even when its row lists it.
+        .filter((c) => !platform || c.platforms.includes(platform));
       return { campaigns, count: campaigns.length };
     },
   },
@@ -253,6 +258,8 @@ export const CLIPPER_TOOLS: ToolDef[] = [
       check(e1, "bounties");
       check(e2, "clips");
       const mine = (clips ?? []).map(clipOut);
+      // Read-only: shows the reel this clipper holds; getting one is on the website or Discord /reel.
+      const myReel = r.randomiser_enabled && joined.has(r.id) ? await loadHeldReel(ctx.db, r.id, ctx.userId) : null;
 
       return {
         ...campaignSummary(r, joined),
@@ -277,6 +284,14 @@ export const CLIPPER_TOOLS: ToolDef[] = [
           id: b.id, name: b.name, ratePer100kViews: num(b.rate_per_100k),
           requirements: b.requirements, active: b.is_active, budgetCap: b.budget_cap ?? null,
         })),
+        ...(r.randomiser_enabled
+          ? {
+              randomiser: {
+                howItWorks: "Each clipper holds one reel (a finished video) at a time: get it with /reel in Discord or Get a reel on the campaign page, post it on Instagram and/or YouTube, then submit both links in one go.",
+                myReel,
+              },
+            }
+          : {}),
         myClips: {
           count: mine.length,
           views: mine.reduce((s, x) => s + x.views, 0),

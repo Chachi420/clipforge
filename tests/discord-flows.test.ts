@@ -197,6 +197,19 @@ describe("/accounts connect", () => {
   });
 });
 
+/** A service client whose every campaigns query returns this one row. */
+function campaignDb(row: Record<string, unknown>) {
+  const q: any = {
+    select: () => q, eq: () => q, neq: () => q, or: () => q, limit: () => q, in: () => q, order: () => q,
+    maybeSingle: async () => ({ data: row, error: null }),
+    then: (ok: (v: unknown) => unknown) => ok({ data: [row], error: null }),
+  };
+  return { from: () => q };
+}
+const plain = { id: "c1", name: "Plain", slug: "plain", randomiser_enabled: false };
+const randomiser = { id: "c2", name: "Reels", slug: "reels", randomiser_enabled: true };
+const reel = { reelId: "r1", driveUrl: "https://drive.google.com/file/d/AAA/view", title: "Reel one" };
+
 describe("/submit", () => {
   const submit = (platform: string | null, links: string) =>
     command("submit", [
@@ -211,18 +224,84 @@ describe("/submit", () => {
     assert.deepEqual(opt.choices.map((c: any) => c.value), ["instagram", "youtube", "tiktok"]);
   });
 
-  it("names the links that aren't on the picked platform, before anything else runs", async () => {
-    stub();
+  it("names the links that aren't on the picked platform, before submitting anything", async () => {
+    stub({ createServiceClient: () => campaignDb(plain), uploadClips: record("uploadClips") });
     const reply = await submit("instagram", "https://www.instagram.com/reel/abc/, https://youtu.be/dQw4w9WgXcQ");
     assert.match(reply.content, /picked \*\*Instagram\*\*/);
     assert.match(reply.content, /youtu\.be/);
     assert.doesNotMatch(reply.content, /instagram\.com\/reel/);
+    assert.equal(called("uploadClips").length, 0);
+  });
+
+  it("sends a reel's Instagram and YouTube links together on a randomiser campaign", async () => {
+    stub({
+      createServiceClient: () => campaignDb(randomiser),
+      uploadClips: async (...args: unknown[]) => (record("uploadClips")(...args), { ok: true, data: { inserted: 2, heldForReview: 0 } }),
+    });
+    const reply = await submit("instagram", "https://www.instagram.com/reel/abc/, https://youtu.be/dQw4w9WgXcQ");
+    assert.deepEqual(called("uploadClips")[0], ["uploadClips", "c2", ["https://www.instagram.com/reel/abc/", "https://youtu.be/dQw4w9WgXcQ"]]);
+    assert.match(reply.content, /2 clips submitted/);
+    assert.match(reply.content, /`\/reel` for the next one/);
   });
 
   it("asks for links when none were pasted", async () => {
     stub();
     const reply = await submit("tiktok", "not a link");
     assert.match(reply.content, /separated by commas/);
+  });
+});
+
+describe("/reel", () => {
+  const reelCmd = () => command("reel", [{ name: "campaign", value: "c2" }]);
+
+  it("is registered with a campaign to pick", () => {
+    const commands = JSON.parse(readFileSync(new URL("../lib/discord/commands.json", import.meta.url), "utf8"));
+    const c = commands.find((x: any) => x.name === "reel");
+    assert.deepEqual(c.options.map((o: any) => [o.name, o.required, o.autocomplete]), [["campaign", true, true]]);
+  });
+
+  it("shows the reel already held, without claiming another", async () => {
+    stub({ createServiceClient: () => campaignDb(randomiser), getMyReel: async () => ({ ok: true, data: reel }), getReel: record("getReel") });
+    const reply = await reelCmd();
+    assert.match(text(reply), /Reel one/);
+    assert.ok(buttons(reply).some((b) => b.url === reel.driveUrl));
+    assert.ok(buttons(reply).some((b) => String(b.url).includes("/dashboard/campaigns/reels?")));
+    assert.equal(called("getReel").length, 0);
+    assert.equal(reply.flags, 64);
+  });
+
+  it("claims a reel when none is held", async () => {
+    stub({
+      createServiceClient: () => campaignDb(randomiser),
+      getMyReel: async () => ({ ok: true, data: null }),
+      getReel: async (id: string) => (record("getReel")(id), { ok: true, data: { reel } }),
+    });
+    const reply = await reelCmd();
+    assert.deepEqual(called("getReel")[0], ["getReel", "c2"]);
+    assert.match(text(reply), /Reel one/);
+  });
+
+  for (const [why, says] of [["all_taken", /taken right now/], ["posted_all", /posted every reel/]] as const) {
+    it(`says why there is no reel (${why})`, async () => {
+      stub({
+        createServiceClient: () => campaignDb(randomiser),
+        getMyReel: async () => ({ ok: true, data: null }),
+        getReel: async () => ({ ok: true, data: { reel: null, why } }),
+      });
+      assert.match((await reelCmd()).content, says);
+    });
+  }
+
+  it("explains when the campaign doesn't hand out reels", async () => {
+    stub({ createServiceClient: () => campaignDb(plain), getMyReel: record("getMyReel") });
+    const reply = await reelCmd();
+    assert.match(reply.content, /doesn't hand out reels/);
+    assert.equal(called("getMyReel").length, 0);
+  });
+
+  it("shows the website's reason when a reel can't be given", async () => {
+    stub({ createServiceClient: () => campaignDb(randomiser), getMyReel: async () => ({ ok: false, error: "Join this campaign before getting a reel." }) });
+    assert.match(text(await reelCmd()), /Join this campaign before getting a reel/);
   });
 });
 
